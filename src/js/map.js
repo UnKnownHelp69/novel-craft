@@ -45,7 +45,7 @@ function worldMap() { return novel && novel.settings && novel.settings.worldMap;
 function mapImageSize() {
   const wm = worldMap();
   if (mImg && mImg.complete && mImg.naturalWidth) return { w: mImg.naturalWidth, h: mImg.naturalHeight };
-  if (wm?.imageW > 0 && wm.imageH > 0) return { w: wm.imageW, h: wm.imageH };
+  if (Number.isFinite(wm?.imageW) && wm.imageW > 0 && Number.isFinite(wm.imageH) && wm.imageH > 0) return { w: wm.imageW, h: wm.imageH };
   return { w: 1200, h: 800 };      // virtual canvas when no image is uploaded
 }
 function mw2s(x, y) { return { x: x * mView.zoom + mView.x, y: y * mView.zoom + mView.y }; }
@@ -339,13 +339,35 @@ function centerOnLoc(l) {
   mView.x = W - w.x * mView.zoom; mView.y = H - w.y * mView.zoom;
   mapDraw();
 }
+// Keep manually chosen coordinates exact. For automatic placement try nearby
+// positions, giving the pin and its caption room on the current zoom level.
+function freePosition(origin, occupied) {
+  const size = mapImageSize();
+  const width = size.w * mView.zoom, height = size.h * mView.zoom;
+  const stepX = Math.min(150, width / 4), stepY = Math.min(80, height / 4);
+  for (let ring = 0; ring <= 5; ring++) {
+    for (let row = -ring; row <= ring; row++) {
+      for (let col = -ring; col <= ring; col++) {
+        if (Math.max(Math.abs(col), Math.abs(row)) !== ring) continue;
+        const x = origin.x + col * stepX / width, y = origin.y + row * stepY / height;
+        if (x < 0 || x > 1 || y < 0 || y > 1) continue;
+        if (ring && (x * width + mView.x < 18 || x * width + mView.x > mCanvas.clientWidth - 18 ||
+                     y * height + mView.y < 30 || y * height + mView.y > mCanvas.clientHeight - 22)) continue;
+        if (!occupied.some(p => Math.abs(x - p.x) * width < stepX * .9 &&
+                                Math.abs(y - p.y) * height < stepY * .9)) return { x, y };
+      }
+    }
+  }
+  return origin;
+}
 function placeLocation(id, rel) {
   const wm = worldMap();
+  hideMapDetails();
   if (!rel) {
-    // drop at the view centre, clamped onto the image
     const sz = mapImageSize();
     const c = ms2w(mCanvas.clientWidth / 2, mCanvas.clientHeight / 2);
-    rel = { x: Math.max(0, Math.min(1, c.x / sz.w)), y: Math.max(0, Math.min(1, c.y / sz.h)) };
+    const center = { x: Math.max(0, Math.min(1, c.x / sz.w)), y: Math.max(0, Math.min(1, c.y / sz.h)) };
+    rel = freePosition(center, Object.values(wm.locations));
   }
   wm.locations[id] = { x: rel.x, y: rel.y, visible: true };
   markDirty(); renderMapLocList(); mapDraw();
@@ -355,11 +377,18 @@ function placeAllUnplaced() {
   const unplaced = novel.locations.filter(l => !wm.locations[l.id]);
   if (!unplaced.length) { toast(t('map.allAlreadyPlaced')); return; }
   // spread them over a near-square grid inset from the image edges
+  hideMapDetails();
+  // A fresh map already has one unique grid cell per location.
+  const occupied = placedLocs().map(locRel);
+  const avoidPins = occupied.length > 0;
   const cols = Math.ceil(Math.sqrt(unplaced.length));
   unplaced.forEach((l, i) => {
     const c = i % cols, r = Math.floor(i / cols);
     const rows = Math.ceil(unplaced.length / cols);
-    wm.locations[l.id] = { x: (c + 1) / (cols + 1), y: (r + 1) / (rows + 1), visible: true };
+    const cell = { x: (c + 1) / (cols + 1), y: (r + 1) / (rows + 1) };
+    const position = avoidPins ? freePosition(cell, occupied) : cell;
+    wm.locations[l.id] = { ...position, visible: true };
+    if (avoidPins) occupied.push(position);
   });
   markDirty(); renderMapLocList(); mapDraw();
   toast(t('map.placedN', { n: unplaced.length }));
@@ -442,15 +471,22 @@ function showLocDetails(l) {
        <button class="tbtn" id="mdRoute">${esc(t('map.addRoute'))}</button>
        <button class="tbtn nc-danger" id="mdRemove">${esc(t('map.removePin'))}</button>
      </div>`;
-  // Position in stage px (= canvas screen px; the canvas fills the stage) beside the pin,
-  // flipped/clamped to stay inside. Unhide first: offsetWidth/Height are 0 while hidden.
+  // Prefer below the caption, then above the pin. A long description in
+  // a short window can require a side placement instead.
   const p = mw2s(...Object.values(locWorld(l)));
   el.classList.remove('hidden');
   const stage = $('.map-stage').getBoundingClientRect();
-  let left = p.x + 16, top = p.y - 10;
-  if (left + el.offsetWidth > stage.width - 8) left = p.x - el.offsetWidth - 16;
-  if (left < 8) left = 8;
-  if (top + el.offsetHeight > stage.height - 8) top = Math.max(8, stage.height - el.offsetHeight - 8);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const below = p.y + 28, above = p.y - pinScreenR() * 2.5 - h - 10;
+  let left = p.x - w / 2, top = below;
+  if (below + h > stage.height - 8) {
+    top = above;
+    if (above < 8) {
+      left = p.x < stage.width / 2 ? p.x + 98 : p.x - w - 98;
+      top = Math.min(stage.height - h - 8, p.y - h / 2);
+    }
+  }
+  left = Math.max(8, Math.min(stage.width - w - 8, left));
   el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
   $('.md-dot', el).style.backgroundColor = locColor(l);
   el.querySelector('.md-x').onclick = hideMapDetails;

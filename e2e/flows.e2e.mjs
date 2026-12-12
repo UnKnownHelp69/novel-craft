@@ -2283,3 +2283,27 @@ flow('world map: a broken background fails without erasing a valid one, malforme
   assert.equal(map.backgroundImage, image);
   assert.deepEqual(map.layers[0].drawings[0].points, [{x:20,y:10}]);
 });
+
+flow('world map: automatic placement leaves earlier pins reachable and details clear of the label', async page => {
+  await openFixture(page, novelOf([ch('c','День',sc('s','Море'))], {
+    locations: [
+      {id:'a',name:'Маяк на Чаячьей скале',type:'city'},
+      {id:'b',name:'Лес',type:'natural'},
+      {id:'c',name:'Солтмер',type:'other'}
+    ]
+  }));
+  await page.click('#navMap');
+  await page.locator('.mlr-place').first().click();
+  await page.locator('.mlr-place').first().click();
+  await page.click('#mapPlaceAll');
+  const pins = await findPins(page, ['#4a90d9','#5cb85c','#8f887c']);
+  assert.ok(pins.every(Boolean), 'all three pins are visible');
+  for (const [i,p] of pins.entries()) {
+    await page.mouse.click(p.x, p.y);
+    await expectText(page, '.md-name', ['Маяк на Чаячьей скале', 'Лес', 'Солтмер'][i]);
+    const card = await page.locator('#mapDetails').boundingBox();
+    assert.ok(card.y > p.y + 32 || card.y + card.height < p.y - 10 ||
+      card.x > p.x + 82 || card.x + card.width < p.x - 82, 'details clear the label');
+    await page.click('.md-x');
+  }
+});
