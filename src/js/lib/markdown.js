@@ -1,6 +1,6 @@
 /* Markdown mode of the editor: scene HTML <-> the small markdown subset it supports. */
 import { esc } from './text.js';
-import { parseInert, sanitizeSceneHTML } from './html.js';
+import { parseInert, sanitizeSceneHTML, TEXT_BLOCK_TAGS } from './html.js';
 
 /* Markdown -> HTML, DOM-free: run on every save while markdown mode is on
    (saveCurrentScene) and when toggling back out of it (toggleMarkdownMode); what it returns
@@ -53,12 +53,28 @@ export function htmlToMd(html) {
     if (/^(I|EM)$/.test(node.tagName)) return '*' + text + '*';
     return text;
   };
+  // contenteditable often leaves its first line unwrapped. Serialize adjacent
+  // inline nodes together, including spaces between two formatted words.
+  const blocks = [];
+  let paragraph;
+  for (const node of [...root.childNodes]) {
+    if (TEXT_BLOCK_TAGS.has(node.nodeName) || /^(HR|PRE|CENTER)$/.test(node.nodeName)) {
+      blocks.push(node);
+      paragraph = null;
+    } else {
+      if (!paragraph) {
+        paragraph = root.ownerDocument.createElement('p');
+        blocks.push(paragraph);
+      }
+      paragraph.append(node);
+    }
+  }
   const lines = [];
-  for (const node of root.childNodes) {
-    if (node.nodeType === 3 && !node.data.trim()) continue;
+  for (const node of blocks) {
+    if (!node.parentNode && !node.children.length && !node.textContent.trim()) continue;
     const heading = /^H([123])$/.exec(node.nodeName);
     const line = (heading ? '#'.repeat(Number(heading[1])) + ' ' : '') + inline(node);
-    const html = node.outerHTML ?? '<p>' + esc(node.textContent) + '</p>';
+    const html = node.outerHTML;
     // Use plain Markdown only when its inverse retains the entire block.
     if (line.trim() && !line.includes('\n') && !rawBlock(line) && mdToHtml(line) === html) lines.push(line);
     else lines.push(html.replace(/\n/g, '&#10;'));

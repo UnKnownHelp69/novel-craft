@@ -619,7 +619,7 @@ fn set_decorations(window: tauri::Window, on: bool) {
 
 #[tauri::command]
 fn set_window_title(window: tauri::Window, title: String) {
-    let _ = window.set_title(&format!("NovelCraft — {}", title));
+    let _ = window.set_title(&format!("NovelCraft · {}", title));
 }
 
 /* ---------------- recent files ---------------- */
@@ -849,6 +849,22 @@ pub fn run() {
             let menu = build_menu(handle, &HashMap::new())?;
             app.set_menu(menu)?;
             Ok(())
+        })
+        // Grant only a path delivered by the OS, never one supplied in a renderer event.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let [path] = paths.as_slice() {
+                    if path.is_file()
+                        && path
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .is_some_and(|e| e.eq_ignore_ascii_case("novel"))
+                    {
+                        window.state::<GrantedPaths>().grant(path);
+                        let _ = window.emit("open-dropped-novel", path);
+                    }
+                }
+            }
         })
         .on_menu_event(|app, event| {
             let _ = app.emit("menu", event.id().0.as_str());

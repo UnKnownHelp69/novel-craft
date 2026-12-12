@@ -1,11 +1,11 @@
 {
   "name": "novelcraft",
   "version": "1.2.0",
-  "description": "NovelCraft — a distraction-free desktop novel writing studio (Tauri + vanilla JS)",
+  "description": "NovelCraft is a distraction-free desktop novel writing studio (Tauri + vanilla JS)",
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "test:e2e": "node --test e2e/browser.e2e.mjs e2e/flows.e2e.mjs",
+    "test:e2e": "node --test --test-concurrency=2 e2e/browser.e2e.mjs e2e/flows.e2e.mjs e2e/editor-regressions.e2e.mjs e2e/graph-regressions.e2e.mjs e2e/board-regressions.e2e.mjs",
     "test:desktop": "node --test e2e/desktop.e2e.mjs",
     "dev": "tauri dev",
     "serve": "node scripts/serve.mjs",

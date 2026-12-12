@@ -1,3 +1,9 @@
+import { savePng } from './png.js';
+import { icon as svg } from './icons.js';
+import { palette } from './appearance.js';
+import { inspect } from './studio.js';
+import { renderEntities } from './entities.js';
+import { corkboardOpen, renderCorkboard } from './corkboard.js';
 /* World map, drawn on a canvas: location pins, drawing layers and travel routes. */
 import { $, $$ } from './dom.js';
 import { esc, escAttr, uuid } from './lib/text.js';
@@ -16,7 +22,9 @@ import { t } from './i18n/index.js';
    - screen: CSS pixels from the canvas's top-left (mouse coords, everything mCtx draws).
    screen = world × mView.zoom + (mView.x, mView.y); see mw2s / ms2w. */
 const LOC_TYPE_COLOR = { city: '#4a90d9', building: '#c9a96e', natural: '#5cb85c', other: '#8f887c' };
-function locColor(l) { return LOC_TYPE_COLOR[l.type] || '#8f887c'; }
+const PIN_COLORS = [...Object.values(LOC_TYPE_COLOR), '#dd7068', '#e99858', '#42b7a4', '#a186da'];
+function typeColor(l) { return Object.hasOwn(LOC_TYPE_COLOR, l.type) ? LOC_TYPE_COLOR[l.type] : LOC_TYPE_COLOR.other; }
+function locColor(l) { return l.pinColor || typeColor(l); }
 const LOC_TYPE_LABEL = { city: 'map.typeCity', building: 'map.typeBuilding', natural: 'map.typeNatural', other: 'map.typeOther' };   // keys for t()
 
 export let mapOpen = false;
@@ -28,7 +36,7 @@ let mDragPin = null, mPanning = false, mLast = null, mMoved = false;
 let mActiveLayerId = '';           // '' = pin/pan mode; else a custom layer id -> drawing mode
 let mDrawTool = 'pen', mDrawColor = '#c9a96e';
 let mDrawing = null;               // shape being drawn, pushed to the active layer on mouseup
-let mLocSearch = '';
+let imageRequest = 0;
 export let mRouteMode = null;             // { fromId } while placing a route; fromId null = source not picked yet
 
 function worldMap() { return novel && novel.settings && novel.settings.worldMap; }
@@ -37,48 +45,72 @@ function worldMap() { return novel && novel.settings && novel.settings.worldMap;
 function mapImageSize() {
   const wm = worldMap();
   if (mImg && mImg.complete && mImg.naturalWidth) return { w: mImg.naturalWidth, h: mImg.naturalHeight };
-  if (wm && wm.imageW) return { w: wm.imageW, h: wm.imageH };
+  if (Number.isFinite(wm?.imageW) && wm.imageW > 0 && Number.isFinite(wm.imageH) && wm.imageH > 0) return { w: wm.imageW, h: wm.imageH };
   return { w: 1200, h: 800 };      // virtual canvas when no image is uploaded
 }
 function mw2s(x, y) { return { x: x * mView.zoom + mView.x, y: y * mView.zoom + mView.y }; }
 function ms2w(x, y) { return { x: (x - mView.x) / mView.zoom, y: (y - mView.y) / mView.zoom }; }
-function locRel(l) { const wm = worldMap(); return wm.locations[l.id] || null; }
+function locRel(l) {
+  if (mDragPin?.location === l) return mDragPin.preview;
+  return worldMap().locations[l.id] || null;
+}
 /* Returns { x, y } in that key order: callers spread it with mw2s(...Object.values(locWorld(l))). */
 function locWorld(l) { const sz = mapImageSize(); const p = locRel(l); const rx = p ? p.x : 0.5, ry = p ? p.y : 0.5; return { x: rx * sz.w, y: ry * sz.h }; }
-function placedLocs() { const wm = worldMap(); return novel.locations.filter(l => wm.locations[l.id]); }
+function placedLocs() { const wm = worldMap(); return novel.locations.filter(l => Object.hasOwn(wm.locations, l.id)); }
 /* Pin head radius in screen px: follows zoom but clamped so pins stay clickable when zoomed
    out and don't swamp the map when zoomed in. drawPins, pinAt and drawRoutes share it. */
 function pinScreenR() { return Math.max(9, Math.min(20, 13 * mView.zoom)); }
 
 export function openMap() {
   if (!novel) return;
+  if (mapOpen) closeMap(); // undo/redo may replace the whole model
   mapOpen = true;
   $('#mapOverlay').classList.remove('hidden');
   mCanvas = $('#mapCanvas');
   mCtx = mCanvas.getContext('2d');
   if (!mapEventsInit) { initMapEvents(); mapEventsInit = true; }
   mActiveLayerId = '';
-  loadMapImage();
+  mImg = null;
+  if (worldMap().backgroundImage) loadMapImage(worldMap().backgroundImage);
   renderMapLocList();
   renderMapLayers();
   renderMapLayerSelect();
   updateDrawToolsVisibility();
   hideMapDetails();
   cancelRouteMode();
-  requestAnimationFrame(() => { mapResize(); mapFit(); });
+  mapResize();
+  mapFit();
 }
 export function closeMap() {
   mapOpen = false;
+  imageRequest++;
+  mDragPin = mDrawing = mLast = mImg = mHoverRoute = null;
+  mPanning = mMoved = false;
+  $('#pinEditor').classList.add('hidden');
+  closeRouteEditor();
+  hideMapDetails();
   cancelRouteMode();
   $('#mapOverlay').classList.add('hidden');
 }
-function loadMapImage() {
+// Wait for a successful decode before replacing an existing background.
+// A late load cannot resize a different map or dirty a newly opened book.
+function loadMapImage(dataUrl, request = ++imageRequest, replace = false) {
   const wm = worldMap();
-  if (wm.backgroundImage) {
-    mImg = new Image();
-    mImg.onload = () => { wm.imageW = mImg.naturalWidth; wm.imageH = mImg.naturalHeight; mapDraw(); };
-    mImg.src = wm.backgroundImage;
-  } else { mImg = null; }
+  const image = new Image();
+  image.onload = () => {
+    if (request !== imageRequest || wm !== worldMap()) return;
+    mImg = image;
+    if (replace) {
+      wm.backgroundImage = dataUrl;
+      wm.imageW = image.naturalWidth;
+      wm.imageH = image.naturalHeight;
+      markDirty();
+      toast(t('map.imageSet'));
+    }
+    mapFit();
+  };
+  image.onerror = () => { if (request === imageRequest) toast(t('map.imageError')); };
+  image.src = dataUrl;
 }
 /* The backing store is devicePixelRatio× the CSS size for crisp lines, and the dpr transform
    lets every draw call work in CSS px — so layout math uses clientWidth/clientHeight,
@@ -97,6 +129,7 @@ function mapResize() {
 }
 function updateMapZoom() { const el = $('#mapZoomLabel'); if (el) el.textContent = Math.round(mView.zoom * 100) + '%'; }
 function mapFit() {
+  hideMapDetails();
   const sz = mapImageSize();
   const W = mCanvas.clientWidth, H = mCanvas.clientHeight;
   const pad = 40;
@@ -107,6 +140,7 @@ function mapFit() {
   updateMapZoom(); mapDraw();
 }
 function mapOriginal() {
+  hideMapDetails();
   const sz = mapImageSize();
   const W = mCanvas.clientWidth, H = mCanvas.clientHeight;
   mView.zoom = 1;
@@ -117,6 +151,7 @@ function mapOriginal() {
 /* Zoom about the viewport centre: re-pan so the world point under it stays under it
    (the wheel handler does the same about the cursor). */
 function mapZoomBy(factor) {
+  hideMapDetails();
   const W = mCanvas.clientWidth / 2, H = mCanvas.clientHeight / 2;
   const before = ms2w(W, H);
   mView.zoom = Math.max(0.05, Math.min(6, mView.zoom * factor));
@@ -129,25 +164,22 @@ function mapZoomBy(factor) {
 /* Paint order (bottom to top): background, custom layers, shape in progress, routes, pins.
    With the background layer hidden or the image not loaded, the map bounds are outlined. */
 export function mapDraw() {
-  if (!mCtx) return;
+  if (!mapOpen || !mCtx || !worldMap()) return;
   const W = mCanvas.clientWidth, H = mCanvas.clientHeight;
   const wm = worldMap();
   mCtx.clearRect(0, 0, W, H);
-  mCtx.fillStyle = '#15151a';
+  mCtx.fillStyle = palette.chrome;
   mCtx.fillRect(0, 0, W, H);
   const sz = mapImageSize();
   const tl = mw2s(0, 0);
   if (mImg && mImg.complete && mImg.naturalWidth && wm.baseLayers.background) {
     mCtx.drawImage(mImg, tl.x, tl.y, sz.w * mView.zoom, sz.h * mView.zoom);
   } else {
-    mCtx.strokeStyle = '#33333f'; mCtx.setLineDash([7, 7]);
+    mCtx.strokeStyle = palette.line; mCtx.setLineDash([7, 7]);
     mCtx.strokeRect(tl.x, tl.y, sz.w * mView.zoom, sz.h * mView.zoom);
     mCtx.setLineDash([]);
-    if (!mImg) {
-      mCtx.fillStyle = '#4a4a58'; mCtx.font = '13px Inter, sans-serif'; mCtx.textAlign = 'center';
-      mCtx.fillText(t('map.noImage'), tl.x + sz.w * mView.zoom / 2, tl.y + sz.h * mView.zoom / 2);
-    }
   }
+  $('#mapEmptyHint').hidden = !!(mImg || mDrawing || placedLocs().length || wm.layers.some(l => l.drawings.length));
   wm.layers.forEach(l => { if (l.visible) drawLayer(l); });
   if (mDrawing) drawOneDrawing(mDrawing, 1);
   if (wm.baseLayers.routes) drawRoutes();
@@ -176,9 +208,9 @@ function drawPins() {
       const name = l.name || t('map.unnamed');
       mCtx.font = '600 12px Inter, sans-serif'; mCtx.textAlign = 'center'; mCtx.textBaseline = 'top';
       const tw = mCtx.measureText(name).width;
-      mCtx.fillStyle = 'rgba(20,20,26,.75)';
+      mCtx.fillStyle = palette.panel;
       mCtx.fillRect(p.x - tw / 2 - 4, p.y + 3, tw + 8, 16);
-      mCtx.fillStyle = '#e8e0d5';
+      mCtx.fillStyle = palette.text;
       mCtx.fillText(name, p.x, p.y + 5);
     }
     mCtx.restore();
@@ -187,6 +219,7 @@ function drawPins() {
 /* Hit-test in screen px: the head circle (+2 px slack) or the box between head centre and tip.
    Walks backwards so the pin drawn last (on top) wins. */
 function pinAt(sx, sy) {
+  if (!worldMap().baseLayers.locations) return null;
   const locs = placedLocs();
   for (let i = locs.length - 1; i >= 0; i--) {
     const l = locs[i];
@@ -240,24 +273,19 @@ function drawOneDrawing(d, alpha) {
 /* ---- image upload ---- */
 /* The image is embedded in the .novel file as a base64 data URL (~4/3 of its size), hence the
    size cap. SVG is safe here: drawn through an <img>/Image() it runs no scripts. */
-async function uploadMapImage() {
+function uploadMapImage() {
   const wm = worldMap();
-  const apply = dataUrl => {
-    wm.backgroundImage = dataUrl;
-    loadMapImage();
-    markDirty();
-    setTimeout(() => mapFit(), 60);   // give the new image a moment to decode so the fit uses its size
-    toast(t('map.imageSet'));
-  };
   const inp = document.createElement('input');
   inp.type = 'file';
   inp.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg';
   inp.onchange = () => {
     const f = inp.files[0];
-    if (!f) return;
+    if (!f || !mapOpen || wm !== worldMap()) return;
     if (f.size > 12 * 1024 * 1024) { toast(t('map.imageTooLarge')); return; }
     const rd = new FileReader();
-    rd.onload = () => apply(rd.result);
+    const request = ++imageRequest;
+    rd.onload = () => { if (request === imageRequest) loadMapImage(rd.result, request, true); };
+    rd.onerror = () => { if (request === imageRequest) toast(t('map.imageError')); };
     rd.readAsDataURL(f);
   };
   inp.click();
@@ -269,25 +297,38 @@ function renderMapLocList() {
   if (!host || !novel) return;
   host.innerHTML = '';
   const wm = worldMap();
-  const q = mLocSearch.trim().toLowerCase();
-  const locs = novel.locations.filter(l => !q || (l.name || '').toLowerCase().includes(q));
   if (!novel.locations.length) { host.innerHTML = `<div class="map-empty">${esc(t('map.noLocations'))}</div>`; return; }
-  if (!locs.length) { host.innerHTML = `<div class="map-empty">${esc(t('map.noMatches'))}</div>`; return; }
-  locs.forEach(l => {
-    const placed = !!wm.locations[l.id];
+  novel.locations.forEach(l => {
+    const placed = Object.hasOwn(wm.locations, l.id);
     const row = document.createElement('div');
     row.className = 'map-loc-row' + (placed ? ' placed' : '');
-    // locColor() only returns constants from LOC_TYPE_COLOR, so it is safe unescaped in style=
+    const name = l.name || t('map.unnamed');
     row.innerHTML =
-      `<span class="mlr-dot" style="background:${locColor(l)}"></span>
-       <span class="mlr-name">${esc(l.name || t('map.unnamed'))}</span>
-       ${placed ? `<span class="mlr-pin" title="${escAttr(t('map.onMap'))}">📍</span>`
+      `<button class="mlr-location"><span class="mlr-dot"></span><span class="mlr-name">${esc(name)}</span></button>
+       ${placed ? `<button class="mlr-pin" title="${escAttr(t('map.onMap'))}">${svg('map-pin')}</button>`
                 : `<button class="mlr-place" title="${escAttr(t('map.placeOnMap'))}">${esc(t('map.place'))}</button>`}`;
+    const location = $('.mlr-location', row);
+    $('.mlr-dot', row).style.backgroundColor = locColor(l);
+    location.title = t('map.editPinHint', { name });
+    location.setAttribute('aria-label', t('map.editPin') + ' · ' + name);
+    location.setAttribute('aria-haspopup', 'dialog');
+    const locate = () => {
+      if (!wm.baseLayers.locations) { toast(t('map.showPins')); return; }
+      centerOnLoc(l);
+      showLocDetails(l);
+    };
+    location.onclick = e => {
+      if (!e.detail) editPin(l); // Enter or Space
+      else if (placed && e.detail === 1) locate();
+    };
+    row.ondblclick = e => {
+      if (!e.target.closest('.mlr-place')) editPin(l);
+    };
     if (placed) {
-      row.querySelector('.mlr-name').onclick = () => { centerOnLoc(l); showLocDetails(l); };
-      row.querySelector('.mlr-pin').onclick = () => { centerOnLoc(l); showLocDetails(l); };
+      $('.mlr-pin', row).onclick = locate;
+      $('.mlr-pin', row).setAttribute('aria-label', t('map.onMap') + ' · ' + name);
     } else {
-      row.querySelector('.mlr-place').onclick = () => placeLocation(l.id);
+      $('.mlr-place', row).onclick = () => placeLocation(l.id);
     }
     host.appendChild(row);
   });
@@ -298,13 +339,35 @@ function centerOnLoc(l) {
   mView.x = W - w.x * mView.zoom; mView.y = H - w.y * mView.zoom;
   mapDraw();
 }
+// Keep manually chosen coordinates exact. For automatic placement try nearby
+// positions, giving the pin and its caption room on the current zoom level.
+function freePosition(origin, occupied) {
+  const size = mapImageSize();
+  const width = size.w * mView.zoom, height = size.h * mView.zoom;
+  const stepX = Math.min(150, width / 4), stepY = Math.min(80, height / 4);
+  for (let ring = 0; ring <= 5; ring++) {
+    for (let row = -ring; row <= ring; row++) {
+      for (let col = -ring; col <= ring; col++) {
+        if (Math.max(Math.abs(col), Math.abs(row)) !== ring) continue;
+        const x = origin.x + col * stepX / width, y = origin.y + row * stepY / height;
+        if (x < 0 || x > 1 || y < 0 || y > 1) continue;
+        if (ring && (x * width + mView.x < 18 || x * width + mView.x > mCanvas.clientWidth - 18 ||
+                     y * height + mView.y < 30 || y * height + mView.y > mCanvas.clientHeight - 22)) continue;
+        if (!occupied.some(p => Math.abs(x - p.x) * width < stepX * .9 &&
+                                Math.abs(y - p.y) * height < stepY * .9)) return { x, y };
+      }
+    }
+  }
+  return origin;
+}
 function placeLocation(id, rel) {
   const wm = worldMap();
+  hideMapDetails();
   if (!rel) {
-    // drop at the view centre, clamped onto the image
     const sz = mapImageSize();
     const c = ms2w(mCanvas.clientWidth / 2, mCanvas.clientHeight / 2);
-    rel = { x: Math.max(0, Math.min(1, c.x / sz.w)), y: Math.max(0, Math.min(1, c.y / sz.h)) };
+    const center = { x: Math.max(0, Math.min(1, c.x / sz.w)), y: Math.max(0, Math.min(1, c.y / sz.h)) };
+    rel = freePosition(center, Object.values(wm.locations));
   }
   wm.locations[id] = { x: rel.x, y: rel.y, visible: true };
   markDirty(); renderMapLocList(); mapDraw();
@@ -314,11 +377,18 @@ function placeAllUnplaced() {
   const unplaced = novel.locations.filter(l => !wm.locations[l.id]);
   if (!unplaced.length) { toast(t('map.allAlreadyPlaced')); return; }
   // spread them over a near-square grid inset from the image edges
+  hideMapDetails();
+  // A fresh map already has one unique grid cell per location.
+  const occupied = placedLocs().map(locRel);
+  const avoidPins = occupied.length > 0;
   const cols = Math.ceil(Math.sqrt(unplaced.length));
   unplaced.forEach((l, i) => {
     const c = i % cols, r = Math.floor(i / cols);
     const rows = Math.ceil(unplaced.length / cols);
-    wm.locations[l.id] = { x: (c + 1) / (cols + 1), y: (r + 1) / (rows + 1), visible: true };
+    const cell = { x: (c + 1) / (cols + 1), y: (r + 1) / (rows + 1) };
+    const position = avoidPins ? freePosition(cell, occupied) : cell;
+    wm.locations[l.id] = { ...position, visible: true };
+    if (avoidPins) occupied.push(position);
   });
   markDirty(); renderMapLocList(); mapDraw();
   toast(t('map.placedN', { n: unplaced.length }));
@@ -326,20 +396,74 @@ function placeAllUnplaced() {
 function removePin(id) {
   const wm = worldMap();
   delete wm.locations[id];
+  if (mRouteMode) cancelRouteMode();
   // a route needs both ends on the map, so routes touching this pin go with it
   wm.routes = wm.routes.filter(r => r.fromLocationId !== id && r.toLocationId !== id);
   markDirty(); renderMapLocList(); mapDraw(); hideMapDetails();
   toast(t('map.removedFromMap'));
 }
 
+// Keep the override on the location so unplaced pins and removed/replaced
+// pins retain their color. Without an override, a type change updates it.
+function editPin(location) {
+  hideMapDetails();
+  const panel = $('#pinEditor');
+  const swatches = $('#pinSwatches');
+  const color = $('#pinColor');
+  const hex = $('#pinHex');
+  const name = $('#pinName');
+  const byType = $('#pinDefault');
+  let chosen = location.pinColor || null;
+  const choose = value => {
+    chosen = value;
+    hex.value = color.value = value || typeColor(location);
+    byType.setAttribute('aria-pressed', !chosen);
+    for (const b of swatches.children) b.setAttribute('aria-pressed', b.value === chosen);
+  };
+  name.value = location.name;
+  swatches.replaceChildren();
+  for (const value of PIN_COLORS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = value;
+    button.style.backgroundColor = value;
+    button.setAttribute('aria-label', value);
+    button.onclick = () => choose(value);
+    swatches.append(button);
+  }
+  color.oninput = () => choose(color.value);
+  hex.oninput = () => { if (hex.validity.valid) choose(hex.value.toLowerCase()); };
+  byType.onclick = () => choose(null);
+  choose(chosen);
+  $('#pinCancel').onclick = () => $('#pinEditorClose').click();
+  $('form', panel).onsubmit = e => {
+    e.preventDefault();
+    $('#pinEditorClose').click();
+    const renamed = name.value !== location.name;
+    if (!renamed && chosen === (location.pinColor || null)) return;
+    if (chosen) location.pinColor = chosen;
+    else delete location.pinColor;
+    if (renamed) {
+      location.name = name.value;
+      renderEntities('locations');
+      if (corkboardOpen) renderCorkboard();
+    }
+    markDirty();
+    hideMapDetails();
+    renderMapLocList();
+    mapDraw();
+  };
+  panel.classList.remove('hidden');
+}
+
 /* ---- location details card ---- */
 function showLocDetails(l) {
   const el = $('#mapDetails');
-  const desc = (l.description || '').trim();
+  const desc = typeof l.description === 'string' ? l.description.trim() : '';
   el.innerHTML =
-    `<div class="md-head"><span class="md-dot" style="background:${locColor(l)}"></span>
+    `<div class="md-head"><span class="md-dot"></span>
        <span class="md-name">${esc(l.name || t('map.unnamed'))}</span>
-       <button class="md-x" title="${escAttr(t('common.close'))}">✕</button></div>
+       <button class="md-x" title="${escAttr(t('common.close'))}">${svg('x')}</button></div>
      <div class="md-type">${esc(t(LOC_TYPE_LABEL[l.type] || 'map.typeLocation'))}</div>
      ${desc ? `<div class="md-desc">${esc(desc.slice(0, 220))}${desc.length > 220 ? '…' : ''}</div>` : ''}
      <div class="md-actions">
@@ -347,16 +471,24 @@ function showLocDetails(l) {
        <button class="tbtn" id="mdRoute">${esc(t('map.addRoute'))}</button>
        <button class="tbtn nc-danger" id="mdRemove">${esc(t('map.removePin'))}</button>
      </div>`;
-  // Position in stage px (= canvas screen px; the canvas fills the stage) beside the pin,
-  // flipped/clamped to stay inside. Unhide first: offsetWidth/Height are 0 while hidden.
+  // Prefer below the caption, then above the pin. A long description in
+  // a short window can require a side placement instead.
   const p = mw2s(...Object.values(locWorld(l)));
   el.classList.remove('hidden');
   const stage = $('.map-stage').getBoundingClientRect();
-  let left = p.x + 16, top = p.y - 10;
-  if (left + el.offsetWidth > stage.width - 8) left = p.x - el.offsetWidth - 16;
-  if (left < 8) left = 8;
-  if (top + el.offsetHeight > stage.height - 8) top = Math.max(8, stage.height - el.offsetHeight - 8);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const below = p.y + 28, above = p.y - pinScreenR() * 2.5 - h - 10;
+  let left = p.x - w / 2, top = below;
+  if (below + h > stage.height - 8) {
+    top = above;
+    if (above < 8) {
+      left = p.x < stage.width / 2 ? p.x + 98 : p.x - w - 98;
+      top = Math.min(stage.height - h - 8, p.y - h / 2);
+    }
+  }
+  left = Math.max(8, Math.min(stage.width - w - 8, left));
   el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
+  $('.md-dot', el).style.backgroundColor = locColor(l);
   el.querySelector('.md-x').onclick = hideMapDetails;
   $('#mdEdit').onclick = () => { closeMap(); openLocationInPanel(l.id); };
   $('#mdRoute').onclick = () => startRouteFrom(l.id);
@@ -364,8 +496,7 @@ function showLocDetails(l) {
 }
 function hideMapDetails() { const el = $('#mapDetails'); if (el) el.classList.add('hidden'); }
 function openLocationInPanel(id) {
-  const acc = $('.accordion[data-acc="locs"]');
-  if (acc) acc.classList.add('open');
+  inspect('chars');
   // #locList renders one .entity per location in novel.locations order
   const wrap = $$('#locList .entity')[novel.locations.findIndex(l => l.id === id)];
   if (wrap) { wrap.classList.add('open'); wrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -380,25 +511,36 @@ function renderMapLayers() {
   const wm = worldMap();
   host.innerHTML = '';
   const base = [
-    ['background', '🗺️', 'map.layerBackground'], ['locations', '📍', 'map.layerLocations'],
-    ['routes', '🛤️', 'map.layerRoutes'], ['labels', '🏷️', 'map.layerLabels']
+    ['background', svg('map'), 'map.layerBackground'], ['locations', svg('map-pin'), 'map.layerLocations'],
+    ['routes', svg('route'), 'map.layerRoutes'], ['labels', svg('tag'), 'map.layerLabels']
   ];
-  base.forEach(([key, icon, label]) => {
+  base.forEach(([key, icon, label], index) => {
     const row = document.createElement('div');
     row.className = 'map-layer-row base';
-    row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? '👁' : '🚫'}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
-    row.querySelector('.ml-eye').onclick = () => { wm.baseLayers[key] = !wm.baseLayers[key]; markDirty(); renderMapLayers(); mapDraw(); };
+    row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? svg('eye') : svg('eye-off')}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
+    const eye = $('.ml-eye', row);
+    eye.setAttribute('aria-label', t(label));
+    eye.setAttribute('aria-pressed', wm.baseLayers[key]);
+    eye.onclick = () => {
+      wm.baseLayers[key] = !wm.baseLayers[key];
+      if (key === 'locations' && !wm.baseLayers.locations) {
+        hideMapDetails();
+        cancelRouteMode();
+      }
+      markDirty(); renderMapLayers(); mapDraw();
+      $$('.map-layer-row.base .ml-eye', host)[index].focus({ preventScroll: true });
+    };
     host.appendChild(row);
   });
   wm.layers.forEach(l => {
     const row = document.createElement('div');
     row.className = 'map-layer-row' + (l.id === mActiveLayerId ? ' active' : '');
     row.innerHTML =
-      `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${l.visible ? '👁' : '🚫'}</button>
+      `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${l.visible ? svg('eye') : svg('eye-off')}</button>
        <span class="ml-name" title="${escAttr(t('map.dblClickRename'))}">${esc(l.name)}</span>
        <input type="range" class="ml-op" min="0" max="1" step="0.1" value="${l.opacity}" title="${escAttr(t('map.opacity'))}">
-       <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">✏️</button>
-       <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">🗑</button>`;
+       <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">${svg('pencil')}</button>
+       <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">${svg('trash-2')}</button>`;
     row.querySelector('.ml-eye').onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
     row.querySelector('.ml-op').oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
     row.querySelector('.ml-name').ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
@@ -416,6 +558,7 @@ function renderMapLayerSelect() {
   const sel = $('#mapActiveLayer');
   if (!sel) return;
   const wm = worldMap();
+  sel.parentElement.hidden = !wm.layers.length;
   sel.innerHTML = `<option value="">${esc(t('map.noActiveLayer'))}</option>` +
     wm.layers.map(l => `<option value="${escAttr(String(l.id))}">${esc(l.name)}</option>`).join('');
   sel.value = mActiveLayerId;
@@ -428,6 +571,10 @@ function addMapLayer() {
 function activeLayer() { return worldMap().layers.find(l => l.id === mActiveLayerId) || null; }
 function updateDrawToolsVisibility() {
   const on = !!mActiveLayerId;
+  if (on) {
+    hideMapDetails();
+    if (mRouteMode) { cancelRouteMode(); mapDraw(); }
+  }
   $('#mapDrawTools').classList.toggle('hidden', !on);
   if (mCanvas) mCanvas.style.cursor = on ? 'crosshair' : 'default';
 }
@@ -467,7 +614,12 @@ function initMapEvents() {
     }
     const pin = pinAt(m.x, m.y);
     if (mRouteMode) { if (pin) routePickTarget(pin.id); return; }
-    if (pin) { mDragPin = pin; mLast = m; hideMapDetails(); }
+    if (pin) {
+      const start = locRel(pin);
+      mDragPin = { location: pin, start, preview: start };
+      mLast = m;
+      hideMapDetails();
+    }
     else { mPanning = true; mLast = m; }
   });
   window.addEventListener('mousemove', e => {
@@ -480,12 +632,17 @@ function initMapEvents() {
       mMoved = true; mapDraw(); return;
     }
     if (mDragPin) {
-      const sz = mapImageSize(); const w = ms2w(m.x, m.y);
-      const wm = worldMap();
-      wm.locations[mDragPin.id] = { x: Math.max(0, Math.min(1, w.x / sz.w)), y: Math.max(0, Math.min(1, w.y / sz.h)), visible: true };
+      if (!mMoved && Math.hypot(m.x - mLast.x, m.y - mLast.y) < 4) return;
+      const sz = mapImageSize();
+      const { start } = mDragPin;
+      mDragPin.preview = {
+        ...start,
+        x: Math.max(0, Math.min(1, start.x + (m.x - mLast.x) / (sz.w * mView.zoom))),
+        y: Math.max(0, Math.min(1, start.y + (m.y - mLast.y) / (sz.h * mView.zoom)))
+      };
       mMoved = true; mapDraw(); return;
     }
-    if (mPanning) { mView.x += m.x - mLast.x; mView.y += m.y - mLast.y; mLast = m; mMoved = true; mapDraw(); return; }
+    if (mPanning) { hideMapDetails(); mView.x += m.x - mLast.x; mView.y += m.y - mLast.y; mLast = m; mMoved = true; mapDraw(); return; }
     if (!activeLayer()) {
       const overPin = pinAt(m.x, m.y);
       const overRoute = overPin ? null : routeAt(m.x, m.y);
@@ -494,8 +651,14 @@ function initMapEvents() {
       mCanvas.style.cursor = overPin ? 'pointer' : overRoute ? 'pointer' : (mRouteMode ? 'crosshair' : 'grab');
     }
   });
-  window.addEventListener('mouseup', () => {
+  window.addEventListener('blur', () => {
     if (!mapOpen) return;
+    mDragPin = mDrawing = null;
+    mPanning = false;
+    mapDraw();
+  });
+  window.addEventListener('mouseup', e => {
+    if (!mapOpen || e.button !== 0) return;
     if (mDrawing) {
       const layer = activeLayer();
       const d = mDrawing; mDrawing = null;
@@ -504,7 +667,15 @@ function initMapEvents() {
       if (layer && enough) { layer.drawings.push(d); markDirty(); }
       mapDraw(); return;
     }
-    if (mDragPin) { if (mMoved) markDirty(); else showLocDetails(mDragPin); mDragPin = null; return; }
+    if (mDragPin) {
+      const { location, preview } = mDragPin;
+      mDragPin = null;
+      if (mMoved) {
+        worldMap().locations[location.id] = preview;
+        markDirty();
+      } else showLocDetails(location);
+      return;
+    }
     if (mPanning) {
       mPanning = false;
       if (!mMoved) { const rt = routeAt(mLast.x, mLast.y); if (rt) openRouteEditor(rt); else hideMapDetails(); }
@@ -512,6 +683,8 @@ function initMapEvents() {
   });
   mCanvas.addEventListener('wheel', e => {
     e.preventDefault();
+    if (mDragPin || mDrawing) return;
+    hideMapDetails();
     const m = mapMouse(e);
     const before = ms2w(m.x, m.y);
     mView.zoom = Math.max(0.05, Math.min(6, mView.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
@@ -519,7 +692,6 @@ function initMapEvents() {
     mView.x += m.x - after.x; mView.y += m.y - after.y;
     updateMapZoom(); mapDraw();
   }, { passive: false });
-  mCanvas.addEventListener('dblclick', e => { const m = mapMouse(e); const pin = pinAt(m.x, m.y); if (pin) { closeMap(); openLocationInPanel(pin.id); } });
   mCanvas.addEventListener('contextmenu', e => {
     const m = mapMouse(e);
     const pin = pinAt(m.x, m.y);
@@ -552,11 +724,7 @@ function initMapEvents() {
 /* Exports the canvas as it is on screen (current pan/zoom, at devicePixelRatio resolution),
    not the whole map at image resolution. */
 function exportMapPng() {
-  if (!mCanvas) return;
-  const url = mCanvas.toDataURL('image/png');
-  const a = document.createElement('a');
-  a.href = url; a.download = (novel.title || 'novel') + '-map.png'; a.click();
-  toast(t('map.exportedPng'));
+  return savePng(mCanvas, novel.title, 'map');
 }
 
 /* ---- travel routes: rendering ---- */
@@ -589,7 +757,7 @@ function drawRoutes() {
     if (rt.name) {
       mCtx.font = '600 12px Inter, sans-serif'; mCtx.textAlign = 'center'; mCtx.textBaseline = 'bottom';
       const tw = mCtx.measureText(rt.name).width;
-      mCtx.fillStyle = 'rgba(20,20,26,.72)'; mCtx.fillRect(cx - tw / 2 - 4, cy - 18, tw + 8, 16);
+      mCtx.fillStyle = palette.panel; mCtx.fillRect(cx - tw / 2 - 4, cy - 18, tw + 8, 16);
       mCtx.fillStyle = rt.color || '#c9a96e'; mCtx.fillText(rt.name, cx, cy - 4);
     }
     mCtx.restore();
@@ -598,7 +766,7 @@ function drawRoutes() {
     const a = novel.locations.find(l => l.id === mRouteMode.fromId);
     if (a && worldMap().locations[a.id]) {
       const pa = mw2s(...Object.values(locWorld(a)));
-      mCtx.save(); mCtx.strokeStyle = '#c9a96e'; mCtx.lineWidth = 2; mCtx.globalAlpha = 0.9;
+      mCtx.save(); mCtx.strokeStyle = palette.accent; mCtx.lineWidth = 2; mCtx.globalAlpha = 0.9;
       mCtx.beginPath(); mCtx.arc(pa.x, pa.y - pinScreenR() * 1.5, pinScreenR() + 4, 0, Math.PI * 2); mCtx.stroke(); mCtx.restore();
     }
   }
@@ -650,15 +818,15 @@ function routeAt(sx, sy) {
 }
 /* Route mode from the toolbar: two clicks (source, then destination). startRouteFrom (pin card /
    context menu) already knows the source. Either way drawing mode is switched off. */
-function beginRoute() {
-  if (placedLocs().length < 2) { toast(t('map.needTwoPlaced')); return; }
-  mActiveLayerId = ''; $('#mapActiveLayer').value = ''; updateDrawToolsVisibility();
-  mRouteMode = { fromId: null };
-  hideMapDetails(); updateMapHint(); mapDraw();
-}
+function beginRoute() { startRouteFrom(null); }
 function startRouteFrom(fromId) {
-  if (!worldMap().locations[fromId]) { toast(t('map.placeFirst')); return; }
-  mActiveLayerId = ''; $('#mapActiveLayer').value = ''; updateDrawToolsVisibility();
+  if (!worldMap().baseLayers.locations) { toast(t('map.showPins')); return; }
+  if (placedLocs().length < 2) { toast(t('map.needTwoPlaced')); return; }
+  if (fromId !== null && !worldMap().locations[fromId]) { toast(t('map.placeFirst')); return; }
+  mActiveLayerId = '';
+  $('#mapActiveLayer').value = '';
+  updateDrawToolsVisibility();
+  renderMapLayers();
   mRouteMode = { fromId };
   hideMapDetails(); updateMapHint(); mapDraw();
 }
@@ -671,10 +839,9 @@ function routePickTarget(pinId) {
     name: '', travelTime: '', distance: '', terrain: '', characterIds: [],
     color: '#c9a96e', notes: '', bidirectional: true
   };
-  worldMap().routes.push(rt);
   cancelRouteMode();
-  markDirty(); mapDraw();
-  openRouteEditor(rt);
+  mapDraw();
+  openRouteEditor(rt, true);
 }
 export function cancelRouteMode() { mRouteMode = null; updateMapHint(); }
 export function updateMapHint() {
@@ -689,7 +856,7 @@ export function updateMapHint() {
 
 /* ---- route details editor ---- */
 /* Edits rt in place, but only on Save; Close discards. From/To offer only placed locations. */
-function openRouteEditor(rt) {
+function openRouteEditor(rt, isNew = false) {
   routeCharSel = new Set(rt.characterIds || []);
   const placed = placedLocs();
   const locOpts = placed.map(l => [l.id, l.name || t('map.unnamed')]);
@@ -741,9 +908,11 @@ function openRouteEditor(rt) {
     chip.onclick = () => { if (routeCharSel.has(c.id)) routeCharSel.delete(c.id); else routeCharSel.add(c.id); chip.classList.toggle('on'); };
     chost.appendChild(chip);
   });
+  $('#rfDelete').hidden = isNew;
   $('#rfDelete').onclick = () => deleteRoute(rt);
   $('#rfCancel').onclick = closeRouteEditor;
   $('#rfSave').onclick = () => {
+    if ($('#rfFrom').value === $('#rfTo').value) { toast(t('map.routeNeedsTwo')); return; }
     rt.name = $('#rfName').value.trim();
     rt.fromLocationId = $('#rfFrom').value;
     rt.toLocationId = $('#rfTo').value;
@@ -754,11 +923,12 @@ function openRouteEditor(rt) {
     rt.color = $('#rfColor').value;
     rt.bidirectional = $('#rfBidir').checked;
     rt.characterIds = [...routeCharSel];
-    if (rt.fromLocationId === rt.toLocationId) { toast(t('map.routeNeedsTwo')); return; }
+    if (isNew) worldMap().routes.push(rt);
     markDirty(); closeRouteEditor(); mapDraw();
     toast(t('map.routeSaved'));
   };
   $('#routeOverlay').classList.remove('hidden');
+  $('#rfName').focus();
 }
 export function closeRouteEditor() { $('#routeOverlay').classList.add('hidden'); }
 function deleteRoute(rt) {
@@ -784,7 +954,6 @@ export function init() {
   $('#mapExport').addEventListener('click', exportMapPng);
   $('#mapPlaceAll').addEventListener('click', placeAllUnplaced);
   $('#mapAddLayer').addEventListener('click', addMapLayer);
-  $('#mapLocSearch').addEventListener('input', e => { mLocSearch = e.target.value; renderMapLocList(); });
   $('#mapActiveLayer').addEventListener('change', e => { mActiveLayerId = e.target.value; updateDrawToolsVisibility(); renderMapLayers(); });
   $('#mapDrawColor').addEventListener('input', e => { mDrawColor = e.target.value; });
   $('#mapClearLayer').addEventListener('click', () => { const l = activeLayer(); if (!l) { toast(t('map.selectLayerFirst')); return; } confirmModal(t('map.clearLayerTitle'), t('map.clearLayerBody', { name: l.name }), () => { l.drawings = []; markDirty(); mapDraw(); }); });
@@ -793,5 +962,5 @@ export function init() {
     $$('#mapDrawTools .map-tool').forEach(b => b.classList.toggle('active', b === btn));
   }));
   $('#mapOverlay').addEventListener('mousedown', e => { if (e.target === $('#mapOverlay')) closeMap(); });
-  addEventListener('resize', () => { if (mapOpen) mapResize(); });
+  addEventListener('resize', () => { if (mapOpen) { hideMapDetails(); mapResize(); } });
 }

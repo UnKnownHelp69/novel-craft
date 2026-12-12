@@ -10,7 +10,7 @@ import { esc } from './lib/text.js';
 import { t } from './i18n/index.js';
 
 export const ctx = $('#ctxMenu');
-function hideCtx() { ctx.classList.add('hidden'); ctx.innerHTML = ''; }
+export function hideCtx() { ctx.classList.add('hidden'); ctx.innerHTML = ''; }
 export function ctxItem(label, handler, cls) {
   const b = document.createElement('button');
   b.textContent = label;
@@ -53,6 +53,16 @@ export function showCtx(x, y) {
 }
 
 export function init() {
+  // Dismiss the topmost menu before the graph, map or their editing panels
+  // handle Escape. Keyboard commands can also replace the underlying model.
+  document.addEventListener('keydown', e => {
+    if (ctx.classList.contains('hidden') || e.isComposing || e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hideCtx();
+    } else if (e.key === 'Tab' || e.ctrlKey || e.metaKey) hideCtx();
+  }, true);
   chapterList.addEventListener('contextmenu', e => {
     const sceneEl = e.target.closest('.tree-scene');
     const chapRow = e.target.closest('.tc-row');

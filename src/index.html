@@ -7,51 +7,63 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <!-- ============ TOP BAR ============
-       The window is frameless, so this bar is the title bar. A bare data-tauri-drag-region
-       drags (and double-click maximizes) only when the press lands on that element itself,
-       i.e. on the bar's empty space; the titles and buttons inside keep their own clicks.
-       .topbar-right carries no attribute: it is all buttons. -->
+<body class="no-novel">
   <header id="topbar" data-tauri-drag-region>
     <div class="topbar-left" data-tauri-drag-region>
-      <button class="icon-btn panel-toggle" id="toggleLeft" title="Toggle panels (Ctrl+\)" data-i18n-title="ui.topbar.togglePanels">◀</button>
+      <button id="fileButton" aria-controls="fileMenu" aria-expanded="false" class="icon-btn" data-icon="feather" data-i18n-title="nativeMenu.file" data-i18n-aria-label="nativeMenu.file"></button>
       <span class="app-title">NovelCraft</span>
-      <span class="brand-sep">—</span>
       <span id="novelTitle" class="novel-title" title="Double-click to rename the novel" data-i18n-title="ui.topbar.renameNovelHint">Untitled Novel</span>
       <span id="filePathIndicator" class="file-path" title=""></span>
-    </div>
-
-    <div class="topbar-center" data-tauri-drag-region>
-      <nav id="breadcrumb" class="breadcrumb" title="Novel › Chapter › Scene" data-i18n-title="ui.topbar.breadcrumb"></nav>
-      <span id="saveIndicator" class="save-indicator">Saved</span>
-    </div>
-
-    <div class="topbar-right">
-      <button class="tbtn" id="btnNew" title="New Novel (creates a new .novel file)" data-i18n-title="ui.topbar.newTitle" data-i18n="ui.topbar.new">New</button>
-      <button class="tbtn" id="btnOpen" title="Open .novel file (Ctrl+O)" data-i18n-title="ui.topbar.openTitle" data-i18n="ui.topbar.open">Open</button>
-      <div class="dropdown">
-        <button class="tbtn" id="btnRecent" title="Recent files" data-i18n-title="ui.topbar.recentTitle"><span data-i18n="ui.topbar.recent">Recent</span> ▾</button>
-        <div class="dropdown-menu" id="recentMenu"><button class="rm-empty" disabled>No recent files</button></div>
-      </div>
-      <button class="tbtn" id="btnSave" title="Save .novel file (Ctrl+S)" data-i18n-title="ui.topbar.saveTitle" data-i18n="common.save">Save</button>
-      <button class="tbtn" id="btnSaveAs" title="Save As… (Ctrl+Shift+S)" data-i18n-title="ui.topbar.saveAsTitle" data-i18n="ui.topbar.saveAs">Save As</button>
-      <div class="dropdown">
-        <button class="tbtn" id="btnExport" title="Export" data-i18n-title="ui.topbar.export"><span data-i18n="ui.topbar.export">Export</span> ▾</button>
-        <div class="dropdown-menu" id="exportMenu">
-          <button data-export="txt" data-i18n="ui.export.txt">Text (.txt)</button>
-          <button data-export="html">HTML (.html)</button>
-          <button data-export="md">Markdown (.md)</button>
-          <div class="dropdown-sep"></div>
-          <button data-export-notes="txt" data-i18n="ui.export.notesTxt">Export Notes (.txt)</button>
-          <button data-export-notes="md" data-i18n="ui.export.notesMd">Export Notes (.md)</button>
+      <div id="fileMenu" class="dropdown-menu menu-surface" role="group" data-i18n-aria-label="nativeMenu.file">
+        <header class="menu-head">
+          <h2 data-i18n="nativeMenu.file"></h2>
+          <button id="fileClose" class="icon-btn" data-icon="x" data-i18n-title="common.close"></button>
+        </header>
+        <input id="fileSearch" class="control" autocomplete="off" data-i18n-placeholder="studio.commands" data-i18n-aria-label="studio.commands">
+        <div class="empty-msg" id="fileEmpty" data-i18n="studio.noResults" hidden></div>
+        <button id="btnNew" data-icon="file-plus-2" data-i18n-title="ui.topbar.newTitle">
+          <span data-i18n="ui.topbar.new"></span><kbd>Ctrl+N</kbd>
+        </button>
+        <button id="btnOpen" data-icon="folder-open" data-i18n-title="ui.topbar.openTitle">
+          <span data-i18n="ui.topbar.open"></span><kbd>Ctrl+O</kbd>
+        </button>
+        <div class="dropdown">
+          <button id="btnRecent" data-icon="history" data-i18n-title="ui.topbar.recentTitle" aria-controls="recentMenu" aria-expanded="false">
+            <span data-i18n="ui.topbar.recent"></span><span class="submenu-arrow" data-icon="chevron-right"></span>
+          </button>
+          <div class="dropdown-menu" id="recentMenu"></div>
         </div>
+        <div class="dropdown-sep"></div>
+        <button id="btnSave" data-icon="save" data-i18n-title="ui.topbar.saveTitle">
+          <span data-i18n="common.save"></span><kbd>Ctrl+S</kbd>
+        </button>
+        <button id="btnSaveAs" data-icon="save-all" data-i18n-title="ui.topbar.saveAsTitle">
+          <span data-i18n="ui.topbar.saveAs"></span><kbd>Ctrl+Shift+S</kbd>
+        </button>
+        <div class="dropdown">
+          <button id="btnExport" data-icon="file-output" aria-controls="exportMenu" aria-expanded="false">
+            <span data-i18n="ui.topbar.export"></span><span class="submenu-arrow" data-icon="chevron-right"></span>
+          </button>
+          <div class="dropdown-menu" id="exportMenu">
+            <button data-export="txt" data-icon="file-text"><span data-i18n="ui.export.txt"></span></button>
+            <button data-export="html" data-icon="code-xml"><span>HTML (.html)</span></button>
+            <button data-export="md" data-icon="file-down"><span>Markdown (.md)</span></button>
+            <div class="dropdown-sep"></div>
+            <button data-export-notes="txt" data-icon="message-square-text"><span data-i18n="ui.export.notesTxt"></span></button>
+            <button data-export-notes="md" data-icon="message-square-text"><span data-i18n="ui.export.notesMd"></span></button>
+          </div>
+        </div>
+        <div class="dropdown-sep"></div>
+        <button id="homeButton" data-icon="library"><span data-i18n="studio.home"></span></button>
+        <button id="fileSettings" data-icon="settings"><span data-i18n="ui.settings.title"></span></button>
       </div>
-      <button class="tbtn" id="btnCompile" title="Compile Novel to a single document" data-i18n-title="ui.topbar.compileTitle">📘 <span data-i18n="ui.topbar.compile">Compile</span></button>
-      <button class="tbtn accent" id="btnFocus" title="Focus Mode (Ctrl+Shift+F)" data-i18n-title="ui.topbar.focusTitle" data-i18n="ui.topbar.focus">Focus</button>
-      <button class="icon-btn panel-toggle" id="toggleRight" title="Toggle tools (Ctrl+/)" data-i18n-title="ui.topbar.toggleTools">▶</button>
-
-      <!-- native window controls (Tauri, frameless) -->
+    </div>
+    <button id="commandButton" data-icon="search"><span data-i18n="studio.commands"></span><kbd>Ctrl K</kbd></button>
+    <div class="topbar-right">
+      <button id="btnCompile" class="primary" data-icon="book-up" data-i18n-title="ui.topbar.compileTitle"><span data-i18n="ui.topbar.compile"></span></button>
+      <button id="btnFocus" class="icon-btn" data-icon="maximize-2" data-i18n-title="ui.topbar.focusTitle" data-i18n-aria-label="ui.topbar.focusTitle"></button>
+      <button id="toggleLeft" class="icon-btn" data-icon="panel-left" data-i18n-title="ui.topbar.togglePanels" data-i18n-aria-label="ui.topbar.togglePanels"></button>
+      <button id="toggleRight" class="icon-btn" data-icon="panel-right" data-i18n-title="ui.topbar.toggleTools" data-i18n-aria-label="ui.topbar.toggleTools"></button>
       <div class="win-controls" id="winControls">
         <button class="win-btn" id="winMin" title="Minimize" data-i18n-title="ui.window.minimize">&#9472;</button>
         <button class="win-btn" id="winMax" title="Maximize" data-i18n-title="ui.window.maximize">&#9723;</button>
@@ -60,68 +72,89 @@
     </div>
   </header>
 
-  <!-- ============ MAIN LAYOUT ============ -->
+  <main id="emptyState">
+    <section class="welcome">
+      <h1 data-icon="feather">NovelCraft</h1>
+      <button id="esNew" class="primary" data-icon="plus"><span data-i18n="ui.tree.newNovel"></span><kbd>Ctrl N</kbd></button>
+      <button id="esOpen" data-icon="folder-open"><span data-i18n="studio.open"></span><kbd>Ctrl O</kbd></button>
+      <div class="welcome-links">
+        <button id="esBackup" data-icon="history"><span data-i18n="ui.settings.restoreBackup"></span></button>
+        <button id="esSettings" data-icon="settings"><span data-i18n="ui.settings.title"></span></button>
+        <button id="esKeys" data-icon="keyboard"><span data-i18n="studio.shortcuts"></span></button>
+      </div>
+    </section>
+    <section class="library">
+      <h2 class="eyebrow" data-i18n="studio.continue"></h2>
+      <div id="recentCards"></div>
+      <button id="dropZone" data-icon="file-down"><span data-i18n="studio.drop"></span></button>
+      <small id="cacheHint" data-i18n="studio.local"></small>
+    </section>
+  </main>
+
   <div id="main">
-    <!-- LEFT: chapters -->
+    <nav id="rail" data-i18n-aria-label="studio.sections">
+      <button id="corkBack" class="icon-btn" data-icon="book-open-text" data-i18n-title="studio.manuscript" data-i18n-aria-label="studio.manuscript"></button>
+      <button id="navNotes" class="icon-btn" data-icon="message-square-text" data-i18n-title="ui.notes.title" data-i18n-aria-label="ui.notes.title"></button>
+      <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
+      <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
+      <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
+      <div class="spacer"></div>
+      <button id="themeSwitch" class="icon-btn" data-icon="sun-moon" data-i18n-title="studio.switch" data-i18n-aria-label="studio.switch"></button>
+      <button id="settingsButton" class="icon-btn" data-icon="settings" data-i18n-title="ui.settings.title" data-i18n-aria-label="ui.settings.title"></button>
+    </nav>
     <aside id="leftPanel" class="side-panel">
-      <div class="lp-actions">
-        <button class="lp-action" id="btnNewNovel" title="Create a new .novel file" data-i18n-title="ui.tree.newNovelTitle">＋ <span data-i18n="ui.tree.newNovel">New Novel</span></button>
-        <button class="lp-action" id="btnOpenNovel" title="Open a .novel file" data-i18n-title="ui.tree.openNovelTitle">📂 <span data-i18n="ui.topbar.open">Open</span></button>
-      </div>
-
-      <!-- Chapters of the currently-open novel -->
-      <div class="lp-section" id="chaptersSection">
+      <div class="panel-grip" role="separator" aria-orientation="vertical" aria-controls="leftPanel" tabindex="0"
+           data-i18n-title="studio.resize" data-i18n-aria-label="studio.leftWidth"></div>
+      <div id="chaptersSection">
         <div class="panel-head">
-          <span class="lp-title">📖 <span data-i18n="ui.tree.chapters">Chapters</span></span>
-          <button class="icon-btn" id="btnCorkboard" title="Toggle corkboard view" data-i18n-title="ui.tree.toggleCorkboard">📋</button>
-          <button class="icon-btn" id="btnAddChapter" title="Add chapter" data-i18n-title="ui.tree.addChapter">＋</button>
+          <span class="eyebrow" data-i18n="studio.manuscript"></span>
+          <button id="btnAddChapter" class="icon-btn" data-icon="plus" data-i18n-title="ui.tree.addChapter" data-i18n-aria-label="ui.tree.addChapter"></button>
         </div>
-        <div class="lp-body">
-          <ul id="chapterList" class="chapter-list tree-list"></ul>
-        </div>
+        <ul id="chapterList" class="chapter-list tree-list" role="tree" data-i18n-aria-label="ui.tree.chapters"></ul>
       </div>
-
-      <!-- Empty state (no novel open) -->
-      <div id="emptyState" class="empty-state hidden">
-        <div class="es-icon">📖</div>
-        <p data-i18n="ui.tree.emptyHint">Open a novel or create a new one</p>
-        <button class="lp-action" id="esNew">＋ <span data-i18n="ui.tree.newNovel">New Novel</span></button>
-        <button class="lp-action" id="esOpen">📂 <span data-i18n="ui.tree.openNovel">Open Novel</span></button>
-      </div>
+      <button id="goalsButton">
+        <span class="goal-head"><span data-i18n="studio.goal"></span><span><b id="totalWords"></b> / <span id="goalWords"></span></span></span>
+        <span class="progress"><span id="progressBar" class="progress-bar"></span></span>
+        <span><span data-i18n="studio.today"></span> <b id="dailyWords"></b> · <span id="streak"></span></span>
+      </button>
     </aside>
-
-    <!-- CENTER: editor -->
-    <section id="editorArea">
-      <!-- scene metadata bar -->
-      <div id="sceneMeta" class="scene-meta hidden">
-        <div class="scene-meta-inner">
-          <div class="metadata-controls">
-            <select id="metaPov" class="meta-select" title="POV character" data-i18n-title="ui.sceneMeta.pov"></select>
-            <select id="metaLoc" class="meta-select" title="Location" data-i18n-title="ui.sceneMeta.location"></select>
-            <select id="metaTime" class="meta-select" title="Time of day" data-i18n-title="ui.sceneMeta.timeOfDay"></select>
-            <select id="metaStatus" class="meta-select" title="Status" data-i18n-title="ui.sceneMeta.status"></select>
-          </div>
-          <button id="metaHide" class="meta-hide metadata-close" title="Hide scene bar" data-i18n-title="ui.sceneMeta.hide">✕</button>
-        </div>
-      </div>
-      <button id="metaShow" class="meta-show hidden" title="Show scene bar" data-i18n-title="ui.sceneMeta.show">▾ <span data-i18n="ui.sceneMeta.info">Scene info</span></button>
-
+    <main id="editorArea">
       <div class="editor-scroll">
         <div id="editorWrap">
+          <header id="sceneHeader">
+            <nav id="breadcrumb" data-i18n-aria-label="ui.topbar.breadcrumb"></nav>
+            <div id="sceneMeta" class="scene-meta">
+              <button class="chip" id="metaPov" data-i18n-title="ui.sceneMeta.pov"></button>
+              <button class="chip" id="metaLoc" data-i18n-title="ui.sceneMeta.location"></button>
+              <button class="chip" id="metaTime" data-i18n-title="ui.sceneMeta.timeOfDay"></button>
+              <button class="chip" id="metaStatus" data-i18n-title="ui.sceneMeta.status"></button>
+              <button id="metaHide" class="icon-btn" data-icon="x" data-i18n-title="ui.sceneMeta.hide" data-i18n-aria-label="ui.sceneMeta.hide"></button>
+            </div>
+            <button id="metaShow" class="hidden" data-i18n="ui.sceneMeta.show"></button>
+          </header>
           <div id="editor" class="editor" data-i18n-placeholder="ui.editor.placeholder" contenteditable="true" spellcheck="true"></div>
           <textarea id="mdEditor" class="md-editor hidden" spellcheck="false"></textarea>
           <div id="marginNotes" class="margin-notes"></div>
         </div>
       </div>
-      <button id="exitFocus" class="exit-focus hidden" data-i18n="ui.editor.exitFocus">Exit Focus (Esc)</button>
+      <button id="exitFocus" class="exit-focus hidden" data-icon="minimize-2"><span data-i18n="ui.editor.exitFocus"></span></button>
+      <footer id="statusBar">
+        <button id="statsButton">
+          <span><span data-i18n="studio.scene"></span> <b id="statScene"></b></span>
+          <span><span data-i18n="studio.chapter"></span> <b id="statChapWords"></b></span>
+          <span><span data-i18n="studio.novel"></span> <b id="statTotalWords"></b></span>
+          <span id="readTime"></span>
+        </button>
+        <span id="focusCount"></span>
+        <div class="spacer"></div>
+        <button class="fmt-btn" id="btnMarkdownMode" title="Toggle Markdown source" data-i18n-title="ui.fmt.markdown" data-icon="code-xml"></button>
+        <span id="editorLanguage"></span>
+        <button id="statusSave" data-i18n-title="ui.topbar.saveTitle"><span id="saveIndicator" role="status"></span><time id="savedTime"></time></button>
+      </footer>
 
-      <!-- corkboard view (overlays the editor) -->
       <div id="corkboard" class="corkboard hidden">
         <div class="cork-toolbar">
-          <button id="corkBack" class="tbtn accent">← <span data-i18n="ui.corkboard.back">Back to Editor</span></button>
-          <label class="cork-ctl"><span data-i18n="ui.corkboard.size">Size</span>
-            <input type="range" id="corkZoom" min="0" max="2" step="1" value="1" />
-          </label>
+          <h2 data-i18n="studio.board"></h2>
           <label class="cork-ctl"><span data-i18n="ui.corkboard.status">Status</span>
             <select id="corkStatus" class="control">
               <option value="all" data-i18n="ui.corkboard.all">All</option>
@@ -130,7 +163,7 @@
               <option value="done" data-i18n="ui.status.done">Done</option>
             </select>
           </label>
-          <label class="cork-ctl">POV
+          <label class="cork-ctl"><span data-i18n="studio.pov"></span>
             <select id="corkPov" class="control"></select>
           </label>
           <label class="cork-ctl"><span data-i18n="ui.corkboard.sort">Sort</span>
@@ -142,38 +175,138 @@
               <option value="time" data-i18n="ui.sceneMeta.timeOfDay">Time of day</option>
             </select>
           </label>
+          <div class="spacer"></div>
+          <label class="cork-ctl"><span data-i18n="studio.density"></span><input type="range" id="corkZoom" min="0" max="2" step="1" value="1"></label>
+          <button class="tbtn" id="outlineToggle" data-icon="table-2"><span data-i18n="studio.outline"></span></button>
+          <button class="icon-btn" id="outlineDownload" data-icon="download" data-i18n-title="studio.download" hidden></button>
+          <button class="tbtn accent" id="boardAdd" data-icon="plus"><span data-i18n="studio.scene"></span></button>
         </div>
         <div id="corkGrid" class="cork-grid"></div>
       </div>
-    </section>
-
-    <!-- RIGHT: tools accordion -->
+    </main>
     <aside id="rightPanel" class="side-panel">
-      <!-- Formatting -->
-      <div class="accordion open" data-acc="fmt">
-        <button class="acc-head"><span data-i18n="ui.fmt.title">Formatting</span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <div class="fmt-row">
-            <button class="fmt-btn" data-cmd="bold" id="fmtBold" title="Bold (Ctrl+B)" data-i18n-title="ui.fmt.bold"><b>B</b></button>
-            <button class="fmt-btn" data-cmd="italic" id="fmtItalic" title="Italic (Ctrl+I)" data-i18n-title="ui.fmt.italic"><i>I</i></button>
-            <button class="fmt-btn" id="btnMarkdownMode" title="Toggle Markdown source" data-i18n-title="ui.fmt.markdown">&lt;/&gt;</button>
+      <div class="panel-grip" role="separator" aria-orientation="vertical" aria-controls="rightPanel" tabindex="0"
+           data-i18n-title="studio.resize" data-i18n-aria-label="studio.rightWidth"></div>
+      <div role="tablist">
+        <button id="tab-scene" role="tab" data-tab="scene" aria-controls="pane-scene"><span data-i18n="studio.scene"></span></button>
+        <button id="tab-notes" role="tab" data-tab="notes" aria-controls="pane-notes"><span data-i18n="ui.notes.title"></span><small id="noteCount"></small></button>
+        <button id="tab-chars" role="tab" data-tab="chars" aria-controls="pane-chars"><span data-i18n="ui.chars.title"></span></button>
+      </div>
+      <div id="pane-scene" role="tabpanel" aria-labelledby="tab-scene">
+        <label for="synopsis" class="eyebrow" data-i18n="studio.synopsis"></label>
+        <textarea class="control" id="synopsis" rows="5" data-i18n-placeholder="studio.writeSynopsis"></textarea>
+        <span class="eyebrow" data-i18n="ui.sceneMeta.status"></span>
+        <div id="statusOptions"></div>
+        <label for="sidePov" class="eyebrow" data-i18n="studio.pov"></label>
+        <button class="pick control" id="sidePov" data-i18n-title="ui.sceneMeta.pov"></button>
+        <span class="eyebrow" data-i18n="studio.where"></span>
+        <button class="pick control" id="sideLoc" data-i18n-title="ui.sceneMeta.location"></button>
+        <button class="pick control" id="sideTime" data-i18n-title="ui.sceneMeta.timeOfDay"></button>
+        <label for="sceneTarget" class="eyebrow" data-i18n="studio.sceneTarget"></label>
+        <div class="scene-goal">
+          <label><b id="sceneWords"></b> <span data-i18n="studio.of"></span> <input type="number" id="sceneTarget" min="0" placeholder="0"> <span data-i18n="studio.words"></span></label>
+          <span class="progress"><span class="progress-bar" id="sceneProgress"></span></span>
+        </div>
+        <div id="sceneDates"></div>
+      </div>
+      <div id="pane-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
+        <div id="noteFilters" class="note-filters"></div>
+          <select id="noteResolvedFilter" class="control">
+            <option value="hide" data-i18n="ui.notes.hideResolved">Hide resolved</option>
+            <option value="show" data-i18n="ui.notes.showResolved">Show resolved</option>
+            <option value="only" data-i18n="ui.notes.onlyResolved">Only resolved</option>
+          </select>
+          <div id="noteList" class="note-list"></div>
+      </div>
+      <div id="pane-chars" role="tabpanel" aria-labelledby="tab-chars" hidden>
+                  <section data-entity="chars">
+            <h3 data-i18n="ui.chars.title"></h3>
+            <button class="graph-btn" id="btnGraphView" title="Open the character relationship graph (Ctrl+G)" data-i18n-title="ui.chars.graphTitle" data-icon="network"> <span data-i18n="ui.chars.graphView">Graph View</span></button>
+          <button class="add-entity" id="btnAddChar" data-icon="plus"> <span data-i18n="ui.chars.add">Add Character</span></button>
+          <div id="charList" class="entity-list"></div>
+          </section>
+          <section data-entity="locs">
+            <h3 data-i18n="ui.locs.title"></h3>
+            <button class="graph-btn" id="btnWorldMap" title="Open the interactive world map" data-i18n-title="ui.locs.mapTitle" data-icon="map"> <span data-i18n="ui.locs.openMap">Open World Map</span></button>
+          <button class="add-entity" id="btnAddLoc" data-icon="plus"> <span data-i18n="ui.locs.add">Add Location</span></button>
+          <div id="locList" class="entity-list"></div>
+          </section>
+          <section data-entity="races">
+            <h3 data-i18n="ui.races.title"></h3>
+            <button class="add-entity" id="btnAddRace" data-icon="plus"> <span data-i18n="ui.races.add">Add Race</span></button>
+          <div id="raceList" class="entity-list"></div>
+          </section>
+      </div>
+    </aside>
+  </div>
+
+  <div id="scenePicker" class="menu-surface" role="dialog" aria-labelledby="pickerHeading" hidden>
+    <header class="menu-head">
+      <h2 id="pickerHeading"></h2>
+      <button id="pickerClose" class="icon-btn" data-icon="x" data-i18n-title="common.close"></button>
+    </header>
+    <div id="sceneChoices" role="listbox" tabindex="0" aria-labelledby="pickerHeading"></div>
+  </div>
+  <div id="formatBar" class="hidden" role="toolbar" data-i18n-aria-label="ui.fmt.title">
+    <button class="fmt-btn" data-cmd="bold" id="fmtBold" title="Bold (Ctrl+B)" data-i18n-title="ui.fmt.bold"><b>B</b></button>
+    <button class="fmt-btn" data-cmd="italic" id="fmtItalic" title="Italic (Ctrl+I)" data-i18n-title="ui.fmt.italic"><i>I</i></button>
+    <select data-i18n-aria-label="ui.fmt.paragraphStyle" id="styleSelect" class="control">
+      <option value="P" data-i18n="ui.fmt.normal">Normal</option>
+      <option value="H1" data-i18n="ui.fmt.h1">Heading 1</option>
+      <option value="H2" data-i18n="ui.fmt.h2">Heading 2</option>
+      <option value="H3" data-i18n="ui.fmt.h3">Heading 3</option>
+    </select>
+    <button id="fmtQuote" class="fmt-btn" data-icon="quote" data-i18n-title="studio.quote" data-i18n-aria-label="studio.quote"></button>
+    <label class="font-choice" data-i18n-title="ui.fmt.fontSelection">Aa<select data-i18n-aria-label="ui.fmt.fontSelection" id="fontSelect" class="control">
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Lora', serif">Lora</option>
+      <option value="'Merriweather', serif">Merriweather</option>
+      <option value="'Inter', sans-serif">Inter</option>
+      <option value="Roboto, sans-serif">Roboto</option>
+      <option value="Arial, sans-serif">Arial</option>
+    </select></label>
+    <button id="fmtNote" data-icon="message-square-plus"><span data-i18n="studio.note"></span></button>
+  </div>
+  <section id="preferences" class="modal-overlay hidden" role="dialog" aria-modal="true" data-i18n-aria-label="ui.settings.title">
+    <div class="studio-dialog">
+      <header><h2 data-i18n="ui.settings.title"></h2><button id="preferencesClose" class="icon-btn" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close"></button></header>
+      <div class="pref-grid">
+        <section>
+          <h3 data-i18n="studio.appearance"></h3>
+          <div id="themeChoices"></div>
+          <select class="control" id="themeMode" data-i18n-aria-label="studio.mode">
+            <option value="dark" data-i18n="studio.dark"></option>
+            <option value="light" data-i18n="studio.light"></option>
+            <option value="auto" data-i18n="settings.languageAuto"></option>
+          </select>
+          <div class="settings-sub" data-i18n="ui.settings.general">General</div>
+          <label class="field-label" for="uiLanguage" data-i18n="ui.settings.language">Interface language</label>
+          <select id="uiLanguage" class="control"></select>
+          <div class="goal-head">
+            <span data-i18n="ui.settings.wordGoal">Word goal</span>
+            <button class="icon-btn" id="btnGoal" title="Set word goal" data-i18n-title="ui.settings.setWordGoal" data-icon="pencil"></button>
           </div>
-          <label class="field-label" data-i18n="ui.fmt.paragraphStyle">Paragraph style</label>
-          <select id="styleSelect" class="control">
-            <option value="P" data-i18n="ui.fmt.normal">Normal</option>
-            <option value="H1" data-i18n="ui.fmt.h1">Heading 1</option>
-            <option value="H2" data-i18n="ui.fmt.h2">Heading 2</option>
-            <option value="H3" data-i18n="ui.fmt.h3">Heading 3</option>
-          </select>
-          <label class="field-label" data-i18n="ui.fmt.fontSelection">Font (selection)</label>
-          <select id="fontSelect" class="control">
-            <option value="Georgia, serif">Georgia</option>
-            <option value="'Lora', serif">Lora</option>
-            <option value="'Merriweather', serif">Merriweather</option>
-            <option value="'Inter', sans-serif">Inter</option>
-            <option value="Roboto, sans-serif">Roboto</option>
-            <option value="Arial, sans-serif">Arial</option>
-          </select>
+          <label class="toggle-row">
+            <input type="checkbox" id="nativeTitlebar" />
+            <span data-i18n="ui.settings.nativeTitlebar">Use native title bar</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="typewriterToggle" />
+            <span data-i18n="ui.settings.typewriter">Typewriter focus in the visual editor</span>
+          </label>
+          <label class="toggle-row"><input type="checkbox" id="showGoal" checked><span data-i18n="studio.showGoal"></span></label>
+          <label class="toggle-row"><input type="checkbox" id="reopenLast"><span data-i18n="studio.reopen"></span></label>
+          <div id="updateSettings">
+            <label class="toggle-row">
+              <input type="checkbox" id="checkUpdatesAuto" />
+              <span data-i18n="ui.settings.checkUpdatesAuto">Check for updates at startup</span>
+            </label>
+            <button class="add-entity" id="btnCheckUpdates" data-i18n="ui.settings.checkUpdatesNow">Check for updates now</button>
+          </div>
+          <button class="add-entity" id="btnRestoreBackup" title="Load an earlier version of this novel's file" data-i18n-title="ui.settings.restoreBackupTitle" data-icon="history"><span data-i18n="ui.settings.restoreBackup">Restore from Backup…</span></button>
+        </section>
+        <section class="book-prefs">
+          <h3 data-i18n="ui.fmt.title"></h3>
           <label class="field-label"><span data-i18n="ui.fmt.fontSize">Global font size:</span> <span id="fsVal">18</span>px</label>
           <input type="range" id="fontSize" class="slider" min="14" max="24" step="2" value="18" />
           <label class="field-label" data-i18n="ui.fmt.docFont">Default document font</label>
@@ -185,73 +318,14 @@
             <option value="Roboto, sans-serif">Roboto</option>
             <option value="Arial, sans-serif">Arial</option>
           </select>
-        </div>
-      </div>
-
-      <!-- Characters -->
-      <div class="accordion" data-acc="chars">
-        <button class="acc-head"><span data-i18n="ui.chars.title">Characters</span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <button class="graph-btn" id="btnGraphView" title="Open the character relationship graph (Ctrl+G)" data-i18n-title="ui.chars.graphTitle">🔗 <span data-i18n="ui.chars.graphView">Graph View</span></button>
-          <button class="add-entity" id="btnAddChar">＋ <span data-i18n="ui.chars.add">Add Character</span></button>
-          <div id="charList" class="entity-list"></div>
-        </div>
-      </div>
-
-      <!-- Locations -->
-      <div class="accordion" data-acc="locs">
-        <button class="acc-head"><span data-i18n="ui.locs.title">Locations</span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <button class="graph-btn" id="btnWorldMap" title="Open the interactive world map" data-i18n-title="ui.locs.mapTitle">🗺️ <span data-i18n="ui.locs.openMap">Open World Map</span></button>
-          <button class="add-entity" id="btnAddLoc">＋ <span data-i18n="ui.locs.add">Add Location</span></button>
-          <div id="locList" class="entity-list"></div>
-        </div>
-      </div>
-
-      <!-- Races -->
-      <div class="accordion" data-acc="races">
-        <button class="acc-head"><span data-i18n="ui.races.title">Races / Peoples</span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <button class="add-entity" id="btnAddRace">＋ <span data-i18n="ui.races.add">Add Race</span></button>
-          <div id="raceList" class="entity-list"></div>
-        </div>
-      </div>
-
-      <!-- Notes -->
-      <div class="accordion" data-acc="notes">
-        <button class="acc-head"><span>📝 <span data-i18n="ui.notes.title">Notes</span></span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <div id="noteFilters" class="note-filters"></div>
-          <select id="noteResolvedFilter" class="control">
-            <option value="hide" data-i18n="ui.notes.hideResolved">Hide resolved</option>
-            <option value="show" data-i18n="ui.notes.showResolved">Show resolved</option>
-            <option value="only" data-i18n="ui.notes.onlyResolved">Only resolved</option>
-          </select>
-          <div id="noteList" class="note-list"></div>
-        </div>
-      </div>
-
-      <!-- Counters -->
-      <div class="accordion open" data-acc="counters">
-        <button class="acc-head"><span data-i18n="ui.counters.title">Counters</span> <span class="chev">▾</span></button>
-        <div class="acc-body">
-          <div class="stat"><span data-i18n="ui.counters.wordsChapter">Words (chapter)</span><b id="statChapWords">0</b></div>
-          <div class="stat"><span data-i18n="ui.counters.wordsTotal">Words (total)</span><b id="statTotalWords">0</b></div>
-          <div class="stat"><span data-i18n="ui.counters.chars">Chars (with spaces)</span><b id="statChars">0</b></div>
-          <div class="stat"><span data-i18n="ui.counters.charsNoSpaces">Chars (no spaces)</span><b id="statCharsNs">0</b></div>
-          <div class="goal-head"><span data-i18n="ui.counters.goalProgress">Goal progress</span></div>
-          <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
-          <div class="stat"><span id="goalLabel">0% of 80,000</span></div>
-        </div>
-      </div>
-
-      <!-- Settings -->
-      <div class="accordion" data-acc="settings">
-        <button class="acc-head"><span>⚙️ <span data-i18n="ui.settings.title">Settings</span></span> <span class="chev">▾</span></button>
-        <div class="acc-body">
+          <label class="field-label" for="columnWidth" data-i18n="studio.width"></label>
+          <input type="range" id="columnWidth" min="480" max="980" step="20" class="slider">
+          <label class="field-label" for="lineHeight" data-i18n="studio.leading"></label>
+          <input type="range" id="lineHeight" min="1.2" max="2.2" step=".1" class="slider">
+          <label class="toggle-row"><input type="checkbox" id="bookStyle"><span data-i18n="studio.indent"></span></label>
           <div class="settings-sub" data-i18n="ui.settings.noteTypes">Note Types</div>
           <div id="noteTypeList" class="note-type-list"></div>
-          <button class="add-entity" id="btnAddNoteType">＋ <span data-i18n="ui.settings.addNoteType">Add Custom Type</span></button>
+          <button class="add-entity" id="btnAddNoteType" data-icon="plus"> <span data-i18n="ui.settings.addNoteType">Add Custom Type</span></button>
 
           <div class="settings-sub" data-i18n="ui.settings.noteDisplay">Note Display</div>
           <label class="toggle-row">
@@ -267,34 +341,45 @@
             <span data-i18n="ui.settings.autoResolve">Auto-resolve notes on text edit</span>
           </label>
 
-          <div class="settings-sub" data-i18n="ui.settings.general">General</div>
-          <label class="field-label" for="uiLanguage" data-i18n="ui.settings.language">Interface language</label>
-          <select id="uiLanguage" class="control"></select>
-          <div class="goal-head">
-            <span data-i18n="ui.settings.wordGoal">Word goal</span>
-            <button class="icon-btn" id="btnGoal" title="Set word goal" data-i18n-title="ui.settings.setWordGoal">⚙</button>
-          </div>
-          <label class="toggle-row">
-            <input type="checkbox" id="nativeTitlebar" />
-            <span data-i18n="ui.settings.nativeTitlebar">Use native title bar</span>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" id="typewriterToggle" />
-            <span data-i18n="ui.settings.typewriter">Typewriter focus in the visual editor</span>
-          </label>
-          <div id="updateSettings">
-            <label class="toggle-row">
-              <input type="checkbox" id="checkUpdatesAuto" />
-              <span data-i18n="ui.settings.checkUpdatesAuto">Check for updates at startup</span>
-            </label>
-            <button class="add-entity" id="btnCheckUpdates" data-i18n="ui.settings.checkUpdatesNow">Check for updates now</button>
-          </div>
-          <button class="add-entity" id="btnRestoreBackup" title="Load an earlier version of this novel's file" data-i18n-title="ui.settings.restoreBackupTitle">⟲ <span data-i18n="ui.settings.restoreBackup">Restore from Backup…</span></button>
-        </div>
+        </section>
       </div>
-    </aside>
-  </div>
-
+    </div>
+  </section>
+  <section id="statistics" class="modal-overlay hidden" role="dialog" aria-modal="true" data-i18n-aria-label="studio.progress">
+    <div class="studio-dialog">
+      <header><h2 data-i18n="studio.progress"></h2><button id="statisticsClose" class="icon-btn" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close"></button></header>
+      <div class="stat-grid">
+        <div class="stat"><span data-i18n="ui.counters.wordsChapter">Words (chapter)</span><b id="detailChap">0</b></div>
+          <div class="stat"><span data-i18n="ui.counters.wordsTotal">Words (total)</span><b id="detailTotal">0</b></div>
+          <div class="stat"><span data-i18n="ui.counters.chars">Chars (with spaces)</span><b id="statChars">0</b></div>
+          <div class="stat"><span data-i18n="ui.counters.charsNoSpaces">Chars (no spaces)</span><b id="statCharsNs">0</b></div>
+        <div class="stat"><span data-i18n="studio.sheets"></span><b id="sheets"></b></div>
+        <div class="stat" id="goalLabel"></div>
+        <label><span data-i18n="ui.settings.wordGoal"></span><input class="control" type="number" min="1" id="wordTarget"></label>
+        <label><span data-i18n="studio.daily"></span><input class="control" type="number" min="0" id="dailyTarget"></label>
+        <label><span data-i18n="studio.deadline"></span><input class="control" type="date" id="deadline"></label>
+        <span id="pace"></span>
+        <div id="daysOff"></div>
+        <div id="dailyChart"></div>
+      </div>
+    </div>
+  </section>
+  <section id="palette" class="modal-overlay hidden" role="dialog" aria-modal="true" data-i18n-aria-label="studio.commands">
+    <div class="studio-dialog">
+      <header><h2 data-i18n="studio.commands"></h2><button id="paletteClose" class="icon-btn" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close"></button></header>
+      <input type="search" class="control" id="commandQuery" data-i18n-placeholder="studio.commands" data-i18n-aria-label="studio.commands">
+      <div id="findOptions" hidden>
+        <input id="replacement" type="text" class="control" data-i18n-placeholder="studio.replace" data-i18n-aria-label="studio.replace">
+        <label><input id="matchCase" type="checkbox"><span data-i18n="studio.case"></span></label>
+        <label><input id="wholeWord" type="checkbox"><span data-i18n="studio.whole"></span></label>
+        <label><input id="everywhere" type="checkbox"><span data-i18n="studio.everywhere"></span></label>
+        <button id="replaceOne" class="tbtn" data-i18n="studio.replace"></button>
+        <button id="replaceAll" class="tbtn accent" data-i18n="studio.replaceAll"></button>
+        <span id="matchCount" role="status"></span>
+      </div>
+      <div id="results"></div>
+    </div>
+  </section>
   <!-- ============ CONTEXT MENU (chapters) ============ -->
   <div id="ctxMenu" class="ctx-menu hidden">
     <button data-ctx="rename">Rename</button>
@@ -304,7 +389,7 @@
 
   <!-- ============ CONTEXT MENU (editor) ============ -->
   <div id="editorCtx" class="ctx-menu hidden">
-    <button data-ectx="addnote" title="Add Margin Note (Ctrl+Shift+M)" data-i18n-title="ui.notePopup.addMarginNote" data-i18n="ui.editorCtx.addNote">📝 Add Note</button>
+    <button data-ectx="addnote" title="Add Margin Note (Ctrl+Shift+M)" data-i18n-title="ui.notePopup.addMarginNote" data-i18n="ui.editorCtx.addNote">Add Note</button>
   </div>
 
   <!-- ============ ADD-NOTE POPUP ============ -->
@@ -365,9 +450,9 @@
   <div id="graphOverlay" class="graph-overlay hidden">
     <div class="graph-modal">
       <div class="graph-toolbar">
-        <span class="graph-title">🔗 <span data-i18n="ui.graph.title">Character Graph</span></span>
-        <button class="tbtn" id="graphAddChar">＋ <span data-i18n="ui.graph.addChar">Character</span></button>
-        <button class="tbtn" id="graphAddRel">＋ <span data-i18n="ui.graph.addRel">Relationship</span></button>
+        <span class="graph-title" data-icon="network"> <span data-i18n="ui.graph.title">Character Graph</span></span>
+        <button class="tbtn" id="graphAddChar" data-icon="plus"> <span data-i18n="ui.graph.addChar">Character</span></button>
+        <button class="tbtn" id="graphAddRel" data-icon="plus"> <span data-i18n="ui.graph.addRel">Relationship</span></button>
         <label class="graph-ctl"><span data-i18n="ui.graph.layout">Layout</span>
           <select id="graphLayout" class="control">
             <option value="manual" data-i18n="ui.graph.layoutManual">Manual</option>
@@ -404,40 +489,39 @@
   <div id="mapOverlay" class="map-overlay hidden">
     <div class="map-modal">
       <div class="map-toolbar">
-        <span class="map-title">🗺️ <span data-i18n="ui.map.title">World Map</span></span>
+        <span class="map-title" data-icon="map"> <span data-i18n="ui.map.title">World Map</span></span>
         <button class="tbtn" id="mapUpload" title="Upload a background map image" data-i18n-title="ui.map.uploadTitle" data-i18n="ui.map.upload">Upload Map Image</button>
         <div class="map-zoomctl">
           <button class="tbtn map-zbtn" id="mapZoomOut" title="Zoom out" data-i18n-title="ui.map.zoomOut">−</button>
           <span id="mapZoomLabel" class="map-zoom">100%</span>
-          <button class="tbtn map-zbtn" id="mapZoomIn" title="Zoom in" data-i18n-title="ui.map.zoomIn">＋</button>
+          <button class="tbtn map-zbtn" id="mapZoomIn" title="Zoom in" data-i18n-title="ui.map.zoomIn" data-icon="plus"></button>
         </div>
         <button class="tbtn" id="mapFit" title="Fit map to screen" data-i18n-title="ui.map.fitTitle" data-i18n="ui.map.fit">Fit to Screen</button>
         <button class="tbtn" id="mapOriginal" title="Original size (100%)" data-i18n-title="ui.map.originalTitle">100%</button>
         <button class="tbtn" id="mapAddRoute" title="Add a travel route between two locations" data-i18n-title="ui.map.addRouteTitle" data-i18n="ui.map.addRoute">Add Route</button>
-        <label class="map-ctl"><span data-i18n="ui.map.drawLayer">Draw layer</span>
-          <select id="mapActiveLayer" class="control"></select>
-        </label>
         <button class="tbtn" id="mapExport" title="Export current view as PNG" data-i18n-title="ui.map.exportTitle" data-i18n="ui.map.exportPng">Export PNG</button>
-        <button class="tbtn subtle map-close" id="mapClose" title="Close (Esc)" data-i18n-title="ui.dialog.closeEsc">✕</button>
+        <button class="tbtn subtle map-close" id="mapClose" data-icon="x" title="Close (Esc)" data-i18n-title="ui.dialog.closeEsc"></button>
       </div>
       <div class="map-main">
         <aside class="map-side">
-          <div class="map-side-head">📍 <span data-i18n="ui.map.locations">Locations</span></div>
-          <input type="text" id="mapLocSearch" class="control map-search" placeholder="Search locations…" data-i18n-placeholder="ui.map.searchLocations" />
+          <div class="map-side-head" data-icon="map-pin"> <span data-i18n="ui.map.locations">Locations</span></div>
           <button class="tbtn map-place-all" id="mapPlaceAll" data-i18n="ui.map.placeAll">Place All Unplaced</button>
           <div id="mapLocList" class="map-loc-list"></div>
-          <div class="map-side-head">🗂️ <span data-i18n="ui.map.layers">Layers</span></div>
+          <div class="map-side-head" data-icon="layers"> <span data-i18n="ui.map.layers">Layers</span></div>
+          <label class="map-ctl" hidden><span data-i18n="ui.map.drawLayer">Draw layer</span>
+            <select id="mapActiveLayer" class="control"></select>
+          </label>
           <div id="mapLayerList" class="map-layer-list"></div>
-          <button class="add-entity map-add-layer" id="mapAddLayer">＋ <span data-i18n="ui.map.addLayer">Add Layer</span></button>
+          <button class="add-entity map-add-layer" id="mapAddLayer" data-icon="plus"> <span data-i18n="ui.map.addLayer">Add Layer</span></button>
           <div id="mapDrawTools" class="map-draw-tools hidden">
             <div class="map-side-sub" data-i18n="ui.map.drawingTools">Drawing tools</div>
             <div class="map-tool-row">
-              <button class="map-tool active" data-tool="pen" title="Freehand pen" data-i18n-title="ui.map.toolPen">✏️</button>
+              <button class="map-tool active" data-tool="pen" title="Freehand pen" data-i18n-title="ui.map.toolPen" data-icon="pencil"></button>
               <button class="map-tool" data-tool="line" title="Line" data-i18n-title="ui.map.toolLine">╱</button>
               <button class="map-tool" data-tool="rect" title="Rectangle" data-i18n-title="ui.map.toolRect">▭</button>
               <button class="map-tool" data-tool="circle" title="Circle" data-i18n-title="ui.map.toolCircle">◯</button>
               <button class="map-tool" data-tool="text" title="Text" data-i18n-title="ui.map.toolText">T</button>
-              <button class="map-tool" data-tool="eraser" title="Eraser" data-i18n-title="ui.map.toolEraser">🩹</button>
+              <button class="map-tool" data-tool="eraser" title="Eraser" data-i18n-title="ui.map.toolEraser" data-icon="eraser"></button>
             </div>
             <div class="map-tool-row">
               <input type="color" id="mapDrawColor" class="nt-color" value="#c9a96e" title="Drawing color" data-i18n-title="ui.map.drawColor" />
@@ -447,12 +531,37 @@
         </aside>
         <div class="map-stage">
           <canvas id="mapCanvas"></canvas>
+          <div id="mapEmptyHint" data-i18n="map.noImage" hidden></div>
           <div id="mapDetails" class="map-details hidden"></div>
           <div id="mapHint" class="map-hint hidden"></div>
         </div>
       </div>
     </div>
   </div>
+
+  <section id="pinEditor" class="modal-overlay hidden" data-i18n-aria-label="map.editPin">
+    <form class="studio-dialog">
+      <header>
+        <h2 data-i18n="map.editPin"></h2>
+        <button id="pinEditorClose" type="button" class="icon-btn" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close"></button>
+      </header>
+      <label class="field-label" for="pinName" data-i18n="entities.nameOfPlace"></label>
+      <input id="pinName" class="control" autocomplete="off" />
+      <div class="pin-color-heading">
+        <label class="field-label" for="pinColor" data-i18n="map.pinColor"></label>
+        <button type="button" id="pinDefault" data-i18n="map.byType"></button>
+      </div>
+      <div id="pinSwatches"></div>
+      <div class="pin-custom">
+        <input type="color" id="pinColor" />
+        <input class="control" id="pinHex" required pattern="#[a-fA-F0-9]{6}" maxlength="7" placeholder="#c9a96e" data-i18n-aria-label="map.hex" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="tbtn" id="pinCancel" data-i18n="common.cancel"></button>
+        <button class="primary" id="pinSave" data-i18n="common.save"></button>
+      </div>
+    </form>
+  </section>
 
   <!-- ============ ROUTE DETAILS ============ -->
   <div id="routeOverlay" class="modal-overlay hidden">
@@ -466,8 +575,8 @@
   <div id="compileOverlay" class="compile-overlay hidden">
     <div class="compile-modal">
       <div class="compile-toolbar">
-        <span class="compile-title">📘 <span data-i18n="ui.compile.title">Compile Novel</span></span>
-        <button class="tbtn" id="compPreviewBtn" title="Toggle preview" data-i18n-title="ui.compile.togglePreview">👁 <span data-i18n="ui.compile.preview">Preview</span></button>
+        <span class="compile-title" data-icon="book-up"> <span data-i18n="ui.compile.title">Compile Novel</span></span>
+        <button class="tbtn" id="compPreviewBtn" title="Toggle preview" data-i18n-title="ui.compile.togglePreview" data-icon="eye"> <span data-i18n="ui.compile.preview">Preview</span></button>
         <span class="compile-spacer"></span>
         <label class="compile-ctl"><span data-i18n="ui.compile.preset">Preset</span>
           <select id="compPreset" class="control"></select>
@@ -480,6 +589,7 @@
             <button data-comp-export="epub" data-i18n="ui.compile.exportAsEpub">Export as EPUB</button>
             <button data-comp-export="html" data-i18n="ui.compile.exportAsHtml">Export as HTML</button>
             <button data-comp-export="txt" data-i18n="ui.compile.exportAsTxt">Export as TXT</button>
+            <button data-comp-export="outline" data-i18n="studio.download"></button>
             <button data-comp-export="docx" data-i18n="ui.compile.exportAsDocx">Export as DOCX</button>
           </div>
         </div>
@@ -495,8 +605,8 @@
         <!-- compilation order -->
         <section class="compile-order-wrap">
           <div class="compile-order-tools">
-            <button class="tbtn" id="compAddPart">＋ <span data-i18n="ui.compile.addPart">Part Divider</span></button>
-            <button class="tbtn" id="compAddBreak">＋ <span data-i18n="ui.compile.addBreak">Section Break</span></button>
+            <button class="tbtn" id="compAddPart" data-icon="plus"> <span data-i18n="ui.compile.addPart">Part Divider</span></button>
+            <button class="tbtn" id="compAddBreak" data-icon="plus"> <span data-i18n="ui.compile.addBreak">Section Break</span></button>
             <button class="tbtn subtle" id="compRestore" data-i18n="ui.compile.restoreOrder">Restore Default Order</button>
             <button class="tbtn subtle" id="compClear" data-i18n="ui.compile.clearAll">Clear All</button>
           </div>
@@ -514,7 +624,7 @@
   </div>
 
   <!-- Toasts -->
-  <div id="toastHost" class="toast-host"></div>
+  <div aria-live="polite" id="toastHost" class="toast-host"></div>
 
   <!-- The CSP (tauri.conf.json) forbids inline scripts and on*= attributes: all event wiring
        lives in js/. Modules do not load from file://, so serve src/ (`npm run serve`). -->

@@ -1,7 +1,7 @@
 [package]
 name = "novelcraft"
 version = "1.2.0"
-description = "NovelCraft — a distraction-free novel writing studio"
+description = "NovelCraft is a distraction-free novel writing studio"
 authors = ["NovelCraft"]
 edition = "2021"
 rust-version = "1.77"

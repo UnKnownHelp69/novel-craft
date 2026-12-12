@@ -40,6 +40,12 @@ test('resolveLocale: an explicit choice wins, "auto" follows the system language
 });
 
 for (const [code, { name, dict }] of Object.entries(LOCALES)) {
+  test(`${code} (${name}) uses no long dashes in UI messages`, () => {
+    for (const [key, value] of Object.entries(dict)) {
+      assert.doesNotMatch(JSON.stringify(value), /[\u2013\u2014]/u, key);
+    }
+  });
+
   test(`${code} (${name}) has exactly the English keys`, () => {
     assert.deepStrictEqual(Object.keys(dict).filter(k => !(k in en)), [], 'keys English does not have');
     assert.deepStrictEqual(Object.keys(en).filter(k => !(k in dict)), [], 'keys not translated');

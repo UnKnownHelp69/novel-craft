@@ -6,7 +6,7 @@ import { forgetSavedHistory } from './history.js';
 import { markDirty } from './dirty.js';
 import { doSave } from './save.js';
 import {
-  flushNovel, setCurrentNovel
+  beginFileChange, flushNovel, setCurrentNovel
 } from './novel-file.js';
 import { confirmModal, toast } from './dialogs.js';
 import { t } from './i18n/index.js';
@@ -47,6 +47,8 @@ export function clearBackup() {
 // Resolves to 'restored' (user restored), 'declined' (user pressed Cancel),
 // or null (no backup to offer).
 export async function checkRecovery() {
+  if (novel) return 'declined';
+  const mayReplace = beginFileChange();
   let data, payload;
   try {
     let raw = null;
@@ -55,6 +57,7 @@ export async function checkRecovery() {
     } else {
       raw = localStorage.getItem(LS_KEY);
     }
+    if (!mayReplace()) return 'declined';
     if (!raw) return null;
     data = JSON.parse(raw);
     // { novel } from localBackup(); older versions wrote { library: { novels, activeNovelId } }
@@ -81,6 +84,7 @@ export async function checkRecovery() {
           try { await invoke('read_text', { path }); } catch (_) { path = null; }
         }
         try {
+          if (!mayReplace()) { done('declined'); return; }
           setCurrentNovel(payload, path); forgetSavedHistory(); markDirty();
           toast(path || !data.path ? t('autosave.recovered') : t('autosave.recoveredUnsaved'));
           done('restored');

@@ -19,7 +19,7 @@ export function promptModal(title, body, value, onOk) {
   inp.value = value || '';
   modalCb = () => onOk(inp.value);
   $('#modalOverlay').classList.remove('hidden');
-  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+
 }
 
 /* ---- toasts ---- */
@@ -67,6 +67,6 @@ export function init() {
   });
   $('#modalOverlay').addEventListener('mousedown', e => { if (e.target === e.currentTarget) e.preventDefault(); });   // keep focus in the field
   $('#modalInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') $('#modalOk').click();
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#modalOk').click(); }
   });
 }

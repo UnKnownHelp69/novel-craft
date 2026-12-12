@@ -1,9 +1,16 @@
+import { init as initCommands } from './commands.js';
 /* Entry point: index.html loads this file as a module. Importing the other modules only
    declares things (and looks up elements); each module wires its event listeners in its
    init(), and those run below in a fixed order. Several modules listen on the same target
    (document clicks, mousedowns, mousemoves, keydowns), and listeners on one target run in the
    order they were added, so keep the order of the calls. */
 import { hasTauri, invoke, init as initBridge } from './bridge.js';
+import { init as initAppearance } from './appearance.js';
+import { init as initIcons } from './icons.js';
+import { init as initStudio } from './studio.js';
+import { init as initScenePicker } from './scene-picker.js';
+import { init as initStatistics } from './statistics.js';
+import { init as initLibrary } from './library.js';
 import { setSaved } from './dirty.js';
 import { init as initTree } from './tree.js';
 import { loadFromPath, refreshUI, renderRecentMenu, init as initNovelFile } from './novel-file.js';
@@ -48,9 +55,8 @@ async function startup() {
   if (recovery === 'restored') return;      // recovered novel is already loaded
   if (recovery === 'declined') return;      // leave the start menu; user opens what they want
 
-  // No recovery backup -> normal launch: auto-open the last file if there is one,
-  // otherwise the start menu (empty state) stays shown for the user to choose.
-  if (hasTauri) {
+  // The library is the default landing page. Recovery still takes priority.
+  if (hasTauri && prefs.reopenLast) {
     try {
       const path = await invoke('get_last_file');
       if (path) await loadFromPath(path);
@@ -61,6 +67,8 @@ async function startup() {
 // The interface language first, so everything rendered from here on is in it.
 applyUiLanguage(loadPrefs().uiLanguage || 'auto', { rerender: false });
 initBridge();
+initIcons();
+initAppearance();
 initTree();
 initNovelFile();
 initEditor();
@@ -81,5 +89,10 @@ initMenu();
 initWindowControls();
 initSettings();
 initUpdates();
+initStudio();
+initScenePicker();
+initStatistics();
+initLibrary();
+initCommands();
 // The update check waits for startup, so its toast never competes with the recovery prompt.
 startup().then(autoCheckForUpdates);

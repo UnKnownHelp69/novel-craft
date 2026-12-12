@@ -154,7 +154,7 @@ test('a crafted .novel opens without running its script', { skip }, async () => 
   await sleep(1000);
   const st = await exec(`return { pwn: window.__pwn || null, title: document.title, editor: document.getElementById('editor').innerHTML };`);
   assert.strictEqual(st.pwn, null, 'payloads ran: ' + JSON.stringify(st.pwn));
-  assert.strictEqual(st.title, 'NovelCraft — Crafted');
+  assert.strictEqual(st.title, 'NovelCraft · Crafted');
   assert.doesNotMatch(st.editor, /onerror|<svg|<script|<style|<iframe|javascript:/i);
 });
 
@@ -298,4 +298,55 @@ test('the Open dialog runs off the main thread and grants the picked file', { sk
   const read = await invoke('read_text', { path: picked.v });
   assert.strictEqual(read.ok, true, 'a picked file must be readable: ' + read.e);
   assert.match(read.v, /Picked/);
+});
+
+test('Export PNG saves the map to a path chosen in the system dialog', { skip: skip || (!has('xdotool') && 'xdotool is not installed') }, async () => {
+  await startApp();
+  const destination = join(WORK, 'chosen-map.png');
+  await exec(`if (!document.getElementById('modalOverlay').classList.contains('hidden')) document.getElementById('modalCancel').click();
+    app.setCurrentNovel(app.newNovel('Islands'), null);
+    document.getElementById('navMap').click();`);
+  await sleep(500);
+  await exec("document.getElementById('mapExport').click();");
+  execFileSync('xdotool', ['search', '--sync', '--onlyvisible', '--name', '^Save', 'windowfocus', '--sync'], { timeout: 15000 });
+  await sleep(800);
+  execFileSync('xdotool', ['key', '--clearmodifiers', 'ctrl+a']);
+  execFileSync('xdotool', ['type', '--delay', '20', destination]);
+  await sleep(500);
+  execFileSync('xdotool', ['key', 'Return']);
+  for (let i = 0; i < 50 && !existsSync(destination); i++) await sleep(200);
+  assert.ok(existsSync(destination), 'saved at the chosen path');
+  assert.strictEqual(readFileSync(destination).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+});
+
+test('desktop workspace: themes and goal preference, scene picker and pin editor work in WebKit', { skip }, async () => {
+  await startApp();
+  const result = await exec(`
+    const el = id => document.getElementById(id);
+    if (!el('modalOverlay').classList.contains('hidden')) el('modalCancel').click();
+    const book = app.newNovel('Islands');
+    book.locations.push({ id: 'shore', name: 'Shore', type: 'natural' });
+    app.setCurrentNovel(book, null);
+    el('fileButton').click();
+    el('fileSettings').click();
+    const themes = Array.from(el('themeChoices').children, b => {
+      b.click();
+      return document.documentElement.dataset.theme;
+    });
+    el('showGoal').click();
+    el('preferencesClose').click();
+    el('metaLoc').click();
+    el('sceneChoices').lastElementChild.click();
+    el('navMap').click();
+    document.querySelector('.mlr-name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    el('pinSwatches').firstElementChild.click();
+    el('pinSave').click();
+    return { themes, hideGoal: el('goalsButton').hidden, scene: el('sideLoc').textContent,
+      pin: app.novel.locations[0].pinColor, placed: !!app.novel.settings.worldMap.locations.shore };
+  `);
+  assert.ok(result.themes.includes('rose') && result.themes.includes('graphite'));
+  assert.strictEqual(result.hideGoal, true);
+  assert.strictEqual(result.scene, 'Shore');
+  assert.strictEqual(result.pin, '#4a90d9');
+  assert.strictEqual(result.placed, false);
 });

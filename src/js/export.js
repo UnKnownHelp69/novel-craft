@@ -19,6 +19,10 @@ export function buildExport(kind, n) {
   if (!n) return '';
   if (n === novel) saveCurrentScene();   // the editor holds the newest text of the open scene
   const scenesOf = c => c.scenes || [];
+  if (kind === 'outline') {
+    return n.chapters.map(c => ['# ' + c.title, c.synopsis, ...scenesOf(c).map(s =>
+      '## ' + s.title + '\n\n' + (s.synopsis || ''))].join('\n\n')).join('\n\n');
+  }
   if (kind === 'txt') {
     return n.chapters.map(c =>
       c.title.toUpperCase() + '\n\n' +
@@ -45,7 +49,7 @@ export function buildExport(kind, n) {
 export async function doExport(kind) {
   if (!novel) { toast(t('export.noNovel')); return; }
   const content = buildExport(kind, novel);
-  const name = (novel.title || 'novel') + '.' + kind;
+  const name = (novel.title || 'novel') + (kind === 'outline' ? '-outline.md' : '.' + kind);
   if (hasTauri) {
     const path = await pickPath('pick_save', { defaultName: name });
     if (!path) return;
@@ -59,7 +63,7 @@ export async function doExport(kind) {
   } else {
     downloadFile(name, content);
   }
-  toast(t('export.exportedTo', { format: kind.toUpperCase() }));
+  toast(t('export.exportedTo', { format: kind === 'outline' ? 'Markdown' : kind.toUpperCase() }));
 }
 export function downloadFile(name, content) {
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -76,15 +80,12 @@ export function init() {
   $('#btnOpen').addEventListener('click', doOpen);
   $('#btnSave').addEventListener('click', () => doSave(false));
   $('#btnSaveAs').addEventListener('click', () => doSave(true));
-  $('#btnExport').addEventListener('click', e => {
-    e.stopPropagation();   // the document click handler below closes the menu
-    $('#exportMenu').classList.toggle('open');
-  });
-  document.addEventListener('click', () => $('#exportMenu').classList.remove('open'));
   $('#exportMenu').addEventListener('click', e => {
-    const k = e.target.dataset.export;
+    const button = e.target.closest('button');
+    if (!button) return;
+    const k = button.dataset.export;
     if (k) doExport(k);
-    const nk = e.target.dataset.exportNotes;
+    const nk = button.dataset.exportNotes;
     if (nk) doExportNotes(nk);
   });
 }

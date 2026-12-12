@@ -39,9 +39,23 @@ after the app identifier `com.novelcraft.desktop`:
   local storage, not in the `.novel`. Per-novel settings (font, word goal, note types, compile
   presets, export language) are in the `.novel`.
 
-In browser mode (see *Development* below) there are no backups or recent files, the recovery
-copy goes to the browser's `localStorage` (a novel with a large map image can exceed its quota —
-the app then says so), and Save downloads the file.
+The desktop library caches card metadata in local storage and reads each manuscript from
+its original path. Automatic reopening is opt-in. Crash recovery takes priority.
+
+In browser mode, Save downloads a copy. IndexedDB (`novelcraft-library`) holds the five most
+recent opened or downloaded manuscripts so the library can resume them. The × on a card
+removes its cached copy. The browser has no desktop backups. Its recovery copy uses
+`localStorage`, which can run out of space for novels containing large images.
+
+## Adding a theme
+
+1. Add a stable key to `src/js/lib/themes.js`. Copy the structure of `gold`, including all
+   colour tokens for both `dark` and `light`. Use opaque six-digit hex colours. The same
+   values drive CSS, map and graph drawing and the paired swatches in Settings.
+2. Add the label key to `src/js/i18n/en.js` and `ru.js`. The picker iterates over the
+   registry. No template changes or build step are needed.
+3. Run `npm test` to check completeness, text contrast and translations. Check both modes
+   in Settings and try the system appearance option. Preferences live on this device.
 
 ## The `.novel` format
 
@@ -53,14 +67,16 @@ Plain JSON, one novel per file:
   "title": "My Novel",
   "settings": {
     "fontSize": 18, "defaultFont": "Georgia, serif", "wordGoal": 80000,
+    "dailyTarget": 500, "deadline": "2027-01-31", "daysOff": [0, 6], "history": { "2026-12-10": 85 },
     "customNoteTypes": [], "noteTypeColors": {}, "language": null,   // null = auto-detect
     "worldMap": { "backgroundImage": "", "locations": {}, "routes": [], "layers": [], "baseLayers": {} },
     "compilationPresets": []
   },
   "chapters": [ {
-    "id": "…", "order": 0, "title": "Chapter 1", "wordCount": 0, "collapsed": false,
+    "id": "…", "order": 0, "title": "Chapter 1", "synopsis": "", "wordCount": 0, "collapsed": false,
     "scenes": [ {
-      "id": "…", "order": 0, "title": "Scene 1", "content": "<p>…</p>", "markdownContent": "…",
+      "id": "…", "order": 0, "title": "Scene 1", "synopsis": "", "target": 0,
+      "content": "<p>…</p>", "markdownContent": "…",
       "wordCount": 0, "povCharacter": null, "location": null, "timeOfDay": "morning",
       "status": "draft", "notes": [], "createdAt": "…", "modifiedAt": "…"
     } ]

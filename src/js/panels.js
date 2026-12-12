@@ -1,12 +1,13 @@
-/* Panel chrome: word counters and the goal, the accordion sections, the panel toggles and
-   focus mode. */
+import { loadPrefs, savePrefs } from './settings.js';
+import { renderProgress } from './statistics.js';
+import { scheduleNotesRender } from './notes.js';
 import { $, $$, editor, mdEditor } from './dom.js';
 import { stripHtml } from './lib/html.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { chapterWordCount, currentChapter } from './tree.js';
-import { mdMode } from './editor.js';
-import { sceneSourceToHtml } from './lib/markdown.js';
+import { mdMode, scheduleTypewriter } from './editor.js';
+import { currentScene } from './tree.js';
 import { promptModal } from './dialogs.js';
 import { corkboardOpen } from './corkboard.js';
 import { fmtNumber, t } from './i18n/index.js';
@@ -19,11 +20,13 @@ export function updateCounters() {
   const chapWords = c ? chapterWordCount(c) : 0;
   const total = novel ? novel.chapters.reduce((s, x) => s + chapterWordCount(x), 0) : 0;
   // the character counts are for the scene in the editor, read live from whichever view is shown
-  const txt = !novel ? '' : mdMode ? stripHtml(sceneSourceToHtml(mdEditor.value)) : stripHtml(editor.innerHTML);
-  $('#statChapWords').textContent = chapWords;
-  $('#statTotalWords').textContent = total;
+  const txt = stripHtml(currentScene()?.content || '');
+  $('#statChapWords').textContent = $('#detailChap').textContent = fmtNumber(chapWords);
+  $('#sheets').textContent = fmtNumber(Math.round(txt.length / 400) / 100);
+  $('#statTotalWords').textContent = $('#detailTotal').textContent = fmtNumber(total);
   $('#statChars').textContent = txt.length;
   $('#statCharsNs').textContent = txt.replace(/\s/g, '').length;
+  if (novel) renderProgress(total, goal);
   const pct = Math.min(100, Math.round((total / goal) * 100));
   $('#progressBar').style.width = pct + '%';
   $('#goalLabel').textContent = t('panels.goalProgress', { pct, goal: fmtNumber(goal) });
@@ -31,7 +34,10 @@ export function updateCounters() {
 
 /* ---- focus mode ---- */
 export function setFocus(on) {
+  if (on && !novel) return;
   focusMode = on;
+  scheduleTypewriter();
+  scheduleNotesRender();
   document.body.classList.toggle('focus', on);
   // focus mode hides the top bar (and its Focus button): the exit button is the mouse way out
   const exit = $('#exitFocus');
@@ -39,6 +45,75 @@ export function setFocus(on) {
   exit.classList.remove('peek');
   if (on && !corkboardOpen) (mdMode ? mdEditor : editor).focus();
   else if (on && document.activeElement && document.activeElement.closest('#topbar, #leftPanel, #rightPanel')) document.activeElement.blur();
+}
+
+// The saved width is a preference. Flexbox can still shrink either panel
+// when the window narrows, keeping the writing column usable.
+function resizable(panel, side) {
+  const grip = $('.panel-grip', panel);
+  const direction = side === 'Left' ? 1 : -1;
+  const key = side.toLowerCase() + 'Width';
+  const min = parseInt(getComputedStyle(panel).minWidth, 10);
+  const max = () => {
+    if (getComputedStyle(panel).position === 'absolute') return Math.min(560, innerWidth - 60);
+    const editor = $('#editorArea');
+    return Math.min(560, panel.offsetWidth + editor.offsetWidth - parseFloat(getComputedStyle(editor).minWidth));
+  };
+  const apply = width => {
+    panel.style.width = width == null ? '' : Math.max(min, Math.min(max(), Math.round(width))) + 'px';
+  };
+  const persist = () => {
+    const prefs = loadPrefs();
+    if (panel.style.width) prefs[key] = parseInt(panel.style.width, 10);
+    else delete prefs[key];
+    savePrefs(prefs);
+  };
+  const saved = loadPrefs()[key];
+  if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(560, saved)) + 'px';
+  grip.setAttribute('aria-valuemin', min);
+  const measure = new ResizeObserver(() => {
+    if (!panel.offsetWidth) return;
+    grip.setAttribute('aria-valuemax', Math.round(max()));
+    grip.setAttribute('aria-valuenow', panel.offsetWidth);
+  });
+  measure.observe(panel);
+  measure.observe($('#editorArea'));
+  let drag;
+  const finish = commit => {
+    if (!drag) return;
+    if (!commit) panel.style.width = drag.original;
+    else if (panel.style.width !== drag.original) persist();
+    const id = drag.id;
+    drag = null;
+    grip.classList.remove('resizing');
+    document.body.classList.remove('resizing-panel');
+    if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+  };
+  grip.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    drag = { id: e.pointerId, start: e.clientX, width: panel.offsetWidth, original: panel.style.width };
+    grip.setPointerCapture(e.pointerId);
+    grip.classList.add('resizing');
+    document.body.classList.add('resizing-panel');
+  };
+  grip.onpointermove = e => {
+    if (drag?.id === e.pointerId) apply(drag.width + direction * (e.clientX - drag.start));
+  };
+  grip.onpointerup = e => { if (drag?.id === e.pointerId) finish(true); };
+  grip.onlostpointercapture = grip.onpointercancel = () => finish(false);
+  window.addEventListener('blur', () => finish(false));
+  grip.ondblclick = () => { apply(null); persist(); };
+  grip.onkeydown = e => {
+    if (e.key === 'Escape' && drag) finish(false);
+    else if (e.key === 'Enter') apply(null);
+    else if (e.key === 'Home') apply(min);
+    else if (e.key === 'End') apply(max());
+    else if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      apply(panel.offsetWidth + (e.key === 'ArrowRight' ? 1 : -1) * direction * (e.shiftKey ? 40 : 10));
+    } else return;
+    e.preventDefault();
+    persist();
+  };
 }
 
 export function init() {
@@ -53,19 +128,22 @@ export function init() {
       }
     });
   });
-  // accordion sections
-  $$('.acc-head').forEach(h =>
-    h.addEventListener('click', () => h.parentElement.classList.toggle('open'))
-  );
-  // panel toggles
-  $('#toggleLeft').addEventListener('click', () => {
-    $('#leftPanel').classList.toggle('collapsed');
-    $('#toggleLeft').textContent = $('#leftPanel').classList.contains('collapsed') ? '▶' : '◀';
-  });
-  $('#toggleRight').addEventListener('click', () => {
-    $('#rightPanel').classList.toggle('collapsed');
-    $('#toggleRight').textContent = $('#rightPanel').classList.contains('collapsed') ? '◀' : '▶';
-  });
+  for (const side of ['Left', 'Right']) {
+    const panel = $('#' + side.toLowerCase() + 'Panel');
+    resizable(panel, side);
+    const btn = $('#toggle' + side);
+    btn.onclick = () => {
+      if (corkboardOpen) document.body.classList.toggle('board-' + side);
+      else panel.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', panel.offsetWidth > 0);
+    };
+  }
+  // Typewriter mode changes the padding without resizing the content box.
+  // Margin dots are positioned relative to the outside of that padding.
+  new ResizeObserver(() => {
+    scheduleNotesRender();
+    scheduleTypewriter();
+  }).observe($('#editorWrap'), { box: 'border-box' });
   $('#btnFocus').addEventListener('click', () => setFocus(!focusMode));
   $('#exitFocus').addEventListener('click', () => setFocus(false));
   $('#exitFocus').addEventListener('mousedown', e => e.preventDefault());   // the caret stays where it was

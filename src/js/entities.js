@@ -64,7 +64,7 @@ export function renderEntities(kind) {
   novel[kind].forEach(item => {
     const wrap = document.createElement('div');
     wrap.className = 'entity';
-    const head = document.createElement('div');
+    const head = document.createElement('button');
     head.className = 'entity-head';
     head.innerHTML = `<span class="ename">${esc(item.name || t('entities.unnamed'))}</span><span class="erole">${esc(def.subtitle(item))}</span>`;
     head.addEventListener('click', () => wrap.classList.toggle('open'));
@@ -97,6 +97,7 @@ export function renderEntities(kind) {
         if (kind === 'characters' && graphOpen) drawGraph();
         markDirty();
       });
+      ctrl.setAttribute('aria-label', lab.textContent);
       body.appendChild(ctrl);
     });
     const del = document.createElement('button');

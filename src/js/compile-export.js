@@ -1,5 +1,6 @@
 /* Building the compiled book: the preview, HTML and TXT, and the PDF, EPUB and DOCX
    exporters. Their format builders, which need no DOM, live in lib/. */
+import { doExport } from './export.js';
 import { hasTauri, invoke, pickPath } from './bridge.js';
 import { $ } from './dom.js';
 import { esc, escAttr, uuid } from './lib/text.js';
@@ -196,6 +197,7 @@ function compileHTML() {
 <body><div class="${compDocClasses()}" style="${compDocStyle()}">${docBodyHTML(false)}</div></body></html>`;
 }
 export async function doCompExport(kind) {
+  if (kind === 'outline') return doExport(kind);
   if (!comp || !comp.items.length) { toast(t('compile.nothingToCompile')); return; }
   saveCurrentScene();
   if (kind === 'txt') return await saveTextFile(compFileName('txt'), compileTXT());
