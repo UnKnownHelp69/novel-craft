@@ -1947,3 +1947,20 @@ flow('keyboard tree navigation resumes the last scene without saving an edit', a
   await page.keyboard.press('Enter');
   await expectText(page, '.bc-scene', 'Сумерки');
 });
+
+flow('a palette jump by scene title hands the next key to the visible editor', async page => {
+  await openFixture(page, novelOf([ch('c', 'Chapter', sc('a', 'Morning'), sc('b', 'Evening'))]));
+  for (const id of ['editor', 'mdEditor']) {
+    if (id === 'mdEditor') await page.click('#btnMarkdownMode');
+    await page.locator('#' + id).focus();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), id);
+    await page.keyboard.press('Control+k');
+    await page.fill('#commandQuery', id === 'editor' ? 'Evening' : 'Morning');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), id);
+    await page.keyboard.type('Next');
+    assert.equal(id === 'editor' ? await editorText(page) : await page.inputValue('#mdEditor'), 'Next');
+  }
+});

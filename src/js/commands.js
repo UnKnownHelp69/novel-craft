@@ -1,4 +1,4 @@
-import { $, $$, editor } from './dom.js';
+import { $, $$, editor, mdEditor } from './dom.js';
 import { currentSceneId, novel } from './state.js';
 import { t } from './i18n/index.js';
 import { icon } from './icons.js';
@@ -61,10 +61,13 @@ function goTo(scene, hit) {
   manuscript();
   if (mdMode && hit) toggleMarkdownMode();
   selectScene(scene.id);
+  $('.tree-scene.active')?.scrollIntoView({ block: 'nearest' });
+  // Move keyboard input out of the just-hidden query before the next key,
+  // even when a title match has no text range to select.
+  (mdMode ? mdEditor : editor).focus({ preventScroll: true });
   if (!hit) return;
   const run = textRuns(editor)[hit.runIndex];
   if (!run) return;
-  editor.focus();
   const range = matchRange(run, hit.index, hit.length);
   const selection = getSelection();
   selection.removeAllRanges();
@@ -208,8 +211,12 @@ export function openPalette(mode = 'commands') {
   query.value = finding ? selected : '';
   $('#everywhere').checked = false;
   render();
-  query.focus();
-  query.select();
+  // Let the modal observer remember the invoking control before moving focus.
+  queueMicrotask(() => {
+    if ($('#palette').classList.contains('hidden')) return;
+    query.focus();
+    query.select();
+  });
 }
 
 export function init() {
