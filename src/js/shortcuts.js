@@ -60,7 +60,7 @@ export function init() {
         return;
       }
     }
-    if ($('#palette:not(.hidden), #preferences:not(.hidden), #statistics:not(.hidden)') && e.key !== 'Escape') {
+    if ($('#palette:not(.hidden), #preferences:not(.hidden), #statistics:not(.hidden), #pinEditor:not(.hidden)') && e.key !== 'Escape') {
       if (mod && ['n','o','g','s','k'].includes(key)) e.preventDefault();
       return;
     }

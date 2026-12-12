@@ -10,32 +10,52 @@
 <body class="no-novel">
   <header id="topbar" data-tauri-drag-region>
     <div class="topbar-left" data-tauri-drag-region>
-      <button id="fileButton" class="icon-btn" data-icon="feather" data-i18n-title="nativeMenu.file" data-i18n-aria-label="nativeMenu.file"></button>
+      <button id="fileButton" aria-controls="fileMenu" aria-expanded="false" class="icon-btn" data-icon="feather" data-i18n-title="nativeMenu.file" data-i18n-aria-label="nativeMenu.file"></button>
       <span class="app-title">NovelCraft</span>
       <span id="novelTitle" class="novel-title" title="Double-click to rename the novel" data-i18n-title="ui.topbar.renameNovelHint">Untitled Novel</span>
       <span id="filePathIndicator" class="file-path" title=""></span>
-      <div id="fileMenu" class="dropdown-menu">
-        <button class="tbtn" id="btnNew" title="New Novel (creates a new .novel file)" data-i18n-title="ui.topbar.newTitle" data-i18n="ui.topbar.new">New</button>
-      <button class="tbtn" id="btnOpen" title="Open .novel file (Ctrl+O)" data-i18n-title="ui.topbar.openTitle" data-i18n="ui.topbar.open">Open</button>
-      <div class="dropdown">
-        <button class="tbtn" id="btnRecent" title="Recent files" data-i18n-title="ui.topbar.recentTitle"><span data-i18n="ui.topbar.recent">Recent</span> ▾</button>
-        <div class="dropdown-menu" id="recentMenu"><button class="rm-empty" disabled>No recent files</button></div>
-      </div>
-      <button class="tbtn" id="btnSave" title="Save .novel file (Ctrl+S)" data-i18n-title="ui.topbar.saveTitle" data-i18n="common.save">Save</button>
-      <button class="tbtn" id="btnSaveAs" title="Save As… (Ctrl+Shift+S)" data-i18n-title="ui.topbar.saveAsTitle" data-i18n="ui.topbar.saveAs">Save As</button>
-      <div class="dropdown">
-        <button class="tbtn" id="btnExport" title="Export" data-i18n-title="ui.topbar.export"><span data-i18n="ui.topbar.export">Export</span> ▾</button>
-        <div class="dropdown-menu" id="exportMenu">
-          <button data-export="txt" data-i18n="ui.export.txt">Text (.txt)</button>
-          <button data-export="html">HTML (.html)</button>
-          <button data-export="md">Markdown (.md)</button>
-          <div class="dropdown-sep"></div>
-          <button data-export-notes="txt" data-i18n="ui.export.notesTxt">Export Notes (.txt)</button>
-          <button data-export-notes="md" data-i18n="ui.export.notesMd">Export Notes (.md)</button>
+      <div id="fileMenu" class="dropdown-menu menu-surface" role="group" data-i18n-aria-label="nativeMenu.file">
+        <header class="menu-head">
+          <h2 data-i18n="nativeMenu.file"></h2>
+          <button id="fileClose" class="icon-btn" data-icon="x" data-i18n-title="common.close"></button>
+        </header>
+        <input id="fileSearch" class="control" autocomplete="off" data-i18n-placeholder="studio.commands" data-i18n-aria-label="studio.commands">
+        <div class="empty-msg" id="fileEmpty" data-i18n="studio.noResults" hidden></div>
+        <button id="btnNew" data-icon="file-plus-2" data-i18n-title="ui.topbar.newTitle">
+          <span data-i18n="ui.topbar.new"></span><kbd>Ctrl+N</kbd>
+        </button>
+        <button id="btnOpen" data-icon="folder-open" data-i18n-title="ui.topbar.openTitle">
+          <span data-i18n="ui.topbar.open"></span><kbd>Ctrl+O</kbd>
+        </button>
+        <div class="dropdown">
+          <button id="btnRecent" data-icon="history" data-i18n-title="ui.topbar.recentTitle" aria-controls="recentMenu" aria-expanded="false">
+            <span data-i18n="ui.topbar.recent"></span><span class="submenu-arrow" data-icon="chevron-right"></span>
+          </button>
+          <div class="dropdown-menu" id="recentMenu"></div>
         </div>
-      </div>
-        <button id="homeButton" data-i18n="studio.home"></button>
-        <button id="fileSettings" data-i18n="ui.settings.title"></button>
+        <div class="dropdown-sep"></div>
+        <button id="btnSave" data-icon="save" data-i18n-title="ui.topbar.saveTitle">
+          <span data-i18n="common.save"></span><kbd>Ctrl+S</kbd>
+        </button>
+        <button id="btnSaveAs" data-icon="save-all" data-i18n-title="ui.topbar.saveAsTitle">
+          <span data-i18n="ui.topbar.saveAs"></span><kbd>Ctrl+Shift+S</kbd>
+        </button>
+        <div class="dropdown">
+          <button id="btnExport" data-icon="file-output" aria-controls="exportMenu" aria-expanded="false">
+            <span data-i18n="ui.topbar.export"></span><span class="submenu-arrow" data-icon="chevron-right"></span>
+          </button>
+          <div class="dropdown-menu" id="exportMenu">
+            <button data-export="txt" data-icon="file-text"><span data-i18n="ui.export.txt"></span></button>
+            <button data-export="html" data-icon="code-xml"><span>HTML (.html)</span></button>
+            <button data-export="md" data-icon="file-down"><span>Markdown (.md)</span></button>
+            <div class="dropdown-sep"></div>
+            <button data-export-notes="txt" data-icon="message-square-text"><span data-i18n="ui.export.notesTxt"></span></button>
+            <button data-export-notes="md" data-icon="message-square-text"><span data-i18n="ui.export.notesMd"></span></button>
+          </div>
+        </div>
+        <div class="dropdown-sep"></div>
+        <button id="homeButton" data-icon="library"><span data-i18n="studio.home"></span></button>
+        <button id="fileSettings" data-icon="settings"><span data-i18n="ui.settings.title"></span></button>
       </div>
     </div>
     <button id="commandButton" data-icon="search"><span data-i18n="studio.commands"></span><kbd>Ctrl K</kbd></button>
@@ -55,7 +75,6 @@
   <main id="emptyState">
     <section class="welcome">
       <h1 data-icon="feather">NovelCraft</h1>
-      <p data-i18n="studio.tagline"></p>
       <button id="esNew" class="primary" data-icon="plus"><span data-i18n="ui.tree.newNovel"></span><kbd>Ctrl N</kbd></button>
       <button id="esOpen" data-icon="folder-open"><span data-i18n="studio.open"></span><kbd>Ctrl O</kbd></button>
       <div class="welcome-links">
@@ -75,15 +94,17 @@
   <div id="main">
     <nav id="rail" data-i18n-aria-label="studio.sections">
       <button id="corkBack" class="icon-btn" data-icon="book-open-text" data-i18n-title="studio.manuscript" data-i18n-aria-label="studio.manuscript"></button>
-      <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
       <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
-      <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
       <button id="navNotes" class="icon-btn" data-icon="message-square-text" data-i18n-title="ui.notes.title" data-i18n-aria-label="ui.notes.title"></button>
+      <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
+      <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
       <div class="spacer"></div>
       <button id="themeSwitch" class="icon-btn" data-icon="sun-moon" data-i18n-title="studio.switch" data-i18n-aria-label="studio.switch"></button>
       <button id="settingsButton" class="icon-btn" data-icon="settings" data-i18n-title="ui.settings.title" data-i18n-aria-label="ui.settings.title"></button>
     </nav>
     <aside id="leftPanel" class="side-panel">
+      <div class="panel-grip" role="separator" aria-orientation="vertical" aria-controls="leftPanel" tabindex="0"
+           data-i18n-title="studio.resize" data-i18n-aria-label="studio.leftWidth"></div>
       <div id="chaptersSection">
         <div class="panel-head">
           <span class="eyebrow" data-i18n="studio.manuscript"></span>
@@ -103,10 +124,10 @@
           <header id="sceneHeader">
             <nav id="breadcrumb" data-i18n-aria-label="ui.topbar.breadcrumb"></nav>
             <div id="sceneMeta" class="scene-meta">
-              <label class="chip" data-icon="user-round"><span></span><select id="metaPov" class="meta-select" data-i18n-title="ui.sceneMeta.pov" data-i18n-aria-label="ui.sceneMeta.pov"></select></label>
-              <label class="chip" data-icon="map-pin"><span></span><select id="metaLoc" class="meta-select" data-i18n-title="ui.sceneMeta.location" data-i18n-aria-label="ui.sceneMeta.location"></select></label>
-              <label class="chip" data-icon="clock"><span></span><select id="metaTime" class="meta-select" data-i18n-title="ui.sceneMeta.timeOfDay" data-i18n-aria-label="ui.sceneMeta.timeOfDay"></select></label>
-              <label class="chip" id="statusChip"><span></span><select id="metaStatus" class="meta-select" data-i18n-title="ui.sceneMeta.status" data-i18n-aria-label="ui.sceneMeta.status"></select></label>
+              <button class="chip" id="metaPov" data-i18n-title="ui.sceneMeta.pov"></button>
+              <button class="chip" id="metaLoc" data-i18n-title="ui.sceneMeta.location"></button>
+              <button class="chip" id="metaTime" data-i18n-title="ui.sceneMeta.timeOfDay"></button>
+              <button class="chip" id="metaStatus" data-i18n-title="ui.sceneMeta.status"></button>
               <button id="metaHide" class="icon-btn" data-icon="x" data-i18n-title="ui.sceneMeta.hide" data-i18n-aria-label="ui.sceneMeta.hide"></button>
             </div>
             <button id="metaShow" class="hidden" data-i18n="ui.sceneMeta.show"></button>
@@ -164,6 +185,8 @@
       </div>
     </main>
     <aside id="rightPanel" class="side-panel">
+      <div class="panel-grip" role="separator" aria-orientation="vertical" aria-controls="rightPanel" tabindex="0"
+           data-i18n-title="studio.resize" data-i18n-aria-label="studio.rightWidth"></div>
       <div role="tablist">
         <button id="tab-scene" role="tab" data-tab="scene" aria-controls="pane-scene"><span data-i18n="studio.scene"></span></button>
         <button id="tab-notes" role="tab" data-tab="notes" aria-controls="pane-notes"><span data-i18n="ui.notes.title"></span><small id="noteCount"></small></button>
@@ -175,13 +198,13 @@
         <span class="eyebrow" data-i18n="ui.sceneMeta.status"></span>
         <div id="statusOptions"></div>
         <label for="sidePov" class="eyebrow" data-i18n="studio.pov"></label>
-        <label class="pick" data-icon="user-round"><select id="sidePov" class="control"></select></label>
+        <button class="pick control" id="sidePov" data-i18n-title="ui.sceneMeta.pov"></button>
         <span class="eyebrow" data-i18n="studio.where"></span>
-        <label class="pick" data-icon="map-pin"><select id="sideLoc" class="control" data-i18n-aria-label="ui.sceneMeta.location"></select></label>
-        <label class="pick" data-icon="clock"><select id="sideTime" class="control" data-i18n-aria-label="ui.sceneMeta.timeOfDay"></select></label>
+        <button class="pick control" id="sideLoc" data-i18n-title="ui.sceneMeta.location"></button>
+        <button class="pick control" id="sideTime" data-i18n-title="ui.sceneMeta.timeOfDay"></button>
         <label for="sceneTarget" class="eyebrow" data-i18n="studio.sceneTarget"></label>
         <div class="scene-goal">
-          <label><b id="sceneWords"></b> <span data-i18n="studio.of"></span> <input type="number" id="sceneTarget" min="0" placeholder="—"> <span data-i18n="studio.words"></span></label>
+          <label><b id="sceneWords"></b> <span data-i18n="studio.of"></span> <input type="number" id="sceneTarget" min="0" placeholder="0"> <span data-i18n="studio.words"></span></label>
           <span class="progress"><span class="progress-bar" id="sceneProgress"></span></span>
         </div>
         <div id="sceneDates"></div>
@@ -217,6 +240,16 @@
     </aside>
   </div>
 
+  <div id="scenePicker" class="menu-surface" role="dialog" aria-labelledby="pickerHeading" hidden>
+    <header class="menu-head">
+      <h2 id="pickerHeading"></h2>
+      <button id="pickerClose" class="icon-btn" data-icon="x" data-i18n-title="common.close"></button>
+    </header>
+    <input id="pickerSearch" class="control" role="combobox" aria-expanded="true" aria-controls="sceneChoices"
+           aria-autocomplete="list" aria-labelledby="pickerHeading" autocomplete="off" data-i18n-placeholder="studio.filter">
+    <div id="sceneChoices" role="listbox" aria-labelledby="pickerHeading"></div>
+    <div class="empty-msg" id="pickerEmpty" data-i18n="studio.noResults" hidden></div>
+  </div>
   <div id="formatBar" class="hidden" role="toolbar" data-i18n-aria-label="ui.fmt.title">
     <button class="fmt-btn" data-cmd="bold" id="fmtBold" title="Bold (Ctrl+B)" data-i18n-title="ui.fmt.bold"><b>B</b></button>
     <button class="fmt-btn" data-cmd="italic" id="fmtItalic" title="Italic (Ctrl+I)" data-i18n-title="ui.fmt.italic"><i>I</i></button>
@@ -264,6 +297,7 @@
             <input type="checkbox" id="typewriterToggle" />
             <span data-i18n="ui.settings.typewriter">Typewriter focus in the visual editor</span>
           </label>
+          <label class="toggle-row"><input type="checkbox" id="showGoal" checked><span data-i18n="studio.showGoal"></span></label>
           <label class="toggle-row"><input type="checkbox" id="reopenLast"><span data-i18n="studio.reopen"></span></label>
           <div id="updateSettings">
             <label class="toggle-row">
@@ -507,6 +541,30 @@
       </div>
     </div>
   </div>
+
+  <section id="pinEditor" class="modal-overlay hidden" data-i18n-aria-label="map.editPin">
+    <form class="studio-dialog">
+      <header>
+        <h2 data-i18n="map.editPin"></h2>
+        <button id="pinEditorClose" type="button" class="icon-btn" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close"></button>
+      </header>
+      <label class="field-label" for="pinName" data-i18n="entities.nameOfPlace"></label>
+      <input id="pinName" class="control" autocomplete="off" />
+      <div class="pin-color-heading">
+        <label class="field-label" for="pinColor" data-i18n="map.pinColor"></label>
+        <button type="button" id="pinDefault" data-i18n="map.byType"></button>
+      </div>
+      <div id="pinSwatches"></div>
+      <div class="pin-custom">
+        <input type="color" id="pinColor" />
+        <input class="control" id="pinHex" required pattern="#[a-fA-F0-9]{6}" maxlength="7" placeholder="#c9a96e" data-i18n-aria-label="map.hex" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="tbtn" id="pinCancel" data-i18n="common.cancel"></button>
+        <button class="primary" id="pinSave" data-i18n="common.save"></button>
+      </div>
+    </form>
+  </section>
 
   <!-- ============ ROUTE DETAILS ============ -->
   <div id="routeOverlay" class="modal-overlay hidden">

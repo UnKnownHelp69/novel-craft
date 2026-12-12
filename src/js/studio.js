@@ -101,30 +101,88 @@ function modalKeys() {
   }, true);
 }
 
-export function init() {
-  modalKeys();
-  $('#fileButton').onclick = () => {
+function fileMenu() {
+  const button = $('#fileButton');
+  const menu = $('#fileMenu');
+  const toggles = $$('button[aria-controls]', menu);
+  const search = $('#fileSearch');
+  const commands = $$(':scope > button,:scope > .dropdown > button', menu);
+  function filter() {
+    submenu(null);
+    const term = search.value.toLocaleLowerCase().trim();
+    for (const command of commands) {
+      command.hidden = !command.textContent.toLocaleLowerCase().includes(term);
+    }
+    for (const line of $$(':scope > .dropdown-sep', menu)) line.hidden = !!term;
+    $('#fileEmpty').hidden = commands.some(b => b.offsetHeight);
+  }
+  search.oninput = filter;
+  const panel = b => document.getElementById(b.getAttribute('aria-controls'));
+  const show = (b, open) => {
+    b.setAttribute('aria-expanded', open);
+    panel(b).classList.toggle('open', open);
+  };
+  const submenu = active => {
+    for (const b of toggles) show(b, b === active);
+    if (!active) return;
+    const sub = panel(active);
+    sub.style.marginTop = '0';
+    const overflow = sub.getBoundingClientRect().bottom + 8 - innerHeight;
+    if (overflow > 0) sub.style.marginTop = -overflow + 'px';
+  };
+  const close = () => { submenu(null); show(button, false); };
+  if (/Mac/.test(navigator.platform)) {
+    for (const kbd of $$('kbd', menu)) kbd.textContent = kbd.textContent.replace('Ctrl+', '⌘').replace('Shift+', '⇧');
+  }
+  $('#fileClose').onclick = () => { close(); button.focus(); };
+  button.onclick = () => {
     if (!novel) return preferences();
-    $('#fileMenu').classList.toggle('open');
+    if (menu.classList.contains('open')) return close();
+    show(button, true);
+    search.value = '';
+    filter();
+    search.focus({ preventScroll: true });
+  };
+  for (const b of toggles) b.onclick = e => {
+    const open = !panel(b).classList.contains('open');
+    submenu(open ? b : null);
+    if (open && !e.detail) $('button:enabled', panel(b))?.focus();
   };
   document.addEventListener('click', e => {
-    if (!e.target.closest('#fileButton,#btnRecent,#btnExport')) $('#fileMenu').classList.remove('open');
+    if (!menu.classList.contains('open') || e.target.closest('#fileButton,#btnRecent,#btnExport')) return;
+    if (!menu.contains(e.target) || e.target.closest('button')) close();
+  });
+  document.addEventListener('focusin', e => {
+    if (!button.contains(e.target) && !menu.contains(e.target)) close();
   });
   document.addEventListener('keydown', e => {
-    const menu = $('#fileMenu.open');
-    if (!menu) return;
-    if (e.key === 'Escape') {
-      $$('#fileMenu,.dropdown-menu').forEach(el => el.classList.remove('open'));
-      $('#fileButton').focus();
-      e.stopPropagation();
-    }
-    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-      const options = $$('button:enabled', menu).filter(b => b.offsetHeight);
-      const index = options.indexOf(document.activeElement);
-      options[(index + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus();
-      e.preventDefault();
-    }
+    if (!menu.classList.contains('open')) return;
+    const active = toggles.find(b => panel(b).classList.contains('open'));
+    const field = document.activeElement;
+    if (e.key === 'Escape' || (active && e.key === 'ArrowLeft')) {
+      if (active) { submenu(null); active.focus(); }
+      else { close(); button.focus(); }
+    } else if (field === search && e.key === 'Enter' && !e.isComposing) {
+      commands.find(b => b.offsetHeight)?.click();
+    } else if (e.key === 'ArrowRight' && toggles.includes(field)) {
+      submenu(field);
+      $('button:enabled', panel(field))?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const current = active && panel(active).contains(field) ? panel(active) : menu;
+      if (current === menu) submenu(null);
+      const options = (current === menu ? commands : $$('button:enabled', current)).filter(b => b.offsetHeight);
+      const index = options.indexOf(field);
+      const next = index < 0 ? (e.key === 'ArrowDown' ? 0 : -1) : index + (e.key === 'ArrowDown' ? 1 : -1);
+      options.at(next % options.length)?.focus();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
   }, true);
+}
+
+export function init() {
+  modalKeys();
+  fileMenu();
   $('#settingsButton').onclick = $('#fileSettings').onclick = $('#esSettings').onclick = preferences;
   $('#statusSave').onclick = () => $('#btnSave').click();
   $('#navPeople').onclick = () => inspect('chars');

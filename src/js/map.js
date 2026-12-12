@@ -1,6 +1,9 @@
+import { savePng } from './png.js';
 import { icon as svg } from './icons.js';
 import { palette } from './appearance.js';
 import { inspect } from './studio.js';
+import { renderEntities } from './entities.js';
+import { corkboardOpen, renderCorkboard } from './corkboard.js';
 /* World map, drawn on a canvas: location pins, drawing layers and travel routes. */
 import { $, $$ } from './dom.js';
 import { esc, escAttr, uuid } from './lib/text.js';
@@ -19,7 +22,9 @@ import { t } from './i18n/index.js';
    - screen: CSS pixels from the canvas's top-left (mouse coords, everything mCtx draws).
    screen = world × mView.zoom + (mView.x, mView.y); see mw2s / ms2w. */
 const LOC_TYPE_COLOR = { city: '#4a90d9', building: '#c9a96e', natural: '#5cb85c', other: '#8f887c' };
-function locColor(l) { return LOC_TYPE_COLOR[l.type] || '#8f887c'; }
+const PIN_COLORS = [...Object.values(LOC_TYPE_COLOR), '#dd7068', '#e99858', '#42b7a4', '#a186da'];
+function typeColor(l) { return Object.hasOwn(LOC_TYPE_COLOR, l.type) ? LOC_TYPE_COLOR[l.type] : LOC_TYPE_COLOR.other; }
+function locColor(l) { return l.pinColor || typeColor(l); }
 const LOC_TYPE_LABEL = { city: 'map.typeCity', building: 'map.typeBuilding', natural: 'map.typeNatural', other: 'map.typeOther' };   // keys for t()
 
 export let mapOpen = false;
@@ -72,6 +77,7 @@ export function openMap() {
 }
 export function closeMap() {
   mapOpen = false;
+  $('#pinEditor').classList.add('hidden');
   cancelRouteMode();
   $('#mapOverlay').classList.add('hidden');
 }
@@ -280,12 +286,12 @@ function renderMapLocList() {
     const placed = !!wm.locations[l.id];
     const row = document.createElement('div');
     row.className = 'map-loc-row' + (placed ? ' placed' : '');
-    // locColor() only returns constants from LOC_TYPE_COLOR, so it is safe unescaped in style=
     row.innerHTML =
-      `<span class="mlr-dot" style="background:${locColor(l)}"></span>
+      `<button class="mlr-dot"></button>
        <span class="mlr-name">${esc(l.name || t('map.unnamed'))}</span>
        ${placed ? `<span class="mlr-pin" title="${escAttr(t('map.onMap'))}">${svg('map-pin')}</span>`
                 : `<button class="mlr-place" title="${escAttr(t('map.placeOnMap'))}">${esc(t('map.place'))}</button>`}`;
+    bindPinEditor($('.mlr-dot', row), l);
     if (placed) {
       row.querySelector('.mlr-name').onclick = () => { centerOnLoc(l); showLocDetails(l); };
       row.querySelector('.mlr-pin').onclick = () => { centerOnLoc(l); showLocDetails(l); };
@@ -335,12 +341,72 @@ function removePin(id) {
   toast(t('map.removedFromMap'));
 }
 
+// Keep the override on the location so unplaced pins and removed/replaced
+// pins retain their color. Without an override, a type change updates it.
+function bindPinEditor(dot, location) {
+  dot.style.backgroundColor = locColor(location);
+  dot.title = t('map.editPinHint', { name: location.name || t('map.unnamed') });
+  dot.setAttribute('aria-label', t('map.editPin') + ' · ' + (location.name || t('map.unnamed')));
+  dot.ondblclick = () => editPin(location);
+  dot.onclick = e => { if (!e.detail) editPin(location); }; // keyboard activation
+}
+
+function editPin(location) {
+  const panel = $('#pinEditor');
+  const swatches = $('#pinSwatches');
+  const color = $('#pinColor');
+  const hex = $('#pinHex');
+  const name = $('#pinName');
+  const byType = $('#pinDefault');
+  let chosen = location.pinColor || null;
+  const choose = value => {
+    chosen = value;
+    hex.value = color.value = value || typeColor(location);
+    byType.setAttribute('aria-pressed', !chosen);
+    for (const b of swatches.children) b.setAttribute('aria-pressed', b.value === chosen);
+  };
+  name.value = location.name;
+  swatches.replaceChildren();
+  for (const value of PIN_COLORS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = value;
+    button.style.backgroundColor = value;
+    button.setAttribute('aria-label', value);
+    button.onclick = () => choose(value);
+    swatches.append(button);
+  }
+  color.oninput = () => choose(color.value);
+  hex.oninput = () => { if (hex.validity.valid) choose(hex.value.toLowerCase()); };
+  byType.onclick = () => choose(null);
+  choose(chosen);
+  $('#pinCancel').onclick = () => $('#pinEditorClose').click();
+  $('form', panel).onsubmit = e => {
+    e.preventDefault();
+    $('#pinEditorClose').click();
+    const renamed = name.value !== location.name;
+    if (!renamed && chosen === (location.pinColor || null)) return;
+    if (chosen) location.pinColor = chosen;
+    else delete location.pinColor;
+    if (renamed) {
+      location.name = name.value;
+      renderEntities('locations');
+      if (corkboardOpen) renderCorkboard();
+    }
+    markDirty();
+    hideMapDetails();
+    renderMapLocList();
+    mapDraw();
+  };
+  panel.classList.remove('hidden');
+}
+
 /* ---- location details card ---- */
 function showLocDetails(l) {
   const el = $('#mapDetails');
   const desc = (l.description || '').trim();
   el.innerHTML =
-    `<div class="md-head"><span class="md-dot" style="background:${locColor(l)}"></span>
+    `<div class="md-head"><button class="md-dot"></button>
        <span class="md-name">${esc(l.name || t('map.unnamed'))}</span>
        <button class="md-x" title="${escAttr(t('common.close'))}">✕</button></div>
      <div class="md-type">${esc(t(LOC_TYPE_LABEL[l.type] || 'map.typeLocation'))}</div>
@@ -360,6 +426,7 @@ function showLocDetails(l) {
   if (left < 8) left = 8;
   if (top + el.offsetHeight > stage.height - 8) top = Math.max(8, stage.height - el.offsetHeight - 8);
   el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
+  bindPinEditor($('.md-dot', el), l);
   el.querySelector('.md-x').onclick = hideMapDetails;
   $('#mdEdit').onclick = () => { closeMap(); openLocationInPanel(l.id); };
   $('#mdRoute').onclick = () => startRouteFrom(l.id);
@@ -482,6 +549,7 @@ function initMapEvents() {
       mMoved = true; mapDraw(); return;
     }
     if (mDragPin) {
+      if (!mMoved && Math.hypot(m.x - mLast.x, m.y - mLast.y) < 4) return;
       const sz = mapImageSize(); const w = ms2w(m.x, m.y);
       const wm = worldMap();
       wm.locations[mDragPin.id] = { x: Math.max(0, Math.min(1, w.x / sz.w)), y: Math.max(0, Math.min(1, w.y / sz.h)), visible: true };
@@ -521,7 +589,12 @@ function initMapEvents() {
     mView.x += m.x - after.x; mView.y += m.y - after.y;
     updateMapZoom(); mapDraw();
   }, { passive: false });
-  mCanvas.addEventListener('dblclick', e => { const m = mapMouse(e); const pin = pinAt(m.x, m.y); if (pin) { closeMap(); openLocationInPanel(pin.id); } });
+  mCanvas.addEventListener('dblclick', e => {
+    if (mMoved || activeLayer() || mRouteMode || !$('#routeOverlay').classList.contains('hidden')) return;
+    const m = mapMouse(e);
+    const pin = pinAt(m.x, m.y);
+    if (pin) editPin(pin);
+  });
   mCanvas.addEventListener('contextmenu', e => {
     const m = mapMouse(e);
     const pin = pinAt(m.x, m.y);
@@ -554,11 +627,7 @@ function initMapEvents() {
 /* Exports the canvas as it is on screen (current pan/zoom, at devicePixelRatio resolution),
    not the whole map at image resolution. */
 function exportMapPng() {
-  if (!mCanvas) return;
-  const url = mCanvas.toDataURL('image/png');
-  const a = document.createElement('a');
-  a.href = url; a.download = (novel.title || 'novel') + '-map.png'; a.click();
-  toast(t('map.exportedPng'));
+  return savePng(mCanvas, novel.title, 'map');
 }
 
 /* ---- travel routes: rendering ---- */

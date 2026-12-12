@@ -619,7 +619,7 @@ fn set_decorations(window: tauri::Window, on: bool) {
 
 #[tauri::command]
 fn set_window_title(window: tauri::Window, title: String) {
-    let _ = window.set_title(&format!("NovelCraft — {}", title));
+    let _ = window.set_title(&format!("NovelCraft · {}", title));
 }
 
 /* ---------------- recent files ---------------- */

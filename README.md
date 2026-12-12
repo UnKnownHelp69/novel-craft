@@ -50,7 +50,7 @@ that pops up.
 optional Markdown mode. Focus mode hides everything but the page. Text pasted from Word or a web
 page keeps its formatting. Select text to show the floating toolbar. Enable typewriter mode
 in Settings to centre the caret and dim surrounding paragraphs in the visual editor.
-Gold, Forest and Tide each have light, dark and system modes. The button above Settings
+Gold, Forest, Tide, Rose and Graphite each have light, dark and system modes. The button above Settings
 switches between light and dark. Column width, line spacing and indents are local preferences.
 
 **Search and commands.** Find commands, scenes, people, places or manuscript text with
@@ -60,13 +60,16 @@ Replace All can be undone in one step.
 **Writing goals.** Click the progress card under the manuscript tree to set word targets,
 a deadline and days off. The two-week chart tracks the net word change from text edits by
 local date. Deletions can make a day negative. The scene inspector has a separate target.
+You can hide the progress card in Settings and still open statistics from the status bar.
 
 **Margin notes.** Select a phrase and attach a note to it — *fix*, *fact-check*, *expand*,
 *move*, *idea* or your own types. Notes stay attached to their words while you edit, show up as
 coloured dots in the margin, and can be exported as a list (text or Markdown).
 
 **Corkboard.** All scenes as index cards, chapter by chapter. Filter them by status or
-point-of-view character, edit synopses on the cards and drag a title to change the order.
+point-of-view character. Drag a card by its title or synopsis to move it. Click once to select,
+double-click a synopsis to edit it or double-click a title to open the scene. Esc finishes
+editing or cancels an active drag.
 Switch to Outline for a table with editable metadata, chapter summaries and a Markdown download.
 
 ![Corkboard](docs/screenshots/corkboard.png)
@@ -74,7 +77,10 @@ Switch to Outline for a table with editable metadata, chapter summaries and a Ma
 **Characters, places and peoples.** Keep a profile for every character, location and race. The
 **character graph** shows who is related to whom — family, friends, rivals, love — and the
 **world map** puts your locations on a map image of your own, with travel routes and drawing
-layers. Both export to PNG.
+layers. Double-click a dot in the location list or a pin on the map to rename it and set
+its color. Choose **Use location type** to restore automatic coloring. Both the map and the
+graph export to PNG. Desktop builds use a system Save dialog. Browsers without a system
+file picker ask before downloading.
 
 ![Character graph](docs/screenshots/graph.png)
 

@@ -23,6 +23,7 @@ import {
 } from './notes.js';
 import { corkboardOpen, renderCorkboard } from './corkboard.js';
 import { icon } from './icons.js';
+import { setPicker, closePicker } from './scene-picker.js';
 import { detectLanguage, NOVEL_LANGUAGES } from './lib/language.js';
 import { t, fmtDate, fmtNumber, locale } from './i18n/index.js';
 
@@ -379,25 +380,35 @@ export function fillSelect(sel, opts, val) {
     sel.appendChild(o);
   });
 }
+export function sceneChoices(field) {
+  switch (field) {
+    case 'Pov':
+      return [['', t('tree.povNone'), 'user-round'], ...novel.characters.map(c =>
+        [c.id, c.name || t('entities.unnamed'), 'user-round'])];
+    case 'Loc':
+      return [['', t('tree.locationNone'), 'map-pin'], ...novel.locations.map(c =>
+        [c.id, c.name || t('entities.unnamed'), 'map-pin'])];
+    case 'Time':
+      return TIME_OF_DAY.map(([id, key, glyph]) => [id, t(key), glyph]);
+    case 'Status':
+      return SCENE_STATUS.map(([id, key, color]) => [id, t(key), null, color]);
+  }
+}
+
 export function updateSceneMeta() {
+  closePicker();
   const s = currentScene();
   if (!s || !novel) return;
   $('#sceneMeta').classList.toggle('hidden', metaHidden);
   $('#metaShow').classList.toggle('hidden', !metaHidden);
   const fields = {
-    Pov: [[['', t('tree.povNone')], ...novel.characters.map(c => [c.id, c.name || t('entities.unnamed')])], s.povCharacter],
-    Loc: [[['', t('tree.locationNone')], ...novel.locations.map(c => [c.id, c.name || t('entities.unnamed')])], s.location],
-    Time: [TIME_OF_DAY.map(([id, key]) => [id, t(key)]), timeMeta(s.timeOfDay)[0]],
-    Status: [SCENE_STATUS.map(([id, key]) => [id, t(key)]), statusMeta(s.status)[0]]
+    Pov: s.povCharacter, Loc: s.location, Time: timeMeta(s.timeOfDay)[0], Status: statusMeta(s.status)[0]
   };
-  for (const [field, [options, value]] of Object.entries(fields)) {
-    const chip = $('#meta' + field);
-    fillSelect(chip, options, value || '');
-    fillSelect($('#side' + field), options, value || '');
-    $('span', chip.parentNode).textContent = chip.selectedOptions[0].textContent;
-    if (field === 'Time') $('svg', chip.parentNode).outerHTML = icon(timeMeta(value)[2]);
+  for (const [field, value] of Object.entries(fields)) {
+    const choices = sceneChoices(field);
+    setPicker($('#meta' + field), choices, value);
+    if (field !== 'Status') setPicker($('#side' + field), choices, value);
   }
-  $('#statusChip').style.setProperty('--sc', statusMeta(s.status)[2]);
   $('#statusOptions').replaceChildren(...SCENE_STATUS.map(([id, key, color]) => {
     const b = document.createElement('button');
     b.style.setProperty('--sc', color);
@@ -470,29 +481,23 @@ function setChapterCollapsed(c, v) {
   $('.tc-row', li).setAttribute('aria-expanded', !v);
 }
 function clearTreeDrop() { $$('.tree-scene,.tree-chapter').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into')); }
-function applySceneDrop(sceneId, target) {
-  const f = findScene(sceneId);
-  if (!f) return;
-  const from = f.chapter;
-  if (target.kind === 'scene') {
-    const g = findScene(target.id);
-    if (!g || target.id === sceneId) return;
-    if (g.chapter.id !== from.id && from.scenes.length === 1) { toast(t('tree.keepOneScene')); return; }
-    const idx = from.scenes.findIndex(s => s.id === sceneId);
-    const [moved] = from.scenes.splice(idx, 1);
-    const dest = g.chapter;
-    let di = dest.scenes.findIndex(s => s.id === target.id);
-    if (target.after) di += 1;
-    dest.scenes.splice(di, 0, moved);
-  } else if (target.kind === 'chapter-into') {
-    const dest = findChapter(target.id);
-    if (!dest || dest.id === from.id) return;
-    if (from.scenes.length === 1) { toast(t('tree.keepOneScene')); return; }
-    const idx = from.scenes.findIndex(s => s.id === sceneId);
-    const [moved] = from.scenes.splice(idx, 1);
-    dest.scenes.push(moved);
-    dest.collapsed = false;
-  }
+// The tree and the board both move scenes in manuscript order, including
+// scenes hidden by a board filter. A chapter must keep at least one scene.
+export function applySceneDrop(sceneId, target) {
+  const source = findScene(sceneId);
+  if (!source || (target.kind === 'scene' && target.id === sceneId)) return;
+  const from = source.chapter;
+  const anchor = target.kind === 'scene' ? findScene(target.id) : null;
+  const dest = target.kind === 'chapter-into' ? findChapter(target.id) : anchor?.chapter;
+  if (!dest) return;
+  if (from !== dest && from.scenes.length === 1) { toast(t('tree.keepOneScene')); return; }
+  const index = from.scenes.indexOf(source.scene);
+  let insert = anchor ? dest.scenes.indexOf(anchor.scene) + (target.after ? 1 : 0) : dest.scenes.length;
+  if (from === dest && insert > index) insert--;
+  if (from === dest && insert === index) return;
+  from.scenes.splice(index, 1);
+  dest.scenes.splice(insert, 0, source.scene);
+  if (from !== dest) dest.collapsed = false;
   // selection stays on whatever scene was open (currentChapter derives from it)
   renderTree();
   updateBreadcrumb();

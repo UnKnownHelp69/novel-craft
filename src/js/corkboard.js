@@ -4,13 +4,11 @@ import { esc, escAttr } from './lib/text.js';
 import { currentSceneId, novel } from './state.js';
 import { markDirty } from './dirty.js';
 import {
-  addScene, deleteScene, fillSelect, findChapter, findScene, renameScene, renderTree,
-  saveCurrentScene, SCENE_STATUS, selectScene, statusMeta, TIME_OF_DAY, timeMeta,
-  updateSceneMeta, updateBreadcrumb
+  addScene, applySceneDrop, deleteScene, fillSelect, renameScene, renderTree,
+  saveCurrentScene, sceneChoices, SCENE_STATUS, selectScene, statusMeta, TIME_OF_DAY, timeMeta,
+  updateSceneMeta
 } from './tree.js';
-import { toast } from './dialogs.js';
 import { icon } from './icons.js';
-import { updateCounters } from './panels.js';
 import { doExport } from './export.js';
 import { t, fmtNumber } from './i18n/index.js';
 
@@ -21,7 +19,6 @@ let corkFilterStatus = 'all';
 let corkFilterPov = '';
 let corkSort = 'order';         // display only; drops always edit the real scene order
 let corkDrag = null;
-let suppressCorkClick = false;  // swallows the click that follows a drop
 
 function charName(id) { const c = novel && novel.characters.find(x => x.id === id); return c ? (c.name || t('cork.unnamed')) : ''; }
 function locName(id) { const l = novel && novel.locations.find(x => x.id === id); return l ? (l.name || t('cork.unnamed')) : ''; }
@@ -40,6 +37,7 @@ function openCorkboard() {
   renderCorkboard();
 }
 export function closeCorkboard() {
+  cancelDrag();
   corkboardOpen = false;
   document.body.classList.remove('corkboard-mode', 'board-Left', 'board-Right');
   $('#corkboard').classList.add('hidden');
@@ -91,11 +89,11 @@ function outlineRow(s) {
   title.onclick = () => { selectScene(s.id); closeCorkboard(); };
   cell(title);
   cell(synopsis(s));
-  for (const [field, select] of [['povCharacter', 'metaPov'], ['location', 'metaLoc'], ['status', 'metaStatus']]) {
-    const input = $('#' + select).cloneNode(true);
-    input.removeAttribute('id');
+  for (const [field, key] of [['povCharacter', 'Pov'], ['location', 'Loc'], ['status', 'Status']]) {
+    const input = document.createElement('select');
     input.className = 'control';
-    input.value = s[field] || '';
+    input.setAttribute('aria-label', $('#meta' + key).title);
+    fillSelect(input, sceneChoices(key), s[field] || '');
     input.onchange = () => {
       s[field] = input.value || null;
       s.modifiedAt = new Date().toISOString();
@@ -104,18 +102,6 @@ function outlineRow(s) {
     cell(input);
   }
   cell(fmtNumber(s.wordCount));
-  const target = document.createElement('input');
-  target.className = 'control';
-  target.type = 'number';
-  target.min = '0';
-  target.value = s.target || '';
-  target.setAttribute('aria-label', t('studio.sceneTarget'));
-  target.oninput = () => {
-    if (!target.validity.valid || !Number.isSafeInteger(+target.value)) return;
-    s.target = +target.value;
-    markDirty(); updateSceneMeta(); updateCounters();
-  };
-  cell(target);
   return row;
 }
 
@@ -128,6 +114,7 @@ function addOnBoard(chapterId) {
 }
 
 export function renderCorkboard() {
+  cancelDrag();
   const grid = $('#corkGrid');
   if (!grid || !novel) return;
   grid.className = 'cork-grid zoom-' + corkZoomLevel;
@@ -146,7 +133,7 @@ export function renderCorkboard() {
     if (outline) {
       const table = document.createElement('table');
       const header = table.createTHead().insertRow();
-      for (const key of ['studio.scene', 'studio.synopsis', 'studio.pov', 'ui.sceneMeta.location', 'ui.sceneMeta.status', 'studio.words', 'studio.sceneTarget']) {
+      for (const key of ['studio.scene', 'studio.synopsis', 'studio.pov', 'ui.sceneMeta.location', 'ui.sceneMeta.status', 'studio.words']) {
         const th = document.createElement('th');
         th.textContent = t(key);
         header.append(th);
@@ -191,19 +178,52 @@ function buildSceneCard(s, c) {
        <button class="cc-edit" title="${escAttr(t('common.rename'))}">${icon('pencil')}</button>
        <button class="cc-del" title="${escAttr(t('cork.deleteScene'))}">${icon('trash-2')}</button>
      </div>`;
-  $('.cc-title', card).after(synopsis(s));
-  let clickTimer;
+  const summary = synopsis(s);
+  $('.cc-title', card).after(summary);
+  summary.readOnly = true;
+  summary.title = t('cork.editSynopsis');
+  summary.onmousedown = e => {
+    // Don't put the caret into the synopsis while grabbing a card.
+    if (summary.readOnly) e.preventDefault();
+  };
+  const edit = () => {
+    summary.readOnly = false;
+    summary.title = '';
+    summary.focus({ preventScroll: true });
+    summary.setSelectionRange(summary.value.length, summary.value.length);
+    summary.scrollTop = summary.scrollHeight;
+  };
+  summary.onblur = () => {
+    summary.readOnly = true;
+    summary.title = t('cork.editSynopsis');
+    summary.scrollTop = 0;
+  };
+  summary.onkeydown = e => {
+    if (summary.readOnly && (e.key === 'Enter' || e.key === 'F2')) {
+      e.preventDefault();
+      edit();
+    } else if (!summary.readOnly && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) {
+      e.preventDefault();
+      summary.blur();
+    }
+  };
   $('.cc-badge', card).onclick = () => cycleStatus(s);
   $('.cc-edit', card).onclick = () => renameScene(s.id);
   $('.cc-del', card).onclick = () => deleteScene(s.id);
-  $('.cc-title', card).ondblclick = () => { clearTimeout(clickTimer); renameScene(s.id); };
   card.onclick = e => {
-    if (suppressCorkClick || e.target.closest('.cc-actions,.cc-badge,textarea') || clickTimer) return;
-    clickTimer = setTimeout(() => {
-      if (!card.isConnected || !corkboardOpen) return;
+    if (e.target.closest('.cc-actions,.cc-badge') || !summary.readOnly) return;
+    if (currentSceneId !== s.id) {
       selectScene(s.id);
-      closeCorkboard();
-    }, 230);
+      $('#corkGrid .cork-card.current')?.classList.remove('current');
+      card.classList.add('current');
+    }
+    // A keyboard activation of the title opens the scene directly.
+    if (e.detail === 0 && e.target.closest('.cc-title')) closeCorkboard();
+  };
+  card.ondblclick = e => {
+    if (e.target.closest('.cc-actions,.cc-badge') || !summary.readOnly) return;
+    if (e.target === summary) edit();
+    else closeCorkboard();
   };
   return card;
 }
@@ -213,68 +233,139 @@ function cycleStatus(s) {
   s.modifiedAt = new Date().toISOString();
   markDirty(); renderCorkboard(); renderTree(); updateSceneMeta();
 }
-/* Indices are into chapter.scenes (the real order), whatever sort/filter the board shows.
-   Invariant: a chapter always keeps at least one scene. */
-function applyCorkDrop(sceneId, target) {
-  const f = findScene(sceneId);
-  if (!f) return;
-  const from = f.chapter;
-  if (target.kind === 'card') {
-    const g = findScene(target.id);
-    if (!g || target.id === sceneId) return;
-    if (g.chapter.id !== from.id && from.scenes.length === 1) { toast(t('cork.keepOneScene')); return; }
-    const idx = from.scenes.findIndex(s => s.id === sceneId);
-    const [moved] = from.scenes.splice(idx, 1);
-    let di = g.chapter.scenes.findIndex(s => s.id === target.id);
-    if (target.after) di += 1;
-    g.chapter.scenes.splice(di, 0, moved);
-  } else {
-    const dest = findChapter(target.id);
-    if (!dest || dest.id === from.id) return;
-    if (from.scenes.length === 1) { toast(t('cork.keepOneScene')); return; }
-    const idx = from.scenes.findIndex(s => s.id === sceneId);
-    const [moved] = from.scenes.splice(idx, 1);
-    dest.scenes.push(moved);
+// The original card keeps its place in the grid. A fixed, inert copy follows
+// the grab point even when the grid scrolls underneath it.
+function liftCard(drag) {
+  const rect = drag.card.getBoundingClientRect();
+  const copy = drag.card.cloneNode(true);
+  copy.inert = true;
+  copy.classList.add('cork-floating');
+  copy.style.width = rect.width + 'px';
+  copy.style.height = rect.height + 'px';
+  copy.style.left = rect.left + 'px';
+  copy.style.top = rect.top + 'px';
+  document.body.append(copy);
+  drag.copy = copy;
+  drag.card.classList.add('cork-dragging');
+  drag.card.setPointerCapture(drag.pointerId);
+  document.body.classList.add('moving-scene');
+}
+
+function markDrop(drag) {
+  const { x, y, card } = drag;
+  const over = document.elementFromPoint(x, y);
+  const group = over?.closest('.cork-group');
+  let scene = over?.closest('.cork-card[data-scene-id]');
+  // Dropping into the gutter between cards inserts there, even when
+  // the pointer never touches the neighboring card.
+  if (over?.matches('.cork-cards')) {
+    const gap = parseFloat(getComputedStyle(over).columnGap);
+    for (const offset of [gap, -gap]) {
+      const neighbor = document.elementFromPoint(x + offset, y)?.closest('.cork-card[data-scene-id]');
+      if (neighbor?.parentNode === over) { scene = neighbor; break; }
+    }
   }
-  renderTree(); updateBreadcrumb(); updateCounters(); renderCorkboard(); markDirty();
+  drag.marker?.classList.remove('cork-before', 'cork-after', 'cork-group-drop');
+  drag.marker = drag.target = null;
+  if (!group || scene === card) return;
+  if (scene) {
+    const rect = scene.getBoundingClientRect();
+    const after = x >= rect.left + rect.width / 2;
+    drag.marker = scene;
+    scene.classList.add(after ? 'cork-after' : 'cork-before');
+    drag.target = { kind: 'scene', id: scene.dataset.sceneId, after };
+  } else {
+    drag.marker = group;
+    group.classList.add('cork-group-drop');
+    drag.target = { kind: 'chapter-into', id: group.dataset.chapterId };
+  }
+}
+
+function scrollBoard() {
+  const drag = corkDrag;
+  if (!drag?.copy) return;
+  drag.frame = null;
+  const grid = $('#corkGrid');
+  const bounds = grid.getBoundingClientRect();
+  if (drag.x < bounds.left || drag.x > bounds.right) return;
+  const distance = drag.y - Math.max(bounds.top + 44, Math.min(bounds.bottom - 44, drag.y));
+  if (!distance) return;
+  const previous = grid.scrollTop;
+  grid.scrollTop += Math.sign(distance) * Math.min(20, Math.ceil(Math.abs(distance) / 2));
+  if (previous === grid.scrollTop) return;
+  markDrop(drag);
+  drag.frame = requestAnimationFrame(scrollBoard);
+}
+
+function cancelDrag() {
+  const drag = corkDrag;
+  corkDrag = null;
+  if (!drag?.copy) return;
+  cancelAnimationFrame(drag.frame);
+  drag.copy.remove();
+  drag.card.classList.remove('cork-dragging');
+  drag.marker?.classList.remove('cork-before', 'cork-after', 'cork-group-drop');
+  document.body.classList.remove('moving-scene');
+  if (drag.card.hasPointerCapture(drag.pointerId)) drag.card.releasePointerCapture(drag.pointerId);
+}
+
+function boardGestures() {
+  const grid = $('#corkGrid');
+  let suppressClick = false;
+  grid.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    suppressClick = false;
+    const card = e.target.closest('.cork-card[data-scene-id]');
+    if (!card || e.target.closest('.cc-actions,.cc-badge,textarea:read-write')) return;
+    if (document.activeElement.matches('.cork-card textarea:read-write')) document.activeElement.blur();
+    corkDrag = { card, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
+  });
+  document.addEventListener('pointermove', e => {
+    const drag = corkDrag;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!(e.buttons & 1)) return cancelDrag();
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    const dx = drag.x - drag.startX, dy = drag.y - drag.startY;
+    if (!drag.copy) {
+      if (Math.hypot(dx, dy) < 6) return;
+      suppressClick = true;
+      liftCard(drag);
+    }
+    drag.copy.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    markDrop(drag);
+    if (!drag.frame) drag.frame = requestAnimationFrame(scrollBoard);
+  });
+  document.addEventListener('pointerup', e => {
+    const drag = corkDrag;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (drag.copy) {
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      markDrop(drag);
+    }
+    cancelDrag();
+    if (drag.target) applySceneDrop(drag.card.dataset.sceneId, drag.target);
+  });
+  for (const event of ['pointercancel', 'lostpointercapture']) {
+    grid.addEventListener(event, e => { if (corkDrag?.pointerId === e.pointerId) cancelDrag(); });
+  }
+  window.addEventListener('blur', cancelDrag);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !corkDrag) return;
+    e.preventDefault();
+    suppressClick = true;
+    cancelDrag();
+  }, true);
+  // Suppress only the release of this drag. Another press or a keyboard
+  // activation is a new gesture and does not have to wait for a timer.
+  for (const event of ['click', 'dblclick']) grid.addEventListener(event, e => {
+    if (suppressClick && e.detail) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
 }
 
 export function init() {
-  /* Corkboard card drag: mouse events, not the HTML5 Drag API (unreliable in the webview, see
-     chapter reordering). A 6px threshold separates a click from a drag. Dropping on a card inserts
-     before/after it by which half is under the pointer; dropping elsewhere in a chapter's row
-     appends to that chapter. */
-  $('#corkGrid').addEventListener('mousedown', e => {
-    if (e.button !== 0) return;
-    const card = e.target.closest('.cork-card:not(.cork-ghost)');
-    if (!card || e.target.closest('textarea') || e.target.closest('.cc-actions') || e.target.closest('.cc-badge')) return;
-    corkDrag = { id: card.dataset.sceneId, el: card, startX: e.clientX, startY: e.clientY, started: false, target: null };
-  });
-  document.addEventListener('mousemove', e => {
-    if (!corkDrag) return;
-    if (!corkDrag.started) {
-      if (Math.abs(e.clientX - corkDrag.startX) < 6 && Math.abs(e.clientY - corkDrag.startY) < 6) return;
-      corkDrag.started = true;
-      corkDrag.el.classList.add('cork-dragging');
-    }
-    e.preventDefault();
-    $$('.cork-card').forEach(x => x.classList.remove('cork-drop'));
-    $$('.cork-group').forEach(x => x.classList.remove('cork-group-drop'));
-    corkDrag.target = null;
-    const over = $$('.cork-card:not(.cork-ghost)').find(x => { if (x === corkDrag.el) return false; const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
-    if (over) { over.classList.add('cork-drop'); const r = over.getBoundingClientRect(); corkDrag.target = { kind: 'card', id: over.dataset.sceneId, after: e.clientX > r.left + r.width / 2 }; }
-    else { const grp = $$('.cork-group').find(x => { const r = x.getBoundingClientRect(); return e.clientY >= r.top && e.clientY <= r.bottom; }); if (grp) { grp.classList.add('cork-group-drop'); corkDrag.target = { kind: 'group', id: grp.dataset.chapterId }; } }
-  });
-  document.addEventListener('mouseup', () => {
-    if (!corkDrag) return;
-    const d = corkDrag; corkDrag = null;
-    $$('.cork-card').forEach(x => x.classList.remove('cork-drop', 'cork-dragging'));
-    $$('.cork-group').forEach(x => x.classList.remove('cork-group-drop'));
-    if (!d.started || !d.target) return;
-    applyCorkDrop(d.id, d.target);
-    suppressCorkClick = true;
-    setTimeout(() => (suppressCorkClick = false), 60);
-  });
+  boardGestures();
   $('#boardAdd').onclick = () => addOnBoard();
   $('#outlineToggle').onclick = () => { outline = !outline; renderCorkboard(); };
   $('#outlineDownload').onclick = () => doExport('outline');

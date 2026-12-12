@@ -11,7 +11,7 @@ test('themes supply complete light and dark palettes with readable text and butt
       .map(v => v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
     return .2126 * r + .7152 * g + .0722 * b;
   }
-  assert.ok(Object.keys(themes).length >= 3);
+  assert.ok(Object.keys(themes).length >= 5);
   for (const { label, light: day, dark } of Object.values(themes)) {
     assert.ok(light(day.bg) > light(dark.bg));
     for (const p of [day, dark]) {

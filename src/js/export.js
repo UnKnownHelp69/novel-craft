@@ -80,15 +80,12 @@ export function init() {
   $('#btnOpen').addEventListener('click', doOpen);
   $('#btnSave').addEventListener('click', () => doSave(false));
   $('#btnSaveAs').addEventListener('click', () => doSave(true));
-  $('#btnExport').addEventListener('click', e => {
-    e.stopPropagation();   // the document click handler below closes the menu
-    $('#exportMenu').classList.toggle('open');
-  });
-  document.addEventListener('click', () => $('#exportMenu').classList.remove('open'));
   $('#exportMenu').addEventListener('click', e => {
-    const k = e.target.dataset.export;
+    const button = e.target.closest('button');
+    if (!button) return;
+    const k = button.dataset.export;
     if (k) doExport(k);
-    const nk = e.target.dataset.exportNotes;
+    const nk = button.dataset.exportNotes;
     if (nk) doExportNotes(nk);
   });
 }

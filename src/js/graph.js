@@ -1,3 +1,4 @@
+import { savePng } from './png.js';
 import { palette } from './appearance.js';
 import { inspect } from './studio.js';
 /* Character relationship graph, drawn on a canvas. */
@@ -475,12 +476,7 @@ export function renderLegend() {
 }
 
 function exportGraphPng() {
-  if (!gCanvas) return;
-  const url = gCanvas.toDataURL('image/png');
-  const name = (novel.title || 'novel') + '-graph.png';
-  const a = document.createElement('a');
-  a.href = url; a.download = name; a.click();
-  toast(t('graph.exported', { name }));
+  return savePng(gCanvas, novel.title, 'graph');
 }
 
 export function init() {

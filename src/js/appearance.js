@@ -26,6 +26,8 @@ function apply(changes = {}) {
     input.value = p[name] ?? value;
     root.style.setProperty('--' + name, input.value + unit);
   }
+  $('#showGoal').checked = p.showGoal !== false;
+  $('#goalsButton').hidden = p.showGoal === false;
   $('#bookStyle').checked = !!p.bookStyle;
   document.body.classList.toggle('book-style', !!p.bookStyle);
   if (Object.keys(changes).length) savePrefs(p);
@@ -49,6 +51,7 @@ export function init() {
   for (const name of ['columnWidth', 'lineHeight']) {
     $('#' + name).oninput = e => apply({ [name]: +e.target.value });
   }
+  $('#showGoal').onchange = e => apply({ showGoal: e.target.checked });
   $('#bookStyle').onchange = e => apply({ bookStyle: e.target.checked });
   systemLight.addEventListener('change', () => apply());
   apply();

@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { beginBrowserBook, browserFileName, lastScene, rememberBook, renderLibrary } from './library.js';
 import { closeCorkboard, corkboardOpen } from './corkboard.js';
 import { clearBackup } from './autosave.js';
@@ -30,7 +31,7 @@ import { t } from './i18n/index.js';
 export function baseName(p) { return p ? p.replace(/\\/g, '/').split('/').pop() : ''; }
 export function updateWindowTitle() {
   const title = novel ? (novel.title || t('file.untitledNovel')) : t('file.noNovel');
-  document.title = 'NovelCraft — ' + title;
+  document.title = 'NovelCraft · ' + title;
   if (hasTauri) { try { invoke('set_window_title', { title }); } catch (_) {} }
 }
 export function updateFilePathIndicator() {
@@ -51,7 +52,7 @@ export function refreshUI(sceneId = null) {
   editor.setAttribute('contenteditable', has ? 'true' : 'false');
   $('#emptyState').classList.toggle('hidden', has);
   $('#chaptersSection').classList.toggle('hidden', !has);
-  $('#novelTitle').textContent = has ? (novel.title || t('file.untitledNovel')) : '—';
+  $('#novelTitle').textContent = has ? (novel.title || t('file.untitledNovel')) : '';
   if (has) {
     const chapter = novel.chapters.find(c => c.scenes.some(s => s.id === sceneId)) || novel.chapters[0];
     setCurrentChapterId(chapter.id);
@@ -228,6 +229,10 @@ function migrateNovel(d) {
       if (!e.id) e.id = uuid();
       e.name = nameText(e.name, '');
     });
+  });
+  n.locations.forEach(l => {
+    if (typeof l.pinColor === 'string' && safeColor(l.pinColor, null)) l.pinColor = l.pinColor.toLowerCase();
+    else delete l.pinColor;
   });
   // Relationship graph data. graphPosition null = not placed yet (the graph lays it out);
   // strength is 1-10.
@@ -427,7 +432,8 @@ export async function renderRecentMenu() {
   }
   list.slice(0, 5).forEach(p => {
     const b = document.createElement('button');
-    b.textContent = baseName(p);
+    b.innerHTML = icon('book-text');
+    b.append(baseName(p));
     b.title = p;
     b.addEventListener('click', () => {
       menu.classList.remove('open');
@@ -459,11 +465,6 @@ export function init() {
   /* buttons */
   $('#esNew').addEventListener('click', newNovelFile);
   $('#esOpen').addEventListener('click', openNovelFile);
-  $('#btnRecent').addEventListener('click', e => {
-    e.stopPropagation();
-    $('#recentMenu').classList.toggle('open');
-  });
-  document.addEventListener('click', () => $('#recentMenu').classList.remove('open'));
   nvTitle.addEventListener('dblclick', () => {
     if (!novel) return;
     nvTitle.contentEditable = 'true';

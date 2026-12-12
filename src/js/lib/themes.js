@@ -21,5 +21,19 @@ export const themes = {
       text: '#e1e9f4', dim: '#a2b3c9', accent: '#94c9f3', line: '#32435b', ink: '#132338' },
     light: { chrome: '#dfe8f3', panel: '#eaf0f8', bg: '#f7faff', card: '#ffffff', field: '#ffffff',
       text: '#1f3047', dim: '#4a6078', accent: '#315f91', line: '#d0dce9', ink: '#ffffff' }
+  },
+  rose: {
+    label: 'studio.rose',
+    dark: { chrome: '#1b1219', panel: '#241a21', bg: '#2c2029', card: '#382833', field: '#352631',
+      text: '#f6e5ec', dim: '#c4a8b7', accent: '#f4a8c5', line: '#4b3442', ink: '#321624' },
+    light: { chrome: '#f4dce6', panel: '#f9eaf0', bg: '#fff7fa', card: '#fffdfd', field: '#ffffff',
+      text: '#402731', dim: '#775564', accent: '#a13763', line: '#e9cdd9', ink: '#ffffff' }
+  },
+  graphite: {
+    label: 'studio.graphite',
+    dark: { chrome: '#080808', panel: '#111111', bg: '#181818', card: '#222222', field: '#232323',
+      text: '#eeeeee', dim: '#adadad', accent: '#d3d3d3', line: '#343434', ink: '#111111' },
+    light: { chrome: '#dedede', panel: '#ebebeb', bg: '#fafafa', card: '#ffffff', field: '#ffffff',
+      text: '#202020', dim: '#595959', accent: '#393939', line: '#d1d1d1', ink: '#ffffff' }
   }
 };

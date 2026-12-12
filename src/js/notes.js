@@ -623,14 +623,14 @@ function buildNotesExport(kind) {
         lines.push(`## ${heading}`, '');
         notes.forEach(n => {
           const ty = getNoteType(n.typeId);
-          lines.push(`- **[${ty.name}]** “${n.selectedText}” — ${n.content || ''} _(${fmtNoteDate(n.createdAt)})_${n.resolved ? ' ✓' : ''}`);
+          lines.push(`- **[${ty.name}]** “${n.selectedText}” · ${n.content || ''} _(${fmtNoteDate(n.createdAt)})_${n.resolved ? ' ✓' : ''}`);
         });
         lines.push('');
       } else {
         lines.push(t('notes.exportFor', { heading }), '─'.repeat(42));
         notes.forEach(n => {
           const ty = getNoteType(n.typeId);
-          lines.push(`[${ty.name}] “${n.selectedText}” — ${n.content || ''} (${fmtNoteDate(n.createdAt)})${n.resolved ? ' ✓' : ''}`);
+          lines.push(`[${ty.name}] “${n.selectedText}” · ${n.content || ''} (${fmtNoteDate(n.createdAt)})${n.resolved ? ' ✓' : ''}`);
         });
         lines.push('');
       }
