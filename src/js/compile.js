@@ -84,13 +84,13 @@ function renderCompAvailable() {
     if (!scenes.length) return;
     const grp = document.createElement('div');
     grp.className = 'ca-group';
-    grp.innerHTML = `<div class="ca-chap">📁 ${esc(c.title)}</div>`;
+    grp.innerHTML = `<div class="ca-chap">${esc(c.title)}</div>`;
     scenes.forEach(s => {
       const row = document.createElement('div');
       row.className = 'ca-scene';
       row.dataset.sceneId = s.id;
       row.dataset.chapterId = c.id;
-      row.innerHTML = `<span class="ca-t">🎬 ${esc(s.title)}</span><span class="ca-w">${s.wordCount || 0}</span><button class="ca-add" title="${escAttr(t('compile.addToCompilation'))}">＋</button>`;
+      row.innerHTML = `<span class="ca-t">${esc(s.title)}</span><span class="ca-w">${s.wordCount || 0}</span><button class="ca-add" title="${escAttr(t('compile.addToCompilation'))}">＋</button>`;
       row.querySelector('.ca-add').onclick = e => { e.stopPropagation(); comp.items.push({ id: uuid(), type: 'scene', sceneId: s.id, chapterId: c.id }); renderComp(); };
       grp.appendChild(row);
     });

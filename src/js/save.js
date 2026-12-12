@@ -1,3 +1,4 @@
+import { rememberBook } from './library.js';
 /* Manual and periodic saves share a queue so a slow write cannot overtake a newer one. */
 import { hasTauri, invoke, pickPath } from './bridge.js';
 import { currentFilePath, dirty, novel, setCurrentFilePath } from './state.js';
@@ -46,8 +47,9 @@ async function writeNovel(target, saveAs, automatic) {
     if (novel !== target) return false;
     flushNovel();
     if (serializeNovel(target) === content) {
+      rememberBook(path || defaultName, content);
       snapshotSaved();
-      setSaved();
+      setSaved(true, new Date());
       clearBackup();
     } else {
       markDirty();

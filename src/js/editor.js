@@ -1,16 +1,18 @@
+import { fmtNumber } from './i18n/index.js';
 /* The scene editor: input and paste handling, the formatting toolbar, markdown mode, and the
    document font and size. */
+import { recordWords } from './lib/progress.js';
 import { finishTyping, recordHistory, rememberCaret } from './history.js';
 import { $, chapterList, editor, mdEditor } from './dom.js';
 import { countWords, escAttr } from './lib/text.js';
-import { parseInert, sanitizeSceneHTML, stripHtml } from './lib/html.js';
+import { parseInert, sanitizeSceneHTML, stripHtml, TEXT_BLOCK_TAGS } from './lib/html.js';
 import { nowISO } from './lib/model.js';
 import { isLoadingContent, novel, setLoadingContent } from './state.js';
 import { markDirty, normalizeHTML, savedContent, savedMd } from './dirty.js';
 import { chapterWordCount, currentChapter, currentScene } from './tree.js';
 import { htmlToMd, sceneSourceToHtml, sourceForScene } from './lib/markdown.js';
 import { updateCounters } from './panels.js';
-import { reconcileNotes, renderNotes, scheduleNotesRender } from './notes.js';
+import { openAddNote, reconcileNotes, renderNotes, scheduleNotesRender } from './notes.js';
 import { shortcutKey } from './lib/keys.js';
 
 export let mdMode = false;
@@ -24,12 +26,12 @@ let plainPasteRequested = false;
    keystroke, and re-rendering the tree would rebuild every row. */
 function refreshSceneWordCount(s) {
   const el = chapterList.querySelector(`[data-scene-id="${CSS.escape(String(s.id))}"] .ts-words`);
-  if (el) el.textContent = s.wordCount || 0;
+  if (el) el.textContent = fmtNumber(s.wordCount || 0);
   const c = currentChapter();
   if (c) {
     c.wordCount = chapterWordCount(c);
     const cw = chapterList.querySelector(`.tree-chapter[data-chapter-id="${CSS.escape(String(c.id))}"] .tc-words`);
-    if (cw) cw.textContent = c.wordCount;
+    if (cw) cw.textContent = fmtNumber(c.wordCount);
   }
 }
 
@@ -91,6 +93,8 @@ export function toggleMarkdownMode() {
     reconcileNotes(s);   // note offsets are positions in editor.textContent, re-anchor them
   }
   setLoadingContent(false);
+  (mdMode ? mdEditor : editor).focus();
+  updateCounters();
   renderNotes();   // margin dots / highlights only exist in visual mode
 }
 
@@ -112,12 +116,24 @@ function updateTypewriter() {
   caret.collapse(true);
   const element = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
   const block = element.closest('p,li,blockquote,pre,h1,h2,h3,h4,h5,h6,div');
-  if (CSS.highlights && block && block !== editor && editor.contains(block)) {
+  if (CSS.highlights && block && editor.contains(block)) {
     const before = document.createRange(), after = document.createRange();
     before.selectNodeContents(editor);
     after.selectNodeContents(editor);
-    before.setEndBefore(block);
-    after.setStartAfter(block);
+    if (block === editor) {
+      // The first paragraph can consist entirely of inline children.
+      const inline = node => node && !TEXT_BLOCK_TAGS.has(node.nodeName) && node.nodeName !== 'BR';
+      let first = sel.focusNode === editor ? editor.childNodes[sel.focusOffset] || editor.lastChild : sel.focusNode;
+      while (first && first.parentNode !== editor) first = first.parentNode;
+      let last = first;
+      while (inline(first?.previousSibling)) first = first.previousSibling;
+      while (inline(last?.nextSibling)) last = last.nextSibling;
+      if (first) before.setEndBefore(first);
+      if (last) after.setStartAfter(last);
+    } else {
+      before.setEndBefore(block);
+      after.setStartAfter(block);
+    }
     CSS.highlights.set('typewriter-dim', new Highlight(before, after));
   } else CSS.highlights?.delete('typewriter-dim');
   const rect = caret.getClientRects()[0] || element.getBoundingClientRect();
@@ -138,7 +154,30 @@ export function applyDocFont(font) {
   if (novel) novel.settings.defaultFont = font;
 }
 
+function placeToolbar() {
+  const bar = $('#formatBar');
+  const sel = getSelection();
+  if (bar.contains(document.activeElement)) return;
+  const show = !mdMode && !sel.isCollapsed && editor.contains(sel.anchorNode) &&
+    editor.contains(sel.focusNode) && document.activeElement === editor;
+  bar.classList.toggle('hidden', !show);
+  if (!show) return;
+  const box = sel.getRangeAt(0).getBoundingClientRect();
+  const area = editor.closest('.editor-scroll').getBoundingClientRect();
+  if (box.bottom < area.top || box.top > area.bottom) { bar.classList.add('hidden'); return; }
+  const above = box.top - bar.offsetHeight - 9;
+  bar.style.top = (above < area.top ? Math.min(box.bottom + 9, area.bottom - bar.offsetHeight) : above) + 'px';
+  bar.style.left = Math.max(6, Math.min(innerWidth - bar.offsetWidth - 6, box.left + (box.width - bar.offsetWidth) / 2)) + 'px';
+}
+
 export function init() {
+  $('#formatBar').onmousedown = e => { if (!e.target.closest('select')) e.preventDefault(); };
+  $('#fmtNote').onclick = () => openAddNote();
+  $('#fmtQuote').onclick = () => exec('formatBlock', 'blockquote');
+  document.addEventListener('selectionchange', placeToolbar);
+  document.addEventListener('focusin', placeToolbar);
+  $('.editor-scroll').addEventListener('scroll', placeToolbar);
+  window.addEventListener('resize', placeToolbar);
   for (const field of [editor, mdEditor]) {
     field.addEventListener('beforeinput', rememberCaret);
     field.addEventListener('blur', finishTyping);
@@ -151,7 +190,9 @@ export function init() {
     if (!s) return;
     s.content = editor.innerHTML;
     s.markdownContent = '';
-    s.wordCount = countWords(stripHtml(s.content));
+    const words = countWords(stripHtml(s.content));
+    recordWords(novel.settings, words - s.wordCount);
+    s.wordCount = words;
     s.modifiedAt = nowISO();
     updateCounters();
     refreshSceneWordCount(s);
@@ -220,7 +261,9 @@ export function init() {
     s.markdownContent = mdEditor.value;
     // count the rendered text, not the raw markdown, so both modes agree (and match saveCurrentScene)
     s.content = sceneSourceToHtml(mdEditor.value);
-    s.wordCount = countWords(stripHtml(s.content));
+    const words = countWords(stripHtml(s.content));
+    recordWords(novel.settings, words - s.wordCount);
+    s.wordCount = words;
     s.modifiedAt = nowISO();
     updateCounters();
     refreshSceneWordCount(s);

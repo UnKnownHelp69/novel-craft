@@ -1,12 +1,12 @@
-/* Panel chrome: word counters and the goal, the accordion sections, the panel toggles and
-   focus mode. */
+import { renderProgress } from './statistics.js';
+import { scheduleNotesRender } from './notes.js';
 import { $, $$, editor, mdEditor } from './dom.js';
 import { stripHtml } from './lib/html.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { chapterWordCount, currentChapter } from './tree.js';
-import { mdMode } from './editor.js';
-import { sceneSourceToHtml } from './lib/markdown.js';
+import { mdMode, scheduleTypewriter } from './editor.js';
+import { currentScene } from './tree.js';
 import { promptModal } from './dialogs.js';
 import { corkboardOpen } from './corkboard.js';
 import { fmtNumber, t } from './i18n/index.js';
@@ -19,11 +19,13 @@ export function updateCounters() {
   const chapWords = c ? chapterWordCount(c) : 0;
   const total = novel ? novel.chapters.reduce((s, x) => s + chapterWordCount(x), 0) : 0;
   // the character counts are for the scene in the editor, read live from whichever view is shown
-  const txt = !novel ? '' : mdMode ? stripHtml(sceneSourceToHtml(mdEditor.value)) : stripHtml(editor.innerHTML);
-  $('#statChapWords').textContent = chapWords;
-  $('#statTotalWords').textContent = total;
+  const txt = stripHtml(currentScene()?.content || '');
+  $('#statChapWords').textContent = $('#detailChap').textContent = fmtNumber(chapWords);
+  $('#sheets').textContent = fmtNumber(Math.round(txt.length / 400) / 100);
+  $('#statTotalWords').textContent = $('#detailTotal').textContent = fmtNumber(total);
   $('#statChars').textContent = txt.length;
   $('#statCharsNs').textContent = txt.replace(/\s/g, '').length;
+  if (novel) renderProgress(total, goal);
   const pct = Math.min(100, Math.round((total / goal) * 100));
   $('#progressBar').style.width = pct + '%';
   $('#goalLabel').textContent = t('panels.goalProgress', { pct, goal: fmtNumber(goal) });
@@ -31,7 +33,10 @@ export function updateCounters() {
 
 /* ---- focus mode ---- */
 export function setFocus(on) {
+  if (on && !novel) return;
   focusMode = on;
+  scheduleTypewriter();
+  scheduleNotesRender();
   document.body.classList.toggle('focus', on);
   // focus mode hides the top bar (and its Focus button): the exit button is the mouse way out
   const exit = $('#exitFocus');
@@ -53,19 +58,16 @@ export function init() {
       }
     });
   });
-  // accordion sections
-  $$('.acc-head').forEach(h =>
-    h.addEventListener('click', () => h.parentElement.classList.toggle('open'))
-  );
-  // panel toggles
-  $('#toggleLeft').addEventListener('click', () => {
-    $('#leftPanel').classList.toggle('collapsed');
-    $('#toggleLeft').textContent = $('#leftPanel').classList.contains('collapsed') ? '▶' : '◀';
-  });
-  $('#toggleRight').addEventListener('click', () => {
-    $('#rightPanel').classList.toggle('collapsed');
-    $('#toggleRight').textContent = $('#rightPanel').classList.contains('collapsed') ? '◀' : '▶';
-  });
+  for (const side of ['Left', 'Right']) {
+    const panel = $('#' + side.toLowerCase() + 'Panel');
+    const btn = $('#toggle' + side);
+    btn.onclick = () => {
+      if (corkboardOpen) document.body.classList.toggle('board-' + side);
+      else panel.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', panel.offsetWidth > 0);
+    };
+  }
+  new ResizeObserver(scheduleNotesRender).observe($('#editorWrap'));
   $('#btnFocus').addEventListener('click', () => setFocus(!focusMode));
   $('#exitFocus').addEventListener('click', () => setFocus(false));
   $('#exitFocus').addEventListener('mousedown', e => e.preventDefault());   // the caret stays where it was

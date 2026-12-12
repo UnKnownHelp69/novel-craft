@@ -1,18 +1,21 @@
 /* Corkboard: the scenes of a chapter as index cards, filtered, sorted and reordered by drag. */
 import { $, $$ } from './dom.js';
-import { esc, escAttr, hashStr } from './lib/text.js';
+import { esc, escAttr } from './lib/text.js';
 import { currentSceneId, novel } from './state.js';
 import { markDirty } from './dirty.js';
 import {
   addScene, deleteScene, fillSelect, findChapter, findScene, renameScene, renderTree,
   saveCurrentScene, SCENE_STATUS, selectScene, statusMeta, TIME_OF_DAY, timeMeta,
-  updateSceneMeta
+  updateSceneMeta, updateBreadcrumb
 } from './tree.js';
 import { toast } from './dialogs.js';
-import { fmtNoteDate } from './notes.js';
-import { t } from './i18n/index.js';
+import { icon } from './icons.js';
+import { updateCounters } from './panels.js';
+import { doExport } from './export.js';
+import { t, fmtNumber } from './i18n/index.js';
 
 export let corkboardOpen = false;
+let outline = false;
 let corkZoomLevel = 1;          // 0 = small, 1 = medium, 2 = large
 let corkFilterStatus = 'all';
 let corkFilterPov = '';
@@ -27,16 +30,22 @@ function openCorkboard() {
   if (!novel) return;
   saveCurrentScene();
   corkboardOpen = true;
+  if (!novel.characters.some(c => c.id === corkFilterPov)) corkFilterPov = '';
   document.body.classList.add('corkboard-mode');
   $('#corkboard').classList.remove('hidden');
+  for (const b of $$('#rail [aria-current=true]')) b.setAttribute('aria-current', false);
+  $('#btnCorkboard').setAttribute('aria-current', true);
   $('#btnCorkboard').classList.add('active');
   fillSelect($('#corkPov'), [['', t('cork.allPov')], ...novel.characters.map(c => [c.id, c.name || t('cork.unnamed')])], corkFilterPov);
   renderCorkboard();
 }
 export function closeCorkboard() {
   corkboardOpen = false;
-  document.body.classList.remove('corkboard-mode');
+  document.body.classList.remove('corkboard-mode', 'board-Left', 'board-Right');
   $('#corkboard').classList.add('hidden');
+  $('#btnCorkboard').setAttribute('aria-current', false);
+  const section = { scene: 'corkBack', chars: 'navPeople', notes: 'navNotes' }[document.body.dataset.tab];
+  if (section) $('#' + section).setAttribute('aria-current', true);
   $('#btnCorkboard').classList.remove('active');
 }
 export function toggleCorkboard() { corkboardOpen ? closeCorkboard() : openCorkboard(); }
@@ -54,66 +63,154 @@ function sortScenes(scenes) {
   else if (corkSort === 'time') arr.sort((a, b) => TIME_OF_DAY.findIndex(x => x[0] === a.timeOfDay) - TIME_OF_DAY.findIndex(x => x[0] === b.timeOfDay));
   return arr;
 }
+function synopsis(item) {
+  const box = document.createElement('textarea');
+  box.className = 'card-summary';
+  box.value = item.synopsis || '';
+  box.placeholder = t('studio.writeSynopsis');
+  box.setAttribute('aria-label', t('studio.synopsis') + ' · ' + item.title);
+  box.oninput = () => {
+    item.synopsis = box.value;
+    if (item.id === currentSceneId) $('#synopsis').value = box.value;
+    item.modifiedAt = new Date().toISOString();
+    markDirty();
+  };
+  return box;
+}
+
+function outlineRow(s) {
+  const row = document.createElement('tr');
+  row.classList.toggle('current', s.id === currentSceneId);
+  const cell = value => {
+    const td = row.insertCell();
+    td.append(value);
+  };
+  const title = document.createElement('button');
+  title.className = 'cc-title';
+  title.textContent = s.title;
+  title.onclick = () => { selectScene(s.id); closeCorkboard(); };
+  cell(title);
+  cell(synopsis(s));
+  for (const [field, select] of [['povCharacter', 'metaPov'], ['location', 'metaLoc'], ['status', 'metaStatus']]) {
+    const input = $('#' + select).cloneNode(true);
+    input.removeAttribute('id');
+    input.className = 'control';
+    input.value = s[field] || '';
+    input.onchange = () => {
+      s[field] = input.value || null;
+      s.modifiedAt = new Date().toISOString();
+      markDirty(); renderTree(); updateSceneMeta(); renderCorkboard();
+    };
+    cell(input);
+  }
+  cell(fmtNumber(s.wordCount));
+  const target = document.createElement('input');
+  target.className = 'control';
+  target.type = 'number';
+  target.min = '0';
+  target.value = s.target || '';
+  target.setAttribute('aria-label', t('studio.sceneTarget'));
+  target.oninput = () => {
+    if (!target.validity.valid || !Number.isSafeInteger(+target.value)) return;
+    s.target = +target.value;
+    markDirty(); updateSceneMeta(); updateCounters();
+  };
+  cell(target);
+  return row;
+}
+
+function addOnBoard(chapterId) {
+  if (!addScene(chapterId)) return;
+  $('#corkStatus').value = corkFilterStatus = 'all';
+  $('#corkPov').value = corkFilterPov = '';
+  renderCorkboard();
+  $('.current', $('#corkGrid'))?.scrollIntoView({ block: 'nearest' });
+}
+
 export function renderCorkboard() {
   const grid = $('#corkGrid');
   if (!grid || !novel) return;
   grid.className = 'cork-grid zoom-' + corkZoomLevel;
-  grid.innerHTML = '';
+  grid.replaceChildren();
+  $('#outlineToggle').setAttribute('aria-pressed', outline);
+  $('#outlineDownload').hidden = !outline;
+  $('#corkZoom').parentNode.hidden = outline;
   novel.chapters.forEach(c => {
     const group = document.createElement('div');
     group.className = 'cork-group';
     group.dataset.chapterId = c.id;
-    group.innerHTML = `<div class="cork-chap">📁 ${esc(c.title)} <span class="cork-count">${esc(t('cork.sceneCount', { n: (c.scenes || []).length }))}</span></div>`;
+    const scenes = sortScenes(c.scenes.filter(scenePasses));
+    const total = scenes.reduce((sum, s) => sum + s.wordCount, 0);
+    group.innerHTML = `<div class="cork-chap">${esc(c.title)} <span class="cork-count">${esc(t('cork.sceneCount', { n: scenes.length }))} · ${esc(t('cork.wordCount', { n: total }))}</span></div>`;
+    grid.append(group);
+    if (outline) {
+      const table = document.createElement('table');
+      const header = table.createTHead().insertRow();
+      for (const key of ['studio.scene', 'studio.synopsis', 'studio.pov', 'ui.sceneMeta.location', 'ui.sceneMeta.status', 'studio.words', 'studio.sceneTarget']) {
+        const th = document.createElement('th');
+        th.textContent = t(key);
+        header.append(th);
+      }
+      const body = table.createTBody();
+      for (const s of scenes) body.append(outlineRow(s));
+      group.append(synopsis(c), table);
+      return;
+    }
     const cards = document.createElement('div');
     cards.className = 'cork-cards';
-    sortScenes((c.scenes || []).filter(scenePasses)).forEach(s => cards.appendChild(buildSceneCard(s, c)));
-    const ghost = document.createElement('div');
+    scenes.forEach(s => cards.append(buildSceneCard(s, c)));
+    const ghost = document.createElement('button');
     ghost.className = 'cork-card cork-ghost';
     ghost.dataset.chapterId = c.id;
-    ghost.innerHTML = `<div class="cg-plus">＋</div><div>${esc(t('cork.addScene'))}</div>`;
-    ghost.onclick = () => { if (addScene(c.id)) renderCorkboard(); };
-    cards.appendChild(ghost);
-    group.appendChild(cards);
-    grid.appendChild(group);
+    ghost.innerHTML = icon('plus') + esc(t('cork.addScene'));
+    ghost.onclick = () => addOnBoard(c.id);
+    cards.append(ghost);
+    group.append(cards);
   });
 }
+
 function buildSceneCard(s, c) {
   const st = statusMeta(s.status), tm = timeMeta(s.timeOfDay);
-  const card = document.createElement('div');
+  const card = document.createElement('article');
   card.className = 'cork-card' + (s.id === currentSceneId ? ' current' : '');
   card.dataset.sceneId = s.id;
   card.dataset.chapterId = c.id;
   card.style.setProperty('--sc', st[2]);
-  // tilt of -1..+0.9deg from the id, so a card keeps its angle across re-renders
-  card.style.setProperty('--rot', (((hashStr(s.id) % 20) / 10) - 1).toFixed(2) + 'deg');
-  const pov = s.povCharacter ? `<div class="cc-meta">👤 ${esc(charName(s.povCharacter))}</div>` : '';
-  const loc = s.location ? `<div class="cc-meta">📍 ${esc(locName(s.location))}</div>` : '';
+  const name = charName(s.povCharacter);
+  const initials = name.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  const meta = [locName(s.location), s.timeOfDay !== 'unknown' && t(tm[1])].filter(Boolean).join(' · ');
   card.innerHTML =
-    `<div class="cc-badge" title="${escAttr(t('cork.cycleStatus'))}"><span class="cc-dot"></span>${esc(t(st[1]))}</div>
-     <div class="cc-title">${esc(s.title)}</div>
-     <div class="cc-divider"></div>
-     ${pov}${loc}
-     <div class="cc-meta">${tm[2]} ${esc(t(tm[1]))}</div>
-     <div class="cc-foot"><span>${esc(t('cork.wordCount', { n: s.wordCount || 0 }))}</span><span class="cc-date">${fmtNoteDate(s.modifiedAt || s.createdAt)}</span></div>
-     <div class="cc-actions"><button class="cc-edit" title="${escAttr(t('cork.openInEditor'))}">${esc(t('common.edit'))}</button><button class="cc-del" title="${escAttr(t('cork.deleteScene'))}">${esc(t('common.delete'))}</button></div>`;
-  // A single click opens the scene only after 230ms, so a double-click on the title can
-  // rename it instead of leaving the corkboard.
-  let clickTimer = null;
-  card.querySelector('.cc-badge').onclick = e => { e.stopPropagation(); cycleStatus(s); };
-  card.querySelector('.cc-edit').onclick = e => { e.stopPropagation(); selectScene(s.id); closeCorkboard(); };
-  card.querySelector('.cc-del').onclick = e => { e.stopPropagation(); deleteScene(s.id); };
-  card.querySelector('.cc-title').ondblclick = e => { e.stopPropagation(); if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; } renameScene(s.id); };
+    `<button class="cc-title" title="${escAttr(t('cork.openInEditor'))}">${esc(s.title)}</button>
+     <div class="cc-foot">
+       ${name ? `<span class="initials" title="${escAttr(name)}">${esc(initials)}<span class="pov-name">${esc(name)}</span></span>` : ''}
+       ${meta ? `<span class="cc-meta" title="${escAttr(meta)}">${esc(meta)}</span>` : ''}
+       <span class="cc-words">${esc(t('cork.wordCount', { n: fmtNumber(s.wordCount) }))}</span>
+       <button class="cc-badge" title="${escAttr(t('cork.cycleStatus'))}">${esc(t(st[1]))}</button>
+     </div>
+     <div class="cc-actions">
+       <button class="cc-edit" title="${escAttr(t('common.rename'))}">${icon('pencil')}</button>
+       <button class="cc-del" title="${escAttr(t('cork.deleteScene'))}">${icon('trash-2')}</button>
+     </div>`;
+  $('.cc-title', card).after(synopsis(s));
+  let clickTimer;
+  $('.cc-badge', card).onclick = () => cycleStatus(s);
+  $('.cc-edit', card).onclick = () => renameScene(s.id);
+  $('.cc-del', card).onclick = () => deleteScene(s.id);
+  $('.cc-title', card).ondblclick = () => { clearTimeout(clickTimer); renameScene(s.id); };
   card.onclick = e => {
-    if (suppressCorkClick) return;
-    if (e.target.closest('.cc-actions') || e.target.closest('.cc-badge')) return;
-    if (clickTimer) return;
-    clickTimer = setTimeout(() => { clickTimer = null; selectScene(s.id); closeCorkboard(); }, 230);
+    if (suppressCorkClick || e.target.closest('.cc-actions,.cc-badge,textarea') || clickTimer) return;
+    clickTimer = setTimeout(() => {
+      if (!card.isConnected || !corkboardOpen) return;
+      selectScene(s.id);
+      closeCorkboard();
+    }, 230);
   };
   return card;
 }
 function cycleStatus(s) {
   const i = SCENE_STATUS.findIndex(x => x[0] === s.status);
   s.status = SCENE_STATUS[(i + 1) % SCENE_STATUS.length][0];
+  s.modifiedAt = new Date().toISOString();
   markDirty(); renderCorkboard(); renderTree(); updateSceneMeta();
 }
 /* Indices are into chapter.scenes (the real order), whatever sort/filter the board shows.
@@ -139,7 +236,7 @@ function applyCorkDrop(sceneId, target) {
     const [moved] = from.scenes.splice(idx, 1);
     dest.scenes.push(moved);
   }
-  markDirty(); renderCorkboard(); renderTree();
+  renderTree(); updateBreadcrumb(); updateCounters(); renderCorkboard(); markDirty();
 }
 
 export function init() {
@@ -150,7 +247,7 @@ export function init() {
   $('#corkGrid').addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     const card = e.target.closest('.cork-card:not(.cork-ghost)');
-    if (!card || e.target.closest('.cc-actions') || e.target.closest('.cc-badge')) return;
+    if (!card || e.target.closest('textarea') || e.target.closest('.cc-actions') || e.target.closest('.cc-badge')) return;
     corkDrag = { id: card.dataset.sceneId, el: card, startX: e.clientX, startY: e.clientY, started: false, target: null };
   });
   document.addEventListener('mousemove', e => {
@@ -178,7 +275,10 @@ export function init() {
     suppressCorkClick = true;
     setTimeout(() => (suppressCorkClick = false), 60);
   });
-  /* corkboard toolbar wiring */
+  $('#boardAdd').onclick = () => addOnBoard();
+  $('#outlineToggle').onclick = () => { outline = !outline; renderCorkboard(); };
+  $('#outlineDownload').onclick = () => doExport('outline');
+
   $('#btnCorkboard').addEventListener('click', toggleCorkboard);
   $('#corkBack').addEventListener('click', closeCorkboard);
   $('#corkZoom').addEventListener('input', e => { corkZoomLevel = +e.target.value; renderCorkboard(); });

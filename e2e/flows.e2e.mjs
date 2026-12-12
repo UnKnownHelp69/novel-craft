@@ -100,9 +100,9 @@ async function downloadOf(page, action) {
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), action()]);
   return { name: download.suggestedFilename(), text: await readDownload(download) };
 }
-/* Save (Ctrl+S by default, or the top-bar button) and return the parsed .novel. */
+/* Save (Ctrl+S by default, or the status bar button) and return the parsed .novel. */
 async function save(page, how = 'shortcut') {
-  const { name, text } = await downloadOf(page, () => how === 'button' ? page.click('#btnSave') : page.keyboard.press('Control+s'));
+  const { name, text } = await downloadOf(page, () => how === 'button' ? page.click('#statusSave') : page.keyboard.press('Control+s'));
   await expectIndicator(page, 'Saved');
   return { name, data: JSON.parse(text) };
 }
@@ -184,11 +184,13 @@ async function confirmModal(page, title) {
   await page.click('#modalOk');
   await expectShown(page, '#modalOverlay', false);
 }
-async function openAccordion(page, key) {
-  const acc = page.locator(`#rightPanel .accordion[data-acc="${key}"]`);
-  if (!(await acc.evaluate(a => a.classList.contains('open')))) await acc.locator('.acc-head').click();
-  await eventually(() => acc.evaluate(a => getComputedStyle(a.querySelector('.acc-body')).display !== 'none'), true, `accordion ${key} open`);
-  return acc;
+async function openTool(page, key) {
+  if (key === 'settings') {
+    await page.click('#settingsButton');
+    return page.locator('#preferences');
+  }
+  await page.click(key === 'notes' ? '#tab-notes' : '#tab-chars');
+  return page.locator(key === 'notes' ? '#pane-notes' : `[data-entity="${key}"]`);
 }
 /* The form control right after a field label inside `scope` (entity cards, panels). */
 const fieldAfter = (scope, label) => scope.locator(`xpath=.//label[normalize-space(.)="${label}"]/following-sibling::*[1]`);
@@ -320,6 +322,7 @@ flow('opening another novel over unsaved work asks first', async page => {
   assert.equal(await editorText(page), 'Старый черновик', 'Cancel keeps the open novel');
 
   const file = await writeTempNovel('other.novel', novelOf([ch('c9', 'Другая глава', sc('z', 'Другая сцена', '<p>Новый</p>'))], { title: 'Другой' }));
+  await page.click('#fileButton');
   await page.click('#btnOpen');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), confirmModal(page, 'Unsaved changes')]);
   await chooser.setFiles(file);
@@ -615,7 +618,7 @@ flow('tree context menu: duplicate scene and chapter, collapse and expand all', 
   assert.equal(await editorText(page), 'Текст один');
 
   // the copy carries the note as a note of its own: resolving it leaves the original's open
-  await openAccordion(page, 'notes');
+  await openTool(page, 'notes');
   const noteCards = () => page.evaluate(() => [...document.querySelectorAll('#noteList .note-lcard')].map(c =>
     [c.querySelector('.nl-quote').textContent, !!c.querySelector('.nl-check')]));
   await eventually(noteCards, [['“один”', false]], 'the copy has the note');
@@ -732,7 +735,7 @@ flow('context menu: a ▸ submenu at the right edge of the window opens to the l
   await openFixture(page, novelOf([ch('c1', 'Глава', sc('s1', 'Сцена'))], {
     locations: [{ id: 'town', name: 'Город', type: 'city' }]
   }));
-  await openAccordion(page, 'locs');
+  await openTool(page, 'locs');
   await page.click('#btnWorldMap');
   await expectShown(page, '#mapOverlay');
   // right-click the empty map at its right edge: no room left for the Place Location ▸ submenu on the right
@@ -765,7 +768,7 @@ flow('tree context menu: near the bottom of the window the menu and its ▸ subm
   // right-click the lowest scene row the window shows
   const vh = page.viewportSize().height;
   const rows = page.locator('#chapterList .tree-scene');
-  const n = (await rows.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom <= innerHeight))).lastIndexOf(true);
+  const n = (await rows.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom <= e.closest('#chapterList').getBoundingClientRect().bottom))).lastIndexOf(true);
   const title = await rows.nth(n).locator('.ts-title').textContent();
   const row = await rows.nth(n).boundingBox();
   await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2, { button: 'right' });
@@ -878,7 +881,7 @@ flow('scene metadata bar: POV, location, time of day, status', async page => {
   await expectShown(page, '#sceneMeta');
   // every field is an edit on its own: from a clean novel it marks it unsaved, and a save
   // makes it clean again for the next one
-  for (const [sel, label] of [['#metaStatus', 'Review'], ['#metaPov', '👤 Анна'], ['#metaLoc', '📍 Город'], ['#metaTime', '🌙 Night']]) {
+  for (const [sel, label] of [['#metaStatus', 'Review'], ['#metaPov', 'Анна'], ['#metaLoc', 'Город'], ['#metaTime', 'Night']]) {
     assert.equal(await indicator(page), 'Saved', `clean before ${sel}`);
     await page.selectOption(sel, { label });
     await eventually(() => indicator(page), 'Unsaved', `${sel} alone marks the novel unsaved`);
@@ -893,11 +896,11 @@ flow('scene metadata bar: POV, location, time of day, status', async page => {
   // the bar shows each scene's own values
   await openSceneFromTree(page, 'Вторая');
   const metaLabels = () => page.evaluate(() => ['#metaPov', '#metaLoc', '#metaTime', '#metaStatus'].map(s => { const el = document.querySelector(s); return el.options[el.selectedIndex].textContent; }));
-  await eventually(metaLabels, ['👤 POV: —', '📍 Location: —', '❓ Unknown', 'Draft'], 'second scene metadata');
+  await eventually(metaLabels, ['POV: —', 'Location: —', 'Unknown', 'Draft'], 'second scene metadata');
   await page.selectOption('#metaStatus', { label: 'Done' });
   await eventually(() => dot('Вторая'), { title: 'Done', bg: 'rgb(92, 184, 92)' }, 'done dot');
   await openSceneFromTree(page, 'Первая');
-  await eventually(metaLabels, ['👤 Анна', '📍 Город', '🌙 Night', 'Review'], 'first scene metadata');
+  await eventually(metaLabels, ['Анна', 'Город', 'Night', 'Review'], 'first scene metadata');
 
   // the bar hides and comes back
   await page.click('#metaHide');
@@ -910,7 +913,7 @@ flow('scene metadata bar: POV, location, time of day, status', async page => {
   await expectShown(page, '#corkboard');
   const card = page.locator('.cork-card:not(.cork-ghost)', { has: page.locator('.cc-title:text-is("Первая")') });
   const cardText = await card.innerText();
-  for (const s of ['👤 Анна', '📍 Город', '🌙 Night', 'Review']) assert.ok(cardText.includes(s), `card shows ${s}: ${cardText}`);
+  for (const s of ['Анна', 'Город', 'Night', 'Review']) assert.ok(cardText.includes(s), `card shows ${s}: ${cardText}`);
   await page.click('#corkBack');
   await expectShown(page, '#corkboard', false);
 
@@ -944,12 +947,13 @@ flow('word and character counters follow typing; the word goal comes from its pr
 
   // goal: Settings › Word goal ⚙ → prompt
   await expectText(page, '#goalLabel', '0% of 80,000');
-  await openAccordion(page, 'settings');
+  await openTool(page, 'settings');
   await page.click('#btnGoal');
   await answerPrompt(page, '16', 'Word goal');
   await expectText(page, '#goalLabel', '50% of 16');
   assert.equal(await page.evaluate(() => document.getElementById('progressBar').style.width), '50%');
 
+  await page.click('#preferencesClose');
   const { data } = await save(page);
   assert.equal(data.settings.wordGoal, 16);
   assert.equal(sceneIn(data, 'A').wordCount, 5);
@@ -967,9 +971,8 @@ flow('formatting: bold, italic, heading, and the Markdown round trip', async pag
   await page.click('#fmtItalic');
   await eventually(async () => /<i>gamma<\/i>/.test(await editorHTML(page)), true, 'italic applied');
 
-  // caret in the second paragraph → Paragraph style: Heading 2
-  const sel = await selectInEditor(page, 'Second');
-  await page.mouse.click(sel.x, sel.y);
+  // selection in the second paragraph → Paragraph style: Heading 2
+  await selectInEditor(page, 'Second');
   await page.selectOption('#styleSelect', 'H2');
   await eventually(async () => /<h2>Second line<\/h2>/.test(await editorHTML(page)), true, 'heading applied');
 
@@ -1005,7 +1008,7 @@ flow('formatting: bold, italic, heading, and the Markdown round trip', async pag
 flow('margin notes: add, filter, resolve, edit, delete', async page => {
   await openFixture(page, novelOf([ch('c1', 'Глава', sc('s1', 'Сцена',
     '<p>Старый замок стоял на холме.</p><p>Внизу текла река.</p>'))]));
-  await openAccordion(page, 'notes');
+  await openTool(page, 'notes');
   const cards = () => page.evaluate(() => [...document.querySelectorAll('#noteList .note-lcard')].map(c => ({
     quote: c.querySelector('.nl-quote').textContent, body: c.querySelector('.nl-body').textContent, resolved: !!c.querySelector('.nl-check')
   })));
@@ -1019,7 +1022,7 @@ flow('margin notes: add, filter, resolve, edit, delete', async page => {
   await expectShown(page, '#editorCtx');
   await page.click('#editorCtx [data-ectx="addnote"]');
   await expectShown(page, '#notePopup');
-  await page.selectOption('#npType', { label: '🟡 Fix' });
+  await page.selectOption('#npType', { label: 'Fix' });
   await page.click('#npContent');
   await page.keyboard.type('Проверить архитектуру');
   await page.click('#npAdd');
@@ -1032,12 +1035,12 @@ flow('margin notes: add, filter, resolve, edit, delete', async page => {
   await selectInEditor(page, 'река');
   await page.keyboard.press('Control+Shift+M');
   await expectShown(page, '#notePopup');
-  await page.selectOption('#npType', { label: '🔴 Idea' });
+  await page.selectOption('#npType', { label: 'Idea' });
   await page.click('#npContent');
   await page.keyboard.type('Добавить мост');
   await page.click('#npAdd');
   await eventually(dots, 2, 'two margin dots');
-  await eventually(pills, ['All (2)', '🟡 Fix (1)', '🔵 Fact-check (0)', '🟢 Expand (0)', '🟣 Move (0)', '🔴 Idea (1)'], 'filter pills');
+  await eventually(pills, ['All (2)', 'Fix (1)', 'Idea (1)'], 'filter pills');
 
   // filter pills
   await page.locator('#noteFilters .filter-pill', { hasText: 'Idea' }).click();
@@ -1125,7 +1128,7 @@ flow('corkboard: cards, status badge, filter, sort, open a scene', async page =>
   await expectShown(page, '#corkboard');
   await expectShown(page, '.editor-scroll', false);
   const board = () => page.evaluate(() => [...document.querySelectorAll('#corkGrid .cork-group')].map(g => [
-    g.querySelector('.cork-chap').firstChild.textContent.replace('📁', '').trim(),
+    g.querySelector('.cork-chap').firstChild.textContent.trim(),
     [...g.querySelectorAll('.cork-card:not(.cork-ghost) .cc-title')].map(t => t.textContent)
   ]));
   const cardOf = title => page.locator('#corkGrid .cork-card:not(.cork-ghost)', { has: page.locator(`.cc-title:text-is("${title}")`) });
@@ -1179,10 +1182,11 @@ flow('the corkboard follows chapter renames and moves made in the tree; focus mo
   await page.click('#btnCorkboard');
   await expectShown(page, '#corkboard');
   const board = () => page.evaluate(() => [...document.querySelectorAll('#corkGrid .cork-group')].map(g => [
-    g.querySelector('.cork-chap').firstChild.textContent.replace('📁', '').trim(),
+    g.querySelector('.cork-chap').firstChild.textContent.trim(),
     [...g.querySelectorAll('.cork-card:not(.cork-ghost) .cc-title')].map(t => t.textContent)
   ]));
   await eventually(board, [['Один', ['A1', 'A2']], ['Два', ['B1']]], 'cards');
+  await page.click('#toggleLeft');
   await chapterRow(page, 'Два').dblclick();
   await answerPrompt(page, 'Второй', 'Rename chapter');
   await eventually(board, [['Один', ['A1', 'A2']], ['Второй', ['B1']]], 'the board shows the renamed chapter');
@@ -1199,7 +1203,7 @@ flow('the corkboard follows chapter renames and moves made in the tree; focus mo
   await page.waitForTimeout(200);
   assert.deepEqual(await layoutOf(page), { left: 0, right: 0, top: false }, 'Enter left focus mode');
   await page.keyboard.press('Control+Shift+F');
-  await eventually(() => layoutOf(page), { left: 250, right: 300, top: true }, 'focus mode off');
+  await eventually(() => layoutOf(page), { left: 256, right: 0, top: true }, 'focus mode off');
 });
 
 flow('characters, locations and races: add, edit, delete', async page => {
@@ -1207,7 +1211,7 @@ flow('characters, locations and races: add, edit, delete', async page => {
   const names = list => page.evaluate(l => [...document.querySelectorAll(`${l} .entity-head`)].map(h => [h.querySelector('.ename').textContent, h.querySelector('.erole').textContent]), list);
 
   // character
-  const chars = await openAccordion(page, 'chars');
+  const chars = await openTool(page, 'chars');
   await chars.locator('#btnAddChar').click();
   const anna = page.locator('#charList .entity').last();
   await eventually(() => names('#charList'), [['Старик', ''], ['(unnamed)', 'Main']], 'new character card');
@@ -1222,10 +1226,10 @@ flow('characters, locations and races: add, edit, delete', async page => {
   await fieldAfter(anna, 'Motivation').click();
   await page.keyboard.type('Найти брата');
   // the POV picker knows her at once
-  assert.ok((await page.locator('#metaPov option').allTextContents()).includes('👤 Анна'));
+  assert.ok((await page.locator('#metaPov option').allTextContents()).includes('Анна'));
 
   // location
-  const locs = await openAccordion(page, 'locs');
+  const locs = await openTool(page, 'locs');
   await locs.locator('#btnAddLoc').click();
   const fort = page.locator('#locList .entity').last();
   await fieldAfter(fort, 'Name').click();
@@ -1234,10 +1238,10 @@ flow('characters, locations and races: add, edit, delete', async page => {
   await fieldAfter(fort, 'Atmosphere').click();
   await page.keyboard.type('Сырость');
   await eventually(() => names('#locList'), [['Крепость', 'Building']], 'location card');
-  assert.ok((await page.locator('#metaLoc option').allTextContents()).includes('📍 Крепость'));
+  assert.ok((await page.locator('#metaLoc option').allTextContents()).includes('Крепость'));
 
   // race
-  const races = await openAccordion(page, 'races');
+  const races = await openTool(page, 'races');
   await races.locator('#btnAddRace').click();
   const elves = page.locator('#raceList .entity').last();
   await fieldAfter(elves, 'Name').click();
@@ -1326,7 +1330,7 @@ flow('character graph: add a character and a relationship; legend; Escape closes
   await expectShown(page, '#graphOverlay');
   await page.keyboard.press('Control+g');
   await expectShown(page, '#graphOverlay', false);
-  await openAccordion(page, 'chars');
+  await openTool(page, 'chars');
   await page.click('#btnGraphView');
   await expectShown(page, '#graphOverlay');
   await page.click('#graphClose');
@@ -1388,7 +1392,7 @@ flow('world map: place locations, add a layer and a drawing, add a route, Escape
   await openFixture(page, novelOf([ch('c1', 'Глава', sc('s1', 'Сцена'))], {
     locations: [{ id: 'town', name: 'Город', type: 'city' }, { id: 'wood', name: 'Лес', type: 'natural' }, { id: 'port', name: 'Порт', type: 'other' }]
   }));
-  await openAccordion(page, 'locs');
+  await openTool(page, 'locs');
   await page.click('#btnWorldMap');
   await expectShown(page, '#mapOverlay');
   const rows = () => page.evaluate(() => [...document.querySelectorAll('#mapLocList .map-loc-row')].map(r => [r.querySelector('.mlr-name').textContent, !!r.querySelector('.mlr-place')]));
@@ -1459,7 +1463,7 @@ flow('compile: part divider, section break, drag reorder, rename, preview, TXT e
   const order = () => page.evaluate(() => [...document.querySelectorAll('#compOrder .co-item')].map(r =>
     (r.querySelector('.co-title, .co-part-t, .co-break-t') || r).textContent.trim()));
   await eventually(order, ['Пролог', 'Встреча', 'Финал'], 'default order');
-  assert.deepEqual(await page.locator('#compAvailable .ca-t').allTextContents(), ['🎬 Пролог', '🎬 Встреча', '🎬 Финал']);
+  assert.deepEqual(await page.locator('#compAvailable .ca-t').allTextContents(), ['Пролог', 'Встреча', 'Финал']);
 
   await page.click('#compAddPart');
   await answerPrompt(page, 'Часть первая', 'Add part divider');
@@ -1519,7 +1523,7 @@ const layoutOf = page => page.evaluate(() => {
 flow('focus mode hides the panels and Escape leaves it; panel toggles', async page => {
   await openFixture(page, novelOf([ch('c1', 'Глава', sc('s1', 'Сцена', '<p>Текст</p>'))]));
   const layout = () => layoutOf(page);
-  await eventually(layout, { left: 250, right: 300, top: true }, 'normal layout');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'normal layout');
 
   await page.click('#editor');
   await page.keyboard.press('Control+End');
@@ -1528,36 +1532,36 @@ flow('focus mode hides the panels and Escape leaves it; panel toggles', async pa
   await expectShown(page, '#sceneMeta', false);
   await page.keyboard.type(' в фокусе');   // the caret stays in the editor
   await page.keyboard.press('Escape');
-  await eventually(layout, { left: 250, right: 300, top: true }, 'Escape leaves focus mode');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'Escape leaves focus mode');
   await expectShown(page, '#sceneMeta');
 
   await page.click('#btnFocus');
   await eventually(layout, { left: 0, right: 0, top: false }, 'focus mode via the Focus button');
   await page.keyboard.press('Escape');
-  await eventually(layout, { left: 250, right: 300, top: true }, 'Escape again');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'Escape again');
 
   // ◀ / ▶ buttons
   await page.click('#toggleLeft');
-  await eventually(layout, { left: 0, right: 300, top: true }, 'left collapsed');
-  await expectText(page, '#toggleLeft', '▶');
+  await eventually(layout, { left: 0, right: 301, top: true }, 'left collapsed');
+  assert.equal(await page.getAttribute('#toggleLeft', 'aria-expanded'), 'false');
   await page.click('#toggleLeft');
-  await eventually(layout, { left: 250, right: 300, top: true }, 'left restored');
-  await expectText(page, '#toggleLeft', '◀');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'left restored');
+  assert.equal(await page.getAttribute('#toggleLeft', 'aria-expanded'), 'true');
   await page.click('#toggleRight');
-  await eventually(layout, { left: 250, right: 0, top: true }, 'right collapsed');
-  await expectText(page, '#toggleRight', '◀');
+  await eventually(layout, { left: 256, right: 0, top: true }, 'right collapsed');
+  assert.equal(await page.getAttribute('#toggleRight', 'aria-expanded'), 'false');
   await page.click('#toggleRight');
-  await eventually(layout, { left: 250, right: 300, top: true }, 'right restored');
-  await expectText(page, '#toggleRight', '▶');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'right restored');
+  assert.equal(await page.getAttribute('#toggleRight', 'aria-expanded'), 'true');
 
   // Ctrl+\ and Ctrl+/
   await page.keyboard.press('Control+Backslash');
-  await eventually(layout, { left: 0, right: 300, top: true }, 'Ctrl+\\');
+  await eventually(layout, { left: 0, right: 301, top: true }, 'Ctrl+\\');
   await page.keyboard.press('Control+Slash');
   await eventually(layout, { left: 0, right: 0, top: true }, 'Ctrl+/');
   await page.keyboard.press('Control+Backslash');
   await page.keyboard.press('Control+Slash');
-  await eventually(layout, { left: 250, right: 300, top: true }, 'both back');
+  await eventually(layout, { left: 256, right: 301, top: true }, 'both back');
 
   const { data } = await save(page);
   assert.match(sceneIn(data, 'Сцена').content, /Текст в фокусе/);
@@ -1578,7 +1582,7 @@ flow('focus mode can be left with the mouse (Exit Focus button)', async page => 
   assert.ok(await exitBottom() <= 0, 'the Exit Focus button covers the text');
   await page.mouse.move(area.x + area.width / 2, area.y + 2);   // the top edge reveals the exit button
   await page.locator('#exitFocus').click({ timeout: 3000 });
-  await eventually(() => layoutOf(page), { left: 250, right: 300, top: true }, 'focus mode off');
+  await eventually(() => layoutOf(page), { left: 256, right: 301, top: true }, 'focus mode off');
   await expectShown(page, '#exitFocus', false);
   // the caret is still in the scene (ASCII: real key events, which go to the focused element)
   await page.keyboard.type(' more');
@@ -1596,7 +1600,7 @@ flow('focus mode from the Markdown source view keeps typing in the source', asyn
   await page.keyboard.type(' more');   // ASCII: real key events, which go to the focused element
   await eventually(() => page.inputValue('#mdEditor'), 'Текст more', 'typing in focus mode');
   await page.keyboard.press('Escape');
-  await eventually(() => layoutOf(page), { left: 250, right: 300, top: true }, 'focus mode off');
+  await eventually(() => layoutOf(page), { left: 256, right: 301, top: true }, 'focus mode off');
 });
 
 async function seedRecoverable(page, text) {
@@ -1650,7 +1654,7 @@ flow('recovery: Cancel keeps the start screen and the backup', async page => {
 
 flow('settings: a custom note type appears in the Add Note type list', async page => {
   await openFixture(page, novelOf([ch('c1', 'Глава', sc('s1', 'Сцена', '<p>Герой нашёл ключ.</p>'))]));
-  await openAccordion(page, 'settings');
+  await openTool(page, 'settings');
   const typeRows = () => page.evaluate(() => [...document.querySelectorAll('#noteTypeList .nt-row')].map(r => [r.querySelector('.nt-icon').textContent, r.querySelector('.nt-name').textContent, r.querySelector('.nt-color').value]));
   assert.equal((await typeRows()).length, 5, 'five default types');
   await page.click('#btnAddNoteType');
@@ -1663,6 +1667,7 @@ flow('settings: a custom note type appears in the Add Note type list', async pag
   await eventually(async () => (await typeRows()).at(-1), ['★', 'Сюжет', '#123456'], 'custom type row');
   await expectIndicator(page, 'Unsaved');
 
+  await page.click('#preferencesClose');
   await selectInEditor(page, 'ключ');
   await page.keyboard.press('Control+Shift+M');
   await expectShown(page, '#notePopup');
@@ -1671,7 +1676,7 @@ flow('settings: a custom note type appears in the Add Note type list', async pag
   await page.click('#npContent');
   await page.keyboard.type('Откуда ключ?');
   await page.click('#npAdd');
-  await openAccordion(page, 'notes');
+  await openTool(page, 'notes');
   await eventually(() => page.locator('#noteList .nl-type').allTextContents().then(t => t.map(s => s.trim())), ['★ Сюжет'], 'note of the custom type');
   assert.ok((await page.locator('#noteFilters .filter-pill').allTextContents()).map(s => s.trim()).includes('★ Сюжет (1)'));
   const dotColor = await page.locator('#marginNotes .note-dot').evaluate(d => getComputedStyle(d).backgroundColor);
@@ -1694,6 +1699,7 @@ flow('export menu: TXT, HTML and Markdown carry the text; notes export TXT and M
   await typeAtEnd(page, ' Конец сцены.');   // unsaved text is exported too
 
   const exportVia = async attr => {
+    await page.click('#fileButton');
     await page.click('#btnExport');
     await expectShown(page, '#exportMenu');
     return downloadOf(page, () => page.click(`#exportMenu [${attr}]`));
@@ -1740,8 +1746,9 @@ flow('Markdown edits retain rich blocks and paragraph boundaries on disk', async
 flow('typewriter keeps the visual caret centered without changing the saved scene', async page => {
   const content = Array.from({ length: 60 }, (_, i) => '<p>Line ' + i + '</p>').join('');
   await openFixture(page, novelOf([ch('c', 'Chapter', sc('s', 'Scene', content))]));
-  await openAccordion(page, 'settings');
+  await openTool(page, 'settings');
   await page.check('#typewriterToggle');
+  await page.click('#preferencesClose');
   await page.locator('#editor p').nth(30).click();
   await eventually(() => page.evaluate(() => {
     const r = getSelection().getRangeAt(0).getBoundingClientRect();
@@ -1786,4 +1793,157 @@ flow('history across scenes and editor modes restores text, structure and the sa
   assert.equal(await editorText(page), 'Second');
   await page.keyboard.press('Control+Shift+z');
   assert.equal(await editorText(page), 'Second other');
+});
+
+flow('studio: recent novels resume a saved scene, themes persist without editing the novel', async page => {
+  await openFixture(page, novelOf([ch('c','День',sc('a','Утро'),sc('b','Вечер','<p>Закат</p>'))]));
+  await page.click('#settingsButton');
+  for (const id of ['forest','tide','gold']) {
+    await page.click(`#themeChoices [data-id="${id}"]`);
+    for (const mode of ['light','dark']) {
+      await page.selectOption('#themeMode', mode);
+      assert.equal(await page.locator('html').getAttribute('data-theme'), id);
+      assert.equal(await page.locator('html').getAttribute('data-mode'), mode);
+    }
+  }
+  await page.click('#themeChoices [data-id=forest]');
+  await page.keyboard.press('Escape');
+  await page.click('#themeSwitch');
+  await expectIndicator(page, 'Saved');
+  await page.keyboard.press('Control+PageDown');
+  await expectText(page, '.bc-scene', 'Вечер');
+  await typeAtEnd(page, ' на море');
+  await save(page);
+  assert.match(await textOf(page, '#savedTime'), /\d+:\d+/);
+  await page.click('#fileButton');
+  await page.click('#homeButton');
+  await page.reload();
+  await page.locator('.recent').first().click({ timeout: 5000 });
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'forest');
+  assert.equal(await page.locator('html').getAttribute('data-mode'), 'light');
+  await expectText(page, '.bc-scene', 'Вечер');
+  assert.equal(await editorText(page), 'Закат на море');
+});
+
+flow('studio: inspector, board, outline, downloads and word targets share a scene', async page => {
+  await page.click('#esNew');
+  await page.fill('#synopsis', 'Выход в море');
+  await page.fill('#sceneTarget', '1500');
+  await page.click('#statusOptions button:nth-child(2)');
+  assert.equal(await page.inputValue('#metaStatus'), 'review');
+  await page.click('#btnCorkboard');
+  assert.equal(await page.inputValue('.card-summary'), 'Выход в море');
+  await page.fill('.card-summary', 'На рассвете');
+  await page.click('#outlineToggle');
+  assert.equal(await page.inputValue('td .card-summary'), 'На рассвете');
+  await page.fill('td .card-summary', 'На закате');
+  const plan = await downloadOf(page, () => page.click('#outlineDownload'));
+  assert.ok(plan.text.includes('На закате'));
+  await page.click('#corkBack');
+  assert.equal(await page.inputValue('#synopsis'), 'На закате');
+  await typeAtEnd(page, 'Один два три');
+  await expectText(page, '#dailyWords', '+3');
+  await page.keyboard.press('Control+z');
+  await expectText(page, '#dailyWords', '0');
+  await page.keyboard.press('Control+y');
+  await expectText(page, '#dailyWords', '+3');
+  await page.click('#goalsButton');
+  await page.fill('#dailyTarget', '3');
+  await page.click('#statisticsClose');
+  const { data } = await save(page);
+  const scene = data.chapters[0].scenes[0];
+  assert.deepEqual([scene.target, scene.synopsis, scene.status], [1500, 'На закате', 'review']);
+  assert.equal(data.settings.dailyTarget, 3);
+  assert.deepEqual(Object.values(data.settings.history), [3]);
+});
+
+flow('studio: command and manuscript search, undoable replace across inline formatting and scenes', async page => {
+  const first = '<p>Ми<b>р</b> и <u>мирный</u></p><p>Ми</p><p>р</p>';
+  const last = '<ul><li>Мир</li><li>мир</li></ul>';
+  await openFixture(page, novelOf([ch('c','Война',sc('a','Пролог',first),sc('b','Финал',last))]));
+  await page.keyboard.press('Control+k');
+  await page.fill('#commandQuery', 'финал');
+  await page.keyboard.press('Enter');
+  await expectText(page, '.bc-scene', 'Финал');
+  await page.keyboard.press('Control+k');
+  await page.fill('#commandQuery', 'мирный');
+  await page.keyboard.press('Enter');
+  await expectText(page, '.bc-scene', 'Пролог');
+  assert.equal(await page.evaluate(() => getSelection().toString()), 'мирный');
+  await page.keyboard.press('Control+h');
+  await page.fill('#commandQuery', 'мир');
+  await page.check('#wholeWord');
+  await page.check('#everywhere');
+  await expectText(page, '#matchCount', 'Matches • 3');
+  await page.fill('#replacement', '<дом>');
+  await page.click('#replaceAll');
+  await expectIndicator(page, 'Unsaved');
+  const edited = await save(page);
+  assert.match(sceneIn(edited.data, 'Пролог').content, /&lt;дом&gt;.*<u>мирный<\/u>/);
+  assert.equal(sceneIn(edited.data, 'Финал').content, '<ul><li>&lt;дом&gt;</li><li>&lt;дом&gt;</li></ul>');
+  await page.keyboard.press('Control+z');
+  const restored = await save(page);
+  assert.deepEqual(scenesOf(restored.data).map(s => s.content), [first, last]);
+});
+
+flow('studio: a dropped file respects unsaved work, and a selection opens the note toolbar', async page => {
+  await page.keyboard.press('Control+n');
+  await typeAtEnd(page, 'На старом маяке');
+  const drop = () => page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['{"title":"Storm"}'], 'storm.novel'));
+    document.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+  });
+  await drop();
+  await page.click('#modalCancel');
+  await selectInEditor(page, 'маяке');
+  await page.click('#fmtNote');
+  await page.fill('#npContent', 'Название');
+  await page.click('#npAdd');
+  await page.click('#tab-notes');
+  await expectText(page, '.nl-body', 'Название');
+  await drop();
+  await page.click('#modalOk');
+  await expectText(page, '#novelTitle', 'Storm');
+});
+
+flow('Markdown keeps spaces in an unwrapped first paragraph containing adjacent inline styles', async page => {
+  const line = 'До <b>порта</b> <i>две</i> мили.';
+  await openFixture(page, novelOf([ch('c', 'Chapter', sc('s', 'Scene', line + '<p>End.</p>'))]));
+  await page.click('#btnMarkdownMode');
+  assert.equal(await page.inputValue('#mdEditor'), 'До **порта** *две* мили.\n\nEnd.');
+  await page.locator('#mdEditor').press('Control+End');
+  await page.keyboard.type('!');
+  const { data } = await save(page);
+  assert.equal(sceneIn(data, 'Scene').content, '<p>' + line + '</p><p>End.!</p>');
+});
+
+flow('replace changes the match chosen with the arrow keys', async page => {
+  await openFixture(page, novelOf([ch('c', 'Chapter', sc('s', 'Scene', '<p>Там и там</p>'))]));
+  await page.keyboard.press('Control+h');
+  await page.fill('#commandQuery', 'там');
+  await page.keyboard.press('ArrowDown');
+  await page.fill('#replacement', 'здесь');
+  await page.click('#replaceOne');
+  assert.equal(await editorHTML(page), '<p>Там и здесь</p>');
+});
+
+flow('keyboard tree navigation resumes the last scene without saving an edit', async page => {
+  await openFixture(page, novelOf([ch('c','День',sc('a','Утро'),sc('b','Вечер','<p>Закат</p>'))]));
+  await page.locator('.tree-scene.active').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expectText(page, '.bc-scene', 'Вечер');
+  await expectIndicator(page, 'Saved');
+  await page.click('#fileButton');
+  await page.click('#homeButton');
+  await page.locator('.recent').first().click();
+  await expectText(page, '.bc-scene', 'Вечер');
+  await page.locator('.tree-scene.active').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  assert.deepEqual(await treeOutline(page), [['День', ['Вечер', 'Утро']]]);
+  await page.keyboard.press('F2');
+  await page.fill('#modalInput', 'Сумерки');
+  await page.keyboard.press('Enter');
+  await expectText(page, '.bc-scene', 'Сумерки');
 });

@@ -1,3 +1,6 @@
+import { novel } from './state.js';
+import { openPalette } from './commands.js';
+import { navigateScene } from './studio.js';
 /* Global keyboard shortcuts. */
 import { handlesHistory, stepHistory } from './history.js';
 import { $ } from './dom.js';
@@ -42,6 +45,25 @@ export function init() {
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
     const key = shortcutKey(e);
+    if (e.defaultPrevented) return;
+    if (mod && !e.shiftKey && !e.altKey && !$('.modal-overlay:not(.hidden)') && !graphOpen && !mapOpen && !compOpen) {
+      if (key === 'k') { e.preventDefault(); openPalette(); return; }
+      if (key === 'n') { e.preventDefault(); $('#esNew').click(); return; }
+      if (novel && (key === 'f' || key === 'h')) {
+        e.preventDefault();
+        openPalette(key === 'h' ? 'replace' : 'find');
+        return;
+      }
+      if (novel && ['PageUp', 'PageDown'].includes(e.key)) {
+        e.preventDefault();
+        navigateScene(e.key === 'PageDown' ? 1 : -1);
+        return;
+      }
+    }
+    if ($('#palette:not(.hidden), #preferences:not(.hidden), #statistics:not(.hidden)') && e.key !== 'Escape') {
+      if (mod && ['n','o','g','s','k'].includes(key)) e.preventDefault();
+      return;
+    }
     if (mod && !e.altKey && (key === 'z' || key === 'y') && handlesHistory()) {
       e.preventDefault();
       stepHistory(e.shiftKey || key === 'y');

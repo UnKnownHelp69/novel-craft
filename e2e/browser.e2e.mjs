@@ -322,11 +322,11 @@ for (const lang of ['en', 'ru']) test(`at the minimum window width the save indi
       app.markDirty();   // the longest status text ("Unsaved" / «Не сохранено»)
       const el = document.getElementById('saveIndicator');
       const ind = el.getBoundingClientRect();
-      const center = document.querySelector('.topbar-center').getBoundingClientRect();
-      const tall = [...document.querySelectorAll('.topbar-right .tbtn')].filter(b => b.getBoundingClientRect().height > 32).length;
+      const center = document.querySelector('#statusBar').getBoundingClientRect();
+      const tall = [...document.querySelectorAll('.topbar-right button')].filter(b => b.getBoundingClientRect().height > 32).length;
       return { visible: Math.min(ind.right, center.right) - Math.max(ind.left, center.left), text: el.scrollWidth, tall };
     }, lang);
-    assert.ok(m.visible >= m.text, `save indicator: ${m.visible}px of ${m.text}px visible`);
+    assert.ok(Math.round(m.visible) >= m.text, `save indicator: ${m.visible}px of ${m.text}px visible`);
     assert.strictEqual(m.tall, 0, 'top-bar buttons must not wrap');
   } finally { await close(); }
 });

@@ -1,3 +1,6 @@
+import { beginBrowserBook, browserFileName, lastScene, rememberBook, renderLibrary } from './library.js';
+import { closeCorkboard, corkboardOpen } from './corkboard.js';
+import { clearBackup } from './autosave.js';
 /* The open novel as a file (one .novel file = one novel): new, open, load with migration of
    older files, recent files and the title in the top bar. */
 import { resetHistory } from './history.js';
@@ -32,9 +35,10 @@ export function updateWindowTitle() {
 }
 export function updateFilePathIndicator() {
   const el = $('#filePathIndicator');
-  el.textContent = baseName(currentFilePath);
-  el.title = currentFilePath || '';
-  el.hidden = !currentFilePath;
+  const name = novel && (currentFilePath || (!hasTauri && browserFileName));
+  el.textContent = baseName(name);
+  el.title = name || '';
+  el.hidden = !name;
 }
 export function flushNovel() { if (novel) saveCurrentScene(); }   // editor -> current scene, before serializing
 
@@ -114,9 +118,19 @@ function migrateNovel(d) {
   };
   n.title = nameText(d.title, 'Untitled Novel');
   n.settings = { ...base.settings, ...(d.settings || {}) };
+  const prefs = n.settings;
+  if (!Number.isSafeInteger(prefs.wordGoal) || prefs.wordGoal <= 0) prefs.wordGoal = 80000;
+  if (!Number.isSafeInteger(prefs.dailyTarget) || prefs.dailyTarget < 0) prefs.dailyTarget = 0;
+  prefs.daysOff = Array.from({ length: 7 }, (_, i) => i).filter(i => Array.isArray(prefs.daysOff) && prefs.daysOff.includes(i));
+  prefs.history = Object.fromEntries(Object.entries(prefs.history || {}).filter(([day, count]) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(count)));
   if (!Array.isArray(n.settings.customNoteTypes)) n.settings.customNoteTypes = [];
   if (!n.settings.noteTypeColors || typeof n.settings.noteTypeColors !== 'object') n.settings.noteTypeColors = {};
-  n.settings.customNoteTypes.forEach(t => { if (!t.id) t.id = uuid(); t.color = safeColor(t.color, '#c9a96e'); });
+  n.settings.customNoteTypes.forEach(type => {
+    if (!type.id) type.id = uuid();
+    type.name = nameText(type.name, '');
+    type.color = safeColor(type.color, '#c9a96e');
+  });
   Object.keys(n.settings.noteTypeColors).forEach(k => {
     if (!safeColor(n.settings.noteTypeColors[k], null)) delete n.settings.noteTypeColors[k];
   });
@@ -153,8 +167,8 @@ function migrateNovel(d) {
     nt.id = nt.id || uuid();
     if (nt.typeId && RU_NOTE_NAME_TO_ID[nt.typeId]) nt.typeId = RU_NOTE_NAME_TO_ID[nt.typeId];
     nt.typeId = nt.typeId || 'idea';
-    nt.content = nt.content || '';
-    nt.selectedText = nt.selectedText || '';
+    nt.content = nameText(nt.content, '');
+    nt.selectedText = nameText(nt.selectedText, '');
     // offsets into the scene's plain text (editor.textContent); reconcileNotes() re-finds selectedText when they drift
     nt.startOffset = nt.startOffset || 0;
     nt.endOffset = nt.endOffset || 0;
@@ -165,8 +179,10 @@ function migrateNovel(d) {
     s.id = s.id || uuid();
     s.title = nameText(s.title, `Scene ${j + 1}`);
     s.order = j;
+    s.synopsis = typeof s.synopsis === 'string' ? s.synopsis : '';
+    s.target = Number.isSafeInteger(s.target) && s.target > 0 ? s.target : 0;
     s.content = s.content || '';
-    s.markdownContent = s.markdownContent || '';
+    s.markdownContent = typeof s.markdownContent === 'string' ? s.markdownContent : '';
     // a stored count is only a cache: anything but a positive integer is recounted
     s.wordCount = Number.isInteger(s.wordCount) && s.wordCount > 0 ? s.wordCount : countWords(stripHtml(s.content));
     if (s.povCharacter === undefined) s.povCharacter = null;
@@ -181,6 +197,7 @@ function migrateNovel(d) {
   n.chapters.forEach((c, i) => {
     c.id = c.id || uuid();
     c.order = i;
+    c.synopsis = typeof c.synopsis === 'string' ? c.synopsis : '';
     c.title = nameText(c.title, `Chapter ${i + 1}`);
     if (typeof c.collapsed !== 'boolean') c.collapsed = false;
     if (!Array.isArray(c.scenes) || !c.scenes.length) {
@@ -248,14 +265,18 @@ function sanitizeNovelHTML(n) {
 }
 
 /* Put a loaded novel object into the UI as the current file. */
-export function setCurrentNovel(n, path, hasFile = !!path) {
-  setNovel(sanitizeNovelHTML(migrateNovel(n)));
+export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null) {
+  const loaded = sanitizeNovelHTML(migrateNovel(n));
+  if (novel && dirty) clearBackup();
+  if (corkboardOpen) closeCorkboard();
+  beginBrowserBook();
+  setNovel(loaded);
   setCurrentFilePath(path || null);
   // Compile state belongs to the previous novel (its order, title, author); openCompile()
   // rebuilds it for this one. Ctrl+O / the menu work while the dialog is up, so close it too.
   setComp(null);
   if (compOpen) closeCompile();
-  refreshUI();
+  refreshUI(sceneId);
   resetHistory();
   snapshotSaved();
   setSaved(hasFile);
@@ -311,9 +332,11 @@ export async function loadFromPath(path) {
     const content = await invoke('read_text', { path });
     const data = JSON.parse(content);
     if (data && Array.isArray(data.novels)) await handleLibraryFile(data, path);
-    else setCurrentNovel(data, path);
+    else setCurrentNovel(data, path, true, lastScene(path));
+    if (currentFilePath === path) rememberBook();
     if (hasTauri) { await invoke('set_last_file', { path }); await addRecent(path); }
     toast(t('file.opened', { name: baseName(path) }));
+    return true;
   } catch (e) {
     console.error(e);
     toast(t('file.openFailed'));
@@ -322,6 +345,18 @@ export async function loadFromPath(path) {
 export function guardUnsaved(action, msg) {
   if (dirty) confirmModal(t('file.unsavedTitle'), msg, action);
   else action();
+}
+export async function openBrowserFile(file) {
+  try {
+    const content = await file.text();
+    const data = JSON.parse(content);
+    if (data && Array.isArray(data.novels)) await handleLibraryFile(data, null);
+    else {
+      setCurrentNovel(data, null, true);
+      rememberBook(file.name, content);
+    }
+    toast(t('file.opened', { name: file.name }));
+  } catch { toast(t('file.invalidFile')); }
 }
 export function openNovelFile() {
   guardUnsaved(async () => {
@@ -335,16 +370,7 @@ export function openNovelFile() {
       inp.onchange = () => {
         const f = inp.files[0];
         if (!f) return;
-        const rd = new FileReader();
-        rd.onload = () => {
-          try {
-            const data = JSON.parse(rd.result);
-            if (data && Array.isArray(data.novels)) handleLibraryFile(data, null);
-            else setCurrentNovel(data, null, true);
-            toast(t('file.opened', { name: f.name }));
-          } catch { toast(t('file.invalidFile')); }
-        };
-        rd.readAsText(f);
+        openBrowserFile(f);
       };
       inp.click();
     }
@@ -362,6 +388,7 @@ export function newNovelFile() {
         await invoke('save_novel', { path, content: serializeNovel(n) });
         if (novel !== previous) return;
         setCurrentNovel(n, path);
+        rememberBook();
         await invoke('set_last_file', { path });
         await addRecent(path);
         toast(t('file.created', { name: baseName(path) }));
@@ -388,6 +415,7 @@ export async function addRecent(path) {
 export async function renderRecentMenu() {
   const menu = $('#recentMenu');
   const list = await getRecent();
+  await renderLibrary(list);
   menu.innerHTML = '';
   if (!list.length) {
     const b = document.createElement('button');
@@ -429,8 +457,6 @@ function commitNovelTitle() {
 
 export function init() {
   /* buttons */
-  $('#btnNewNovel').addEventListener('click', newNovelFile);
-  $('#btnOpenNovel').addEventListener('click', openNovelFile);
   $('#esNew').addEventListener('click', newNovelFile);
   $('#esOpen').addEventListener('click', openNovelFile);
   $('#btnRecent').addEventListener('click', e => {

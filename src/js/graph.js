@@ -1,3 +1,5 @@
+import { palette } from './appearance.js';
+import { inspect } from './studio.js';
 /* Character relationship graph, drawn on a canvas. */
 import { $, $$ } from './dom.js';
 import { esc, escAttr, hashStr, uuid } from './lib/text.js';
@@ -117,7 +119,7 @@ export function drawGraph() {
   if (!gCtx) return;
   const W = gCanvas.clientWidth, H = gCanvas.clientHeight;
   gCtx.clearRect(0, 0, W, H);
-  gCtx.fillStyle = '#1a1a1f';
+  gCtx.fillStyle = palette.bg;
   gCtx.fillRect(0, 0, W, H);
   drawGrid(W, H);
   const chars = graphChars();
@@ -131,7 +133,7 @@ function drawGrid(W, H) {   // a dot every 50 world units, anchored to the world
   const step = 50 * gView.zoom;
   if (step < 12) return;
   const ox = gView.x % step, oy = gView.y % step;
-  gCtx.fillStyle = '#2a2a35';
+  gCtx.fillStyle = palette.line;
   for (let x = ox; x < W; x += step) for (let y = oy; y < H; y += step) { gCtx.beginPath(); gCtx.arc(x, y, 1, 0, Math.PI * 2); gCtx.fill(); }
 }
 function edgeDash(rel) {   // status wins over strength (1-10); lengths in world units
@@ -162,7 +164,7 @@ function drawEdge(e, connected) {
   // subtype label: only when hovered or zoomed in enough to read it
   if (!faded && (hovered || gView.zoom > 0.6) && e.rel.subtype) {
     gCtx.globalAlpha = hovered ? 1 : 0.5;
-    gCtx.fillStyle = '#e8e0d5';
+    gCtx.fillStyle = palette.text;
     gCtx.font = (11 * Math.min(1.4, gView.zoom)) + 'px Inter, sans-serif';
     gCtx.textAlign = 'center';
     gCtx.fillText(e.rel.subtype, (a.x + b.x) / 2, (a.y + b.y) / 2 - 4);
@@ -184,16 +186,16 @@ function drawNode(ch, connected) {
   gCtx.globalAlpha = faded ? 0.3 : 1;
   if (isSel) { gCtx.shadowColor = '#c9a96e'; gCtx.shadowBlur = 18; }
   gCtx.beginPath(); gCtx.arc(p.x, p.y, r * (isSel ? 1.12 : 1), 0, Math.PI * 2);
-  gCtx.fillStyle = ch.color || '#c9a96e';
+  gCtx.fillStyle = ch.color || palette.accent;
   gCtx.fill();
-  gCtx.lineWidth = 2; gCtx.strokeStyle = isSel ? '#f0e2c8' : 'rgba(255,255,255,.5)'; gCtx.stroke();
+  gCtx.lineWidth = 2; gCtx.strokeStyle = isSel ? palette.accent : 'rgba(255,255,255,.5)'; gCtx.stroke();
   gCtx.shadowBlur = 0;
   // role glyph inside the node
-  gCtx.fillStyle = '#1a1a1f'; gCtx.font = (13 * gView.zoom) + 'px sans-serif'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+  gCtx.fillStyle = palette.ink; gCtx.font = (13 * gView.zoom) + 'px sans-serif'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
   gCtx.fillText(roleBadge(ch), p.x, p.y);
   // name: fixed 14px at every zoom so it stays legible
   gCtx.globalAlpha = faded ? 0.3 : 1;
-  gCtx.fillStyle = '#ffffff'; gCtx.font = '14px Inter, sans-serif'; gCtx.textBaseline = 'top';
+  gCtx.fillStyle = palette.text; gCtx.font = '14px Inter, sans-serif'; gCtx.textBaseline = 'top';
   gCtx.fillText(ch.name || t('graph.unnamed'), p.x, p.y + r + 4);
   gCtx.restore();
 }
@@ -411,8 +413,7 @@ export function openCharPanel(ch) {
 }
 /* Relies on #charList rendering one .entity per character in novel.characters order. */
 function openCharacterInPanel(id) {
-  const acc = $('.accordion[data-acc="chars"]');
-  if (acc) acc.classList.add('open');
+  inspect('chars');
   const wrap = $$('#charList .entity')[novel.characters.findIndex(c => c.id === id)];
   if (wrap) { wrap.classList.add('open'); wrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 }
@@ -457,7 +458,7 @@ function animateTo() {
   const chars = graphChars();
   const start = {}; chars.forEach(c => (start[c.id] = { x: c.graphPosition.x, y: c.graphPosition.y }));
   const target = {}; chars.forEach(c => (target[c.id] = c._target || { x: c.graphPosition.x, y: c.graphPosition.y }));
-  const t0 = performance.now(); const dur = 900;
+  const t0 = performance.now(); const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
   function step(now) {
     const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
     chars.forEach(c => { c.graphPosition.x = start[c.id].x + (target[c.id].x - start[c.id].x) * e; c.graphPosition.y = start[c.id].y + (target[c.id].y - start[c.id].y) * e; });

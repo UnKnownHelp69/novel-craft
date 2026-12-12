@@ -37,6 +37,10 @@ The builds are not code-signed, so the system warns the first time you install t
 
 ## What it does
 
+**Start and resume.** Open a recent novel at the scene you last visited, drop a single
+`.novel` file on the window, or start a new manuscript. Click the feather to return to the
+library or save a copy. Settings can reopen the last file automatically on desktop.
+
 **Chapters and scenes.** A chapter is a folder of scenes; a scene is what you write in. Each scene
 has a status (draft / review / done), a point-of-view character, a location and a time of day.
 Drag scenes and chapters to reorder them. Deleting is instant and can be undone from the message
@@ -44,14 +48,26 @@ that pops up.
 
 **A calm editor.** A clean page with headings, bold and italic, a per-selection font and an
 optional Markdown mode. Focus mode hides everything but the page. Text pasted from Word or a web
-page keeps its formatting, but none of the clutter.
+page keeps its formatting. Select text to show the floating toolbar. Enable typewriter mode
+in Settings to centre the caret and dim surrounding paragraphs in the visual editor.
+Gold, Forest and Tide each have light, dark and system modes. The button above Settings
+switches between light and dark. Column width, line spacing and indents are local preferences.
+
+**Search and commands.** Find commands, scenes, people, places or manuscript text with
+`Ctrl+K`. Use Find to match case or whole words in one scene or the entire novel.
+Replace All can be undone in one step.
+
+**Writing goals.** Click the progress card under the manuscript tree to set word targets,
+a deadline and days off. The two-week chart tracks the net word change from text edits by
+local date. Deletions can make a day negative. The scene inspector has a separate target.
 
 **Margin notes.** Select a phrase and attach a note to it — *fix*, *fact-check*, *expand*,
 *move*, *idea* or your own types. Notes stay attached to their words while you edit, show up as
 coloured dots in the margin, and can be exported as a list (text or Markdown).
 
 **Corkboard.** All scenes as index cards, chapter by chapter. Filter them by status or
-point-of-view character, and drag cards to change the order.
+point-of-view character, edit synopses on the cards and drag a title to change the order.
+Switch to Outline for a table with editable metadata, chapter summaries and a Markdown download.
 
 ![Corkboard](docs/screenshots/corkboard.png)
 
@@ -98,7 +114,12 @@ Details — where these files live on each system and what the format looks like
 | Action | Shortcut |
 |--------|----------|
 | Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
-| Open | `Ctrl+O` |
+| New / Open | `Ctrl+N` / `Ctrl+O` |
+| Search and commands | `Ctrl+K` |
+| Find / Replace | `Ctrl+F` / `Ctrl+H` |
+| Previous / next scene | `Ctrl+PageUp` / `Ctrl+PageDown` |
+| Rename / delete the focused tree item | `F2` / `Delete` |
+| Move a tree item up / down | `Alt+↑` / `Alt+↓` |
 | Bold / Italic | `Ctrl+B` / `Ctrl+I` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` |
 | Focus mode | `Ctrl+Shift+F` (`Esc` to leave) |

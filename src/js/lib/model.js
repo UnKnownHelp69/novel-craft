@@ -7,13 +7,13 @@ export function nowISO() { return new Date().toISOString(); }
 export function blankScene(n) {
   return {
     id: uuid(), title: t('model.sceneN', { n: n + 1 }), order: n,
-    content: '', markdownContent: '', wordCount: 0,
+    synopsis: '', target: 0, content: '', markdownContent: '', wordCount: 0,
     povCharacter: null, location: null, timeOfDay: 'unknown', status: 'draft',
     notes: [], createdAt: nowISO(), modifiedAt: nowISO()
   };
 }
 export function blankChapter(n) {
-  return { id: uuid(), order: n, title: t('model.chapterN', { n: n + 1 }), wordCount: 0, collapsed: false, scenes: [blankScene(0)] };
+  return { id: uuid(), order: n, title: t('model.chapterN', { n: n + 1 }), wordCount: 0, synopsis: '', collapsed: false, scenes: [blankScene(0)] };
 }
 /* A fresh, empty world map (lives in novel.settings.worldMap). The background
    image is stored inline as a base64 data URL so the map is self-contained and

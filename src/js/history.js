@@ -41,7 +41,9 @@ function sceneSnapshot(scene, previous) {
   scenes[si] = changed;
   const chapters = previous.chapters.slice();
   chapters[ci] = { ...oldChapter, wordCount: chapter.wordCount, scenes };
-  return { ...previous, chapters };
+  // Text edits also replace the per-day word ledger. Include it in the same undo step.
+  const settings = { ...previous.settings, history: snapshot(novel.settings.history, previous.settings.history) };
+  return { ...previous, chapters, settings };
 }
 
 export function resetHistory() {

@@ -1,3 +1,4 @@
+import { icon as svg } from './icons.js';
 /* Margin notes: anchoring them to the text, the add-note popup, margin dots, highlights, the
    expanded card, the notes panel and note types. */
 import { hasTauri, invoke, pickPath } from './bridge.js';
@@ -14,11 +15,11 @@ import { loadPrefs, savePrefs } from './settings.js';
 import { t, fmtDate } from './i18n/index.js';
 
 const DEFAULT_NOTE_TYPES = [
-  { id: 'fix',       nameKey: 'notes.typeFix',       color: '#e6b422', icon: '🟡' },
-  { id: 'factcheck', nameKey: 'notes.typeFactcheck', color: '#4a90d9', icon: '🔵' },
-  { id: 'expand',    nameKey: 'notes.typeExpand',    color: '#5cb85c', icon: '🟢' },
-  { id: 'move',      nameKey: 'notes.typeMove',      color: '#9b59b6', icon: '🟣' },
-  { id: 'idea',      nameKey: 'notes.typeIdea',      color: '#e74c3c', icon: '🔴' }
+  { id: 'fix',       nameKey: 'notes.typeFix',       color: '#e6b422' },
+  { id: 'factcheck', nameKey: 'notes.typeFactcheck', color: '#4a90d9' },
+  { id: 'expand',    nameKey: 'notes.typeExpand',    color: '#5cb85c' },
+  { id: 'move',      nameKey: 'notes.typeMove',      color: '#9b59b6' },
+  { id: 'idea',      nameKey: 'notes.typeIdea',      color: '#e74c3c' }
 ];
 const NOTE_FALLBACK_ID = 'idea';
 
@@ -108,9 +109,8 @@ function findTextInContent(content, searchText, hint) {
 /* Re-anchor each note of scene `c` by its selectedText. Runs on every edit and whenever the scene
    enters the visual editor; it updates offsets in place and never marks dirty itself. A note
    whose text is gone keeps its old offsets and is flagged positionLost (optionally auto-resolved). */
-export function reconcileNotes(c) {
+export function reconcileNotes(c, text = editor.textContent) {
   if (!c || !Array.isArray(c.notes) || !c.notes.length) return;
-  const text = editor.textContent;
   c.notes.forEach(nt => {
     if (text.slice(nt.startOffset, nt.endOffset) === nt.selectedText) { nt.positionLost = false; return; }
     const f = findTextInContent(text, nt.selectedText, nt.startOffset);
@@ -232,7 +232,7 @@ export function filteredNotes() {
 function renderMargin() {
   if (!marginNotes) return;
   marginNotes.innerHTML = '';
-  if (mdMode || !noteDisplay.showMargin || !novel) { marginNotes.classList.add('hidden'); return; }
+  if (mdMode || document.body.classList.contains('focus') || !noteDisplay.showMargin || !novel) { marginNotes.classList.add('hidden'); return; }
   marginNotes.classList.remove('hidden');
   const wrap = $('#editorWrap');
   const wrapTop = wrap.getBoundingClientRect().top;
@@ -246,6 +246,7 @@ function renderMargin() {
     placed.push(top);
     const ty = getNoteType(nt.typeId);
     const dot = document.createElement('button');
+    dot.setAttribute('aria-label', ty.name + ' · ' + nt.selectedText);
     dot.className = 'note-dot' + (nt.resolved ? ' resolved' : '') + (nt.positionLost ? ' lost' : '') + (nt.id === openNoteId ? ' current' : '');
     dot.style.setProperty('--dot', ty.color);
     dot.style.top = top + 'px';
@@ -282,7 +283,7 @@ export function ensureHighlightStyles() {
   let st = document.getElementById('noteHiliteStyles');
   if (!st) { st = document.createElement('style'); st.id = 'noteHiliteStyles'; document.head.appendChild(st); }
   st.textContent = getNoteTypes().map(ty =>
-    `::highlight(${cssHlName(ty.id)}){text-decoration:underline;text-decoration-color:${safeColor(ty.color, '#c9a96e')};text-decoration-thickness:2px;text-underline-offset:3px;}`
+    `::highlight(${cssHlName(ty.id)}){text-decoration:underline;text-decoration-color:${safeColor(ty.color, '#c9a96e')};text-decoration-thickness:2px;text-underline-offset:3px;background-color:${hexToRgba(ty.color, 0.1)};}`
   ).join('\n');
 }
 function updateActiveHighlightStyle(color) {
@@ -294,8 +295,8 @@ function updateHighlights() {
   if (!('highlights' in CSS) || typeof Highlight === 'undefined') return;
   for (const key of CSS.highlights.keys()) if (key.startsWith('note-')) CSS.highlights.delete(key);
   const c = currentChapter();
-  if (mdMode || !noteDisplay.highlightAnno || !novel || !c) { updateActiveHighlightStyle(null); return; }
-  const byType = {};
+  if (mdMode || document.body.classList.contains('focus') || !noteDisplay.highlightAnno || !novel || !c) { updateActiveHighlightStyle(null); return; }
+  const byType = Object.create(null);
   let activeRange = null, activeColor = null;
   filteredNotes().forEach(nt => {
     const r = rangeFromOffsets(editor, nt.startOffset, nt.endOffset);
@@ -314,6 +315,7 @@ export function openNoteCard(id, scroll = true) {
   const nt = c && (c.notes || []).find(n => n.id === id);
   if (!nt) return;
   openNoteId = id;
+  renderNotesPanel();
   noteEditing = false;
   if (scroll && !mdMode) {
     const r = rangeFromOffsets(editor, nt.startOffset, nt.endOffset);
@@ -323,16 +325,18 @@ export function openNoteCard(id, scroll = true) {
       const target = sc.scrollTop + (rect.top - sc.getBoundingClientRect().top) - sc.clientHeight / 2;
       sc.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
       // the card is position:fixed: place it again once the smooth scroll has (roughly) settled
-      setTimeout(() => { renderNoteCard(); renderMargin(); }, 260);
+      setTimeout(() => { positionOpenCard(); renderMargin(); }, 260);
     }
   }
   renderNoteCard();
+  $('#noteList .current')?.scrollIntoView({block:'nearest'});
   renderMargin();
   updateHighlights();
 }
 export function closeNoteCard() {
   openNoteId = null; noteEditing = false;
   if (noteCard) noteCard.classList.add('hidden');
+  renderNotesPanel();
   renderMargin();
   updateHighlights();
 }
@@ -362,21 +366,21 @@ export function renderNoteCard() {
       toast(t('notes.updated'));
     };
     $('#ncCancelEdit').onclick = () => { noteEditing = false; renderNoteCard(); };
-    setTimeout(() => $('#ncEditBody').focus(), 20);
+    setTimeout(() => $('#ncEditBody')?.focus(), 20);
   } else {
     noteCard.innerHTML =
       `<div class="nc-arrow"></div>
        <div class="nc-head">
-         <span class="note-badge" style="--nc:${safeColor(ty.color, '#c9a96e')}">${esc(ty.icon || '•')} ${esc(ty.name)}</span>
-         ${nt.positionLost ? `<span class="nc-warn" title="${escAttr(t('notes.positionInaccurate'))}">⚠️</span>` : ''}
+         <span class="note-badge" style="--nc:${safeColor(ty.color, '#c9a96e')}">${esc(ty.icon || '')} ${esc(ty.name)}</span>
+         ${nt.positionLost ? `<span class="nc-warn" title="${escAttr(t('notes.positionInaccurate'))}">${svg('triangle-alert')}</span>` : ''}
        </div>
        <div class="nc-quote">“${esc(nt.selectedText || '')}”</div>
        <div class="nc-body">${(esc(nt.content || '').replace(/\n/g, '<br>')) || `<span class="nc-empty">${esc(t('notes.noText'))}</span>`}</div>
        <div class="nc-time">${fmtNoteDate(nt.createdAt)}${nt.resolved ? ' · ' + esc(t('notes.resolvedMark')) : ''}</div>
        <div class="nc-actions">
          <button id="ncResolve" class="tbtn">${esc(nt.resolved ? t('notes.unresolve') : t('notes.resolve'))}</button>
-         <button id="ncEdit" class="tbtn">✎ ${esc(t('common.edit'))}</button>
-         <button id="ncDelete" class="tbtn nc-danger">🗑 ${esc(t('common.delete'))}</button>
+         <button id="ncEdit" class="tbtn">${svg('pencil')} ${esc(t('common.edit'))}</button>
+         <button id="ncDelete" class="tbtn nc-danger">${svg('trash-2')} ${esc(t('common.delete'))}</button>
        </div>`;
     $('#ncResolve').onclick = () => toggleResolve(nt.id);
     $('#ncEdit').onclick = () => { noteEditing = true; renderNoteCard(); };
@@ -388,6 +392,12 @@ export function renderNoteCard() {
    (markdown mode, stale offsets) it falls back to a spot near the top of the editor. 48 = 40px top bar + gap. */
 function positionOpenCard() {
   if (!noteCard || noteCard.classList.contains('hidden') || !openNoteId) return;
+  const item = $('#noteList .note-lcard.current');
+  if (item?.offsetWidth) {
+    if (noteCard.parentNode !== item) item.append(noteCard);
+    return;
+  }
+  if (noteCard.parentNode !== document.body) document.body.append(noteCard);
   const c = currentScene();
   const nt = c && (c.notes || []).find(n => n.id === openNoteId);
   if (!nt) return;
@@ -440,22 +450,24 @@ function renderFilterPills() {
   host.appendChild(all);
   getNoteTypes().forEach(ty => {
     const count = notes.filter(n => n.typeId === ty.id).length;
+    if (!count && !noteTypeFilter.has(ty.id)) return;
     const b = document.createElement('button');
     b.className = 'filter-pill' + (noteTypeFilter.has(ty.id) ? ' active' : '');
     b.style.setProperty('--pc', ty.color);
-    b.innerHTML = `${esc(ty.icon || '•')} ${esc(ty.name)} (${count})`;
+    b.innerHTML = `${esc(ty.icon || '')} ${esc(ty.name)} (${count})`;
     b.onclick = () => { if (noteTypeFilter.has(ty.id)) noteTypeFilter.delete(ty.id); else noteTypeFilter.add(ty.id); renderNotes(); };
     host.appendChild(b);
   });
 }
 function renderNotesPanel() {
+  if (noteCard && noteCard.parentNode !== document.body) document.body.append(noteCard);
   const host = $('#noteList');
   if (!host) return;
   host.innerHTML = '';
   if (!novel) return;
   const notes = filteredNotes();
   if (!notes.length) {
-    host.innerHTML = `<div class="note-empty"><div class="ne-icon">📝</div><p>${esc(t('notes.empty'))}</p></div>`;
+    host.innerHTML = `<div class="note-empty"><div class="ne-icon">${svg('message-square-text')}</div><p>${esc(t('notes.empty'))}</p></div>`;
     return;
   }
   notes.forEach(nt => {
@@ -467,19 +479,22 @@ function renderNotesPanel() {
       `<div class="nl-strip"></div>
        <div class="nl-main">
          <div class="nl-top">
-           <span class="nl-type">${esc(ty.icon || '•')} ${esc(ty.name)}</span>
-           ${nt.positionLost ? `<span class="nl-warn" title="${escAttr(t('notes.positionInaccurate'))}">⚠️</span>` : ''}
+           <span class="nl-type">${esc(ty.icon || '')} ${esc(ty.name)}</span>
+           ${nt.positionLost ? `<span class="nl-warn" title="${escAttr(t('notes.positionInaccurate'))}">${svg('triangle-alert')}</span>` : ''}
            ${nt.resolved ? '<span class="nl-check">✓</span>' : ''}
          </div>
          <div class="nl-quote">“${esc((nt.selectedText || '').slice(0, 40))}${(nt.selectedText || '').length > 40 ? '…' : ''}”</div>
-         <div class="nl-body">${esc((nt.content || '').slice(0, 80))}${(nt.content || '').length > 80 ? '…' : ''}</div>
+         <div class="nl-body">${esc(nt.id === openNoteId || nt.content.length <= 80 ? nt.content : nt.content.slice(0, 80) + '…')}</div>
          <div class="nl-time">${fmtNoteDate(nt.createdAt)}</div>
        </div>`;
-    card.onclick = () => openNoteCard(nt.id);
+    card.tabIndex = 0;
+    card.onclick = e => { if (!e.composedPath().includes(noteCard)) openNoteCard(nt.id); };
+    card.onkeydown = e => { if (e.target === card && e.key === 'Enter') openNoteCard(nt.id); };
     host.appendChild(card);
   });
 }
 export function renderNotes() {
+  $('#noteCount').textContent = chapterNotes().filter(n => !n.resolved).length || '';
   renderFilterPills();
   renderNotesPanel();
   renderMargin();
@@ -528,8 +543,8 @@ export function renderNoteTypeSettings() {
        <span class="nt-icon">${esc(ty.icon || '•')}</span>
        <span class="nt-name">${esc(ty.name)}</span>
        ${ty.isDefault
-        ? `<span class="nt-lock" title="${escAttr(t('notes.defaultTypeLock'))}">🔒</span>`
-        : `<button class="nt-btn nt-edit" title="${escAttr(t('common.edit'))}">✎</button><button class="nt-btn nt-del" title="${escAttr(t('common.delete'))}">🗑</button>`}`;
+        ? `<span class="nt-lock" title="${escAttr(t('notes.defaultTypeLock'))}">${svg('lock')}</span>`
+        : `<button class="nt-btn nt-edit" title="${escAttr(t('common.edit'))}">${svg('pencil')}</button><button class="nt-btn nt-del" title="${escAttr(t('common.delete'))}">${svg('trash-2')}</button>`}`;
     row.querySelector('.nt-color').onchange = e => setNoteTypeColor(ty, e.target.value);
     if (!ty.isDefault) {
       row.querySelector('.nt-edit').onclick = () => showCustomTypeForm(ty, row);

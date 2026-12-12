@@ -9,6 +9,7 @@ import {
   currentChapterId, currentSceneId, dirty, isLoadingContent, novel, setCurrentChapterId,
   setCurrentSceneId, setLoadingContent
 } from './state.js';
+import { rememberPosition } from './library.js';
 import { rememberSelection } from './history.js';
 import { markDirty } from './dirty.js';
 import { nvTitle } from './novel-file.js';
@@ -21,14 +22,16 @@ import {
   closeAddNote, reconcileNotes, renderNoteCard, renderNotes, setOpenNoteId
 } from './notes.js';
 import { corkboardOpen, renderCorkboard } from './corkboard.js';
-import { t } from './i18n/index.js';
+import { icon } from './icons.js';
+import { detectLanguage, NOVEL_LANGUAGES } from './lib/language.js';
+import { t, fmtDate, fmtNumber, locale } from './i18n/index.js';
 
 // [id stored in the file, label key, icon]; ids the file may hold that are not listed fall back
 // to the last entry ('unknown') in timeMeta(). The label is t(key), looked up where it is shown
 // (timeLabel), so it follows the interface language.
 export const TIME_OF_DAY = [
-  ['morning', 'tree.timeMorning', '🌅'], ['afternoon', 'tree.timeAfternoon', '🌞'], ['evening', 'tree.timeEvening', '🌆'],
-  ['night', 'tree.timeNight', '🌙'], ['dawn', 'tree.timeDawn', '🌄'], ['dusk', 'tree.timeDusk', '🌇'], ['unknown', 'tree.timeUnknown', '❓']
+  ['morning', 'tree.timeMorning', 'sunrise'], ['afternoon', 'tree.timeAfternoon', 'sun'], ['evening', 'tree.timeEvening', 'sunset'],
+  ['night', 'tree.timeNight', 'moon'], ['dawn', 'tree.timeDawn', 'sunrise'], ['dusk', 'tree.timeDusk', 'sunset'], ['unknown', 'tree.timeUnknown', 'clock']
 ];
 // [id, label key, colour]; unknown ids fall back to 'draft' in statusMeta().
 export const SCENE_STATUS = [
@@ -82,15 +85,14 @@ export function renderTree() {
     chLi.className = 'tree-chapter' + (c.collapsed ? ' collapsed' : '') + (c.id === currentChapterId ? ' active' : '');
     chLi.dataset.chapterId = c.id;
     chLi.innerHTML =
-      `<div class="tc-row" data-chapter-id="${escAttr(String(c.id))}">
-         <button class="tc-caret" title="${escAttr(t('tree.expandCollapse'))}">▾</button>
-         <span class="tc-folder">📁</span>
+      `<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}" data-chapter-id="${escAttr(String(c.id))}">
+         <button class="tc-caret" title="${escAttr(t('tree.expandCollapse'))}">${icon('chevron-down')}</button>
          <span class="tc-num">${ci + 1}.</span>
          <span class="tc-title">${esc(c.title)}</span>
-         <span class="tc-words">${c.wordCount}</span>
-         <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">＋</button>
+         <span class="tc-words">${fmtNumber(c.wordCount)}</span>
+         <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">${icon('plus')}</button>
        </div>
-       <ul class="tc-scenes"></ul>`;
+       <ul role="group" class="tc-scenes"></ul>`;
     const sceneUl = chLi.querySelector('.tc-scenes');
     (c.scenes || []).forEach(s => {
       const st = statusMeta(s.status);   // the colour is a constant, never file data, so safe unescaped below
@@ -98,10 +100,12 @@ export function renderTree() {
       li.className = 'tree-scene' + (s.id === currentSceneId ? ' active' : '');
       li.dataset.sceneId = s.id;
       li.dataset.chapterId = c.id;
+      li.tabIndex = 0;
+      li.setAttribute('role', 'treeitem');
+      li.setAttribute('aria-selected', s.id === currentSceneId);
       li.innerHTML =
-        `<span class="ts-icon">🎬</span>
-         <span class="ts-title">${esc(s.title)}</span>
-         <span class="ts-words">${s.wordCount || 0}</span>
+        `<span class="ts-title">${esc(s.title)}</span>
+         <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
          <span class="ts-status" style="--sc:${st[2]}" title="${escAttr(t(st[1]))}"></span>`;
       sceneUl.appendChild(li);
     });
@@ -117,6 +121,7 @@ export function selectScene(sceneId, saveFirst = true) {
   setCurrentChapterId(f.chapter.id);
   setCurrentSceneId(sceneId);
   rememberSelection();
+  rememberPosition();
   setOpenNoteId(null);
   closeAddNote();
   loadSceneIntoEditor();
@@ -140,6 +145,8 @@ export function loadSceneIntoEditor() {
   if (!s) { editor.innerHTML = ''; mdEditor.value = ''; }
   else if (mdMode) mdEditor.value = sourceForScene(s);
   else { editor.innerHTML = s.content || ''; reconcileNotes(s); }
+  $('.editor-scroll').scrollTop = 0;
+  mdEditor.scrollTop = 0;
   updateBreadcrumb();
   updateSceneMeta();
   setLoadingContent(wasLoading);
@@ -351,6 +358,12 @@ export function updateBreadcrumb() {
   };
   bc.appendChild(part(novel.title || t('model.untitledNovel'), 'bc-novel', () => { if (novel) nvTitle.dispatchEvent(new MouseEvent('dblclick')); }));
   bc.appendChild(sep());
+  const label = t('model.chapterN', { n: novel.chapters.indexOf(c) + 1 });
+  if (c.title !== label) {
+    const prefix = document.createElement('span');
+    prefix.textContent = label + ' · ';
+    bc.append(prefix);
+  }
   bc.appendChild(part(c.title, 'bc-chapter', () => selectChapter(c.id)));
   if (s) { bc.appendChild(sep()); bc.appendChild(part(s.title, 'bc-scene', () => renameScene(s.id))); }
 }
@@ -367,28 +380,71 @@ export function fillSelect(sel, opts, val) {
   });
 }
 export function updateSceneMeta() {
-  const bar = $('#sceneMeta');
-  if (!bar) return;
   const s = currentScene();
-  const showBtn = $('#metaShow');
-  if (!novel || !s) { bar.classList.add('hidden'); if (showBtn) showBtn.classList.add('hidden'); return; }
-  if (metaHidden) { bar.classList.add('hidden'); if (showBtn) showBtn.classList.remove('hidden'); return; }
-  if (showBtn) showBtn.classList.add('hidden');
-  bar.classList.remove('hidden');
-  fillSelect($('#metaPov'), [['', '👤 ' + t('tree.povNone')], ...novel.characters.map(c => [c.id, '👤 ' + (c.name || t('entities.unnamed'))])], s.povCharacter || '');
-  fillSelect($('#metaLoc'), [['', '📍 ' + t('tree.locationNone')], ...novel.locations.map(l => [l.id, '📍 ' + (l.name || t('entities.unnamed'))])], s.location || '');
-  fillSelect($('#metaTime'), TIME_OF_DAY.map(x => [x[0], x[2] + ' ' + t(x[1])]), s.timeOfDay || 'unknown');
-  fillSelect($('#metaStatus'), SCENE_STATUS.map(x => [x[0], t(x[1])]), s.status || 'draft');
+  if (!s || !novel) return;
+  $('#sceneMeta').classList.toggle('hidden', metaHidden);
+  $('#metaShow').classList.toggle('hidden', !metaHidden);
+  const fields = {
+    Pov: [[['', t('tree.povNone')], ...novel.characters.map(c => [c.id, c.name || t('entities.unnamed')])], s.povCharacter],
+    Loc: [[['', t('tree.locationNone')], ...novel.locations.map(c => [c.id, c.name || t('entities.unnamed')])], s.location],
+    Time: [TIME_OF_DAY.map(([id, key]) => [id, t(key)]), timeMeta(s.timeOfDay)[0]],
+    Status: [SCENE_STATUS.map(([id, key]) => [id, t(key)]), statusMeta(s.status)[0]]
+  };
+  for (const [field, [options, value]] of Object.entries(fields)) {
+    const chip = $('#meta' + field);
+    fillSelect(chip, options, value || '');
+    fillSelect($('#side' + field), options, value || '');
+    $('span', chip.parentNode).textContent = chip.selectedOptions[0].textContent;
+    if (field === 'Time') $('svg', chip.parentNode).outerHTML = icon(timeMeta(value)[2]);
+  }
+  $('#statusChip').style.setProperty('--sc', statusMeta(s.status)[2]);
+  $('#statusOptions').replaceChildren(...SCENE_STATUS.map(([id, key, color]) => {
+    const b = document.createElement('button');
+    b.style.setProperty('--sc', color);
+    b.textContent = t(key);
+    b.setAttribute('aria-pressed', id === statusMeta(s.status)[0]);
+    b.onclick = () => {
+      $('#metaStatus').value = id;
+      $('#metaStatus').dispatchEvent(new Event('change'));
+      $('#statusOptions button[aria-pressed=true]').focus({ preventScroll: true });
+    };
+    return b;
+  }));
+  $('#synopsis').value = s.synopsis || '';
+  $('#sceneTarget').value = s.target || '';
+  const date = value => fmtDate(value, { day: 'numeric', month: 'short' });
+  $('#sceneDates').textContent = t('studio.dates', { start: date(s.createdAt), end: date(s.modifiedAt) });
+  const lang = novel.settings.language || detectLanguage({ chapters: [{ scenes: [s] }] }) || locale;
+  editor.lang = lang;
+  $('#editorLanguage').textContent = NOVEL_LANGUAGES.find(([code]) => code === lang)?.[1] || lang;
 }
+
 let metaHidden = false;
 function bindSceneMeta() {
-  const set = (key, val) => { const s = currentScene(); if (!s) return; s[key] = val; s.modifiedAt = new Date().toISOString(); markDirty(); renderTree(); if (corkboardOpen) renderCorkboard(); };
-  const pov = $('#metaPov'); if (pov) pov.addEventListener('change', e => set('povCharacter', e.target.value || null));
-  const loc = $('#metaLoc'); if (loc) loc.addEventListener('change', e => set('location', e.target.value || null));
-  const tim = $('#metaTime'); if (tim) tim.addEventListener('change', e => set('timeOfDay', e.target.value));
-  const sta = $('#metaStatus'); if (sta) sta.addEventListener('change', e => set('status', e.target.value));
-  const hide = $('#metaHide'); if (hide) hide.addEventListener('click', () => { metaHidden = true; updateSceneMeta(); });
-  const show = $('#metaShow'); if (show) show.addEventListener('click', () => { metaHidden = false; updateSceneMeta(); });
+  function set(key, val) {
+    const scene = currentScene();
+    if (!scene || scene[key] === val) return;
+    scene[key] = val;
+    scene.modifiedAt = new Date().toISOString();
+    if (key === 'synopsis' || key === 'target') {
+      if (key === 'target') updateCounters();
+      markDirty(scene);
+    } else {
+      markDirty();
+      renderTree();
+      updateSceneMeta();
+    }
+    if (corkboardOpen) renderCorkboard();
+  }
+  for (const [id, key] of Object.entries({ Pov: 'povCharacter', Loc: 'location', Time: 'timeOfDay', Status: 'status' })) {
+    for (const el of $$('#meta' + id + ',#side' + id)) el.onchange = () => set(key, el.value || null);
+  }
+  $('#synopsis').oninput = e => set('synopsis', e.target.value);
+  $('#sceneTarget').oninput = e => {
+    if (e.target.validity.valid && Number.isSafeInteger(+e.target.value)) set('target', +e.target.value);
+  };
+  $('#metaHide').onclick = () => { metaHidden = true; updateSceneMeta(); };
+  $('#metaShow').onclick = () => { metaHidden = false; updateSceneMeta(); };
 }
 
 /* Reordering uses mousedown/mousemove/mouseup, not the HTML5 Drag API, which is unreliable in
@@ -409,7 +465,9 @@ function setChapterCollapsed(c, v) {
   c.collapsed = v;
   // in place: rebuilding the tree would detach the row under the pointer
   const li = chapterList.querySelector(`.tree-chapter[data-chapter-id="${CSS.escape(String(c.id))}"]`);
-  if (li) li.classList.toggle('collapsed', v); else renderTree();
+  if (!li) return renderTree();
+  li.classList.toggle('collapsed', v);
+  $('.tc-row', li).setAttribute('aria-expanded', !v);
 }
 function clearTreeDrop() { $$('.tree-scene,.tree-chapter').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into')); }
 function applySceneDrop(sceneId, target) {
@@ -449,12 +507,52 @@ function applyChapterDrop(chapterId, target) {
   let to = novel.chapters.findIndex(c => c.id === target.id);
   if (target.after) to += 1;
   novel.chapters.splice(to, 0, moved);
-  renderTree();
+  renderTree(); updateBreadcrumb();
   if (corkboardOpen) renderCorkboard();
   markDirty();
 }
 
+function treeKey(e) {
+  const item = e.target.closest('[role=treeitem]');
+  if (!item || e.target.closest('button')) return;
+  const { sceneId, chapterId } = item.dataset;
+  const chapter = findChapter(chapterId);
+  const rows = $$('[role=treeitem]', chapterList).filter(el => el.offsetHeight);
+  const dir = e.key === 'ArrowUp' ? -1 : 1;
+  let focus = item;
+  switch (e.key) {
+    case 'ArrowUp':
+    case 'ArrowDown':
+      if (!e.altKey) { focus = rows[rows.indexOf(item) + dir]; break; }
+      if (sceneId) {
+        const sibling = chapter.scenes[chapter.scenes.findIndex(s => s.id === sceneId) + dir];
+        if (sibling) applySceneDrop(sceneId, { kind: 'scene', id: sibling.id, after: dir > 0 });
+      } else {
+        const sibling = novel.chapters[novel.chapters.indexOf(chapter) + dir];
+        if (sibling) applyChapterDrop(chapterId, { kind: 'chapter', id: sibling.id, after: dir > 0 });
+      }
+      break;
+    case 'ArrowLeft':
+    case 'ArrowRight':
+      if (!sceneId) setChapterCollapsed(chapter, e.key === 'ArrowLeft');
+      else if (e.key === 'ArrowLeft') focus = item.closest('.tree-chapter').querySelector('.tc-row');
+      break;
+    case 'Enter':
+      if (sceneId) selectScene(sceneId);
+      else setChapterCollapsed(chapter, !chapter.collapsed);
+      break;
+    case 'F2': sceneId ? renameScene(sceneId) : renameChapter(chapterId); break;
+    case 'Delete': sceneId ? deleteScene(sceneId) : deleteChapter(chapterId); break;
+    default: return;
+  }
+  e.preventDefault();
+  if (!focus?.isConnected) focus = $$('[role=treeitem]', chapterList).find(el =>
+    el.dataset.chapterId === chapterId && el.dataset.sceneId === sceneId) || $('.tree-scene.active', chapterList);
+  focus?.focus();
+}
+
 export function init() {
+  chapterList.addEventListener('keydown', treeKey);
   /* ---- tree interaction: caret / add / select / pointer drag ---- */
   let lastAdd = null;
   chapterList.addEventListener('click', e => {

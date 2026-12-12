@@ -1,3 +1,6 @@
+import { icon as svg } from './icons.js';
+import { palette } from './appearance.js';
+import { inspect } from './studio.js';
 /* World map, drawn on a canvas: location pins, drawing layers and travel routes. */
 import { $, $$ } from './dom.js';
 import { esc, escAttr, uuid } from './lib/text.js';
@@ -133,18 +136,18 @@ export function mapDraw() {
   const W = mCanvas.clientWidth, H = mCanvas.clientHeight;
   const wm = worldMap();
   mCtx.clearRect(0, 0, W, H);
-  mCtx.fillStyle = '#15151a';
+  mCtx.fillStyle = palette.chrome;
   mCtx.fillRect(0, 0, W, H);
   const sz = mapImageSize();
   const tl = mw2s(0, 0);
   if (mImg && mImg.complete && mImg.naturalWidth && wm.baseLayers.background) {
     mCtx.drawImage(mImg, tl.x, tl.y, sz.w * mView.zoom, sz.h * mView.zoom);
   } else {
-    mCtx.strokeStyle = '#33333f'; mCtx.setLineDash([7, 7]);
+    mCtx.strokeStyle = palette.line; mCtx.setLineDash([7, 7]);
     mCtx.strokeRect(tl.x, tl.y, sz.w * mView.zoom, sz.h * mView.zoom);
     mCtx.setLineDash([]);
     if (!mImg) {
-      mCtx.fillStyle = '#4a4a58'; mCtx.font = '13px Inter, sans-serif'; mCtx.textAlign = 'center';
+      mCtx.fillStyle = palette.dim; mCtx.font = '13px Inter, sans-serif'; mCtx.textAlign = 'center';
       mCtx.fillText(t('map.noImage'), tl.x + sz.w * mView.zoom / 2, tl.y + sz.h * mView.zoom / 2);
     }
   }
@@ -176,9 +179,9 @@ function drawPins() {
       const name = l.name || t('map.unnamed');
       mCtx.font = '600 12px Inter, sans-serif'; mCtx.textAlign = 'center'; mCtx.textBaseline = 'top';
       const tw = mCtx.measureText(name).width;
-      mCtx.fillStyle = 'rgba(20,20,26,.75)';
+      mCtx.fillStyle = palette.panel;
       mCtx.fillRect(p.x - tw / 2 - 4, p.y + 3, tw + 8, 16);
-      mCtx.fillStyle = '#e8e0d5';
+      mCtx.fillStyle = palette.text;
       mCtx.fillText(name, p.x, p.y + 5);
     }
     mCtx.restore();
@@ -281,7 +284,7 @@ function renderMapLocList() {
     row.innerHTML =
       `<span class="mlr-dot" style="background:${locColor(l)}"></span>
        <span class="mlr-name">${esc(l.name || t('map.unnamed'))}</span>
-       ${placed ? `<span class="mlr-pin" title="${escAttr(t('map.onMap'))}">📍</span>`
+       ${placed ? `<span class="mlr-pin" title="${escAttr(t('map.onMap'))}">${svg('map-pin')}</span>`
                 : `<button class="mlr-place" title="${escAttr(t('map.placeOnMap'))}">${esc(t('map.place'))}</button>`}`;
     if (placed) {
       row.querySelector('.mlr-name').onclick = () => { centerOnLoc(l); showLocDetails(l); };
@@ -364,8 +367,7 @@ function showLocDetails(l) {
 }
 function hideMapDetails() { const el = $('#mapDetails'); if (el) el.classList.add('hidden'); }
 function openLocationInPanel(id) {
-  const acc = $('.accordion[data-acc="locs"]');
-  if (acc) acc.classList.add('open');
+  inspect('chars');
   // #locList renders one .entity per location in novel.locations order
   const wrap = $$('#locList .entity')[novel.locations.findIndex(l => l.id === id)];
   if (wrap) { wrap.classList.add('open'); wrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -380,13 +382,13 @@ function renderMapLayers() {
   const wm = worldMap();
   host.innerHTML = '';
   const base = [
-    ['background', '🗺️', 'map.layerBackground'], ['locations', '📍', 'map.layerLocations'],
-    ['routes', '🛤️', 'map.layerRoutes'], ['labels', '🏷️', 'map.layerLabels']
+    ['background', svg('map'), 'map.layerBackground'], ['locations', svg('map-pin'), 'map.layerLocations'],
+    ['routes', svg('route'), 'map.layerRoutes'], ['labels', svg('tag'), 'map.layerLabels']
   ];
   base.forEach(([key, icon, label]) => {
     const row = document.createElement('div');
     row.className = 'map-layer-row base';
-    row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? '👁' : '🚫'}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
+    row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? svg('eye') : svg('eye-off')}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
     row.querySelector('.ml-eye').onclick = () => { wm.baseLayers[key] = !wm.baseLayers[key]; markDirty(); renderMapLayers(); mapDraw(); };
     host.appendChild(row);
   });
@@ -394,11 +396,11 @@ function renderMapLayers() {
     const row = document.createElement('div');
     row.className = 'map-layer-row' + (l.id === mActiveLayerId ? ' active' : '');
     row.innerHTML =
-      `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${l.visible ? '👁' : '🚫'}</button>
+      `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${l.visible ? svg('eye') : svg('eye-off')}</button>
        <span class="ml-name" title="${escAttr(t('map.dblClickRename'))}">${esc(l.name)}</span>
        <input type="range" class="ml-op" min="0" max="1" step="0.1" value="${l.opacity}" title="${escAttr(t('map.opacity'))}">
-       <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">✏️</button>
-       <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">🗑</button>`;
+       <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">${svg('pencil')}</button>
+       <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">${svg('trash-2')}</button>`;
     row.querySelector('.ml-eye').onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
     row.querySelector('.ml-op').oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
     row.querySelector('.ml-name').ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
@@ -589,7 +591,7 @@ function drawRoutes() {
     if (rt.name) {
       mCtx.font = '600 12px Inter, sans-serif'; mCtx.textAlign = 'center'; mCtx.textBaseline = 'bottom';
       const tw = mCtx.measureText(rt.name).width;
-      mCtx.fillStyle = 'rgba(20,20,26,.72)'; mCtx.fillRect(cx - tw / 2 - 4, cy - 18, tw + 8, 16);
+      mCtx.fillStyle = palette.panel; mCtx.fillRect(cx - tw / 2 - 4, cy - 18, tw + 8, 16);
       mCtx.fillStyle = rt.color || '#c9a96e'; mCtx.fillText(rt.name, cx, cy - 4);
     }
     mCtx.restore();
@@ -598,7 +600,7 @@ function drawRoutes() {
     const a = novel.locations.find(l => l.id === mRouteMode.fromId);
     if (a && worldMap().locations[a.id]) {
       const pa = mw2s(...Object.values(locWorld(a)));
-      mCtx.save(); mCtx.strokeStyle = '#c9a96e'; mCtx.lineWidth = 2; mCtx.globalAlpha = 0.9;
+      mCtx.save(); mCtx.strokeStyle = palette.accent; mCtx.lineWidth = 2; mCtx.globalAlpha = 0.9;
       mCtx.beginPath(); mCtx.arc(pa.x, pa.y - pinScreenR() * 1.5, pinScreenR() + 4, 0, Math.PI * 2); mCtx.stroke(); mCtx.restore();
     }
   }
