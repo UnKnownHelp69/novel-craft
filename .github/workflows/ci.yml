@@ -149,7 +149,19 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      # Unsigned, nothing uploaded: this only proves the release bundles still build on
-      # every platform before a PR merges, so release.yml doesn't find out first.
+      # Unsigned test builds only. Publishing and the updater belong to release.yml.
       - name: Build release bundle
         run: npm run build
+
+      - name: Keep unsigned installers for PR testing
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v6
+        with:
+          name: NovelCraft-preview-${{ matrix.platform }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
