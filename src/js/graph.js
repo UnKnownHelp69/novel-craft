@@ -35,7 +35,22 @@ let gCanvas = null, gCtx = null;
 let gView = { x: 0, y: 0, zoom: 1 };
 let gDragNode = null, gPanning = false, gLast = null, gMoved = false;   // gMoved: drag vs click on mouseup
 let gSelected = null, gHoverEdge = null, gFilter = 'all';
-let gPanelRel = null;   // relationship being edited in the panel
+// The file and undo stack contain committed coordinates only. During a drag
+// or a layout tween, drawing and hit-testing share these transient positions.
+const preview = new Map();
+let layoutFrame = null;
+
+function cancelMotion() {
+  cancelAnimationFrame(layoutFrame);
+  layoutFrame = null;
+  preview.clear();
+  gMoved = gPanning = false;
+  gDragNode = gLast = null;
+}
+function screenPosition(ch) {
+  const pos = preview.get(ch) || ch.graphPosition;
+  return w2s(pos.x, pos.y);
+}
 
 function nodeRadius(ch) { return ch.role === 'main' ? 30 : ch.role === 'supporting' ? 25 : 21; }
 function roleBadge(ch) { return ch.role === 'main' ? '★' : ch.role === 'supporting' ? '◆' : '●'; }
@@ -48,27 +63,26 @@ function graphChars() {
   return chars;
 }
 function graphEdges(chars) {
-  const ids = new Set(chars.map(c => c.id));
+  const visible = new Map(chars.map(c => [c.id, c]));
   const edges = [];
-  chars.forEach(src => (src.relationships || []).forEach(r => {
-    if (r.targetCharacterId && ids.has(r.targetCharacterId)) {
-      const tgt = novel.characters.find(c => c.id === r.targetCharacterId);
-      if (tgt) edges.push({ src, tgt, rel: r });
-    }
+  chars.forEach(src => (src.relationships || []).forEach(rel => {
+    const tgt = visible.get(rel.targetCharacterId);
+    if (tgt) edges.push({ src, tgt, rel });
   }));
   return edges;
 }
 /* Seed missing positions on a 220-unit circle, jittered by ±20 from the character's id. Opening
    the graph is not an edit, so this does not mark the novel dirty: the seeded positions reach
    the file with the next real save, and until then the same characters seed the same layout. */
+function initialPosition(c, index, count) {
+  const angle = index * Math.PI * 2 / count;
+  const h = hashStr(String(c.id));
+  return { x: Math.cos(angle) * 220 + (h % 41 - 20), y: Math.sin(angle) * 220 + ((h >>> 8) % 41 - 20) };
+}
 function ensureGraphPositions() {
-  const chars = novel.characters;
-  const n = chars.length;
-  chars.forEach((c, i) => {
-    if (!c.graphPosition || typeof c.graphPosition.x !== 'number') {
-      const ang = (i / Math.max(1, n)) * Math.PI * 2;
-      const h = hashStr(String(c.id));
-      c.graphPosition = { x: Math.cos(ang) * 220 + (h % 41 - 20), y: Math.sin(ang) * 220 + ((h >>> 8) % 41 - 20) };
+  novel.characters.forEach((c, i, chars) => {
+    if (!Number.isFinite(c.graphPosition?.x) || !Number.isFinite(c.graphPosition?.y)) {
+      c.graphPosition = initialPosition(c, i, chars.length);
     }
   });
 }
@@ -77,6 +91,7 @@ function s2w(x, y) { return { x: (x - gView.x) / gView.zoom, y: (y - gView.y) / 
 
 export function openGraph() {
   if (!novel) return;
+  cancelMotion();
   graphOpen = true;
   $('#graphOverlay').classList.remove('hidden');
   gCanvas = $('#graphCanvas');
@@ -85,11 +100,13 @@ export function openGraph() {
   ensureGraphPositions();
   fillSelect($('#graphFilter'), [['all', t('graph.filterAll')], ['main', t('graph.filterMain')], ['withrel', t('graph.filterWithRel')], ['withoutrel', t('graph.filterWithoutRel')]], gFilter);
   renderLegend();
-  gSelected = null; gPanelRel = null;
+  gSelected = gHoverEdge = null;
   $('#graphPanel').classList.add('hidden');
-  requestAnimationFrame(() => { gResize(); gCenterView(); });
+  gResize(); gCenterView();
 }
 export function closeGraph() {
+  cancelMotion();
+  gSelected = gHoverEdge = null;
   graphOpen = false;
   $('#graphOverlay').classList.add('hidden');
 }
@@ -99,7 +116,10 @@ function gCenterView() {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   chars.forEach(c => { minX = Math.min(minX, c.graphPosition.x); minY = Math.min(minY, c.graphPosition.y); maxX = Math.max(maxX, c.graphPosition.x); maxY = Math.max(maxY, c.graphPosition.y); });
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-  gView.zoom = 1;
+  // Include all nodes on open, leaving space for the outer names and glyphs.
+  gView.zoom = Math.max(0.25, Math.min(1,
+    (gCanvas.clientWidth - 150) / Math.max(1, maxX - minX),
+    (gCanvas.clientHeight - 120) / Math.max(1, maxY - minY)));
   gView.x = gCanvas.clientWidth / 2 - cx * gView.zoom;
   gView.y = gCanvas.clientHeight / 2 - cy * gView.zoom;
   drawGraph();
@@ -144,8 +164,8 @@ function edgeDash(rel) {   // status wins over strength (1-10); lengths in world
   return [];
 }
 function drawEdge(e, connected) {
-  const a = w2s(e.src.graphPosition.x, e.src.graphPosition.y);
-  const b = w2s(e.tgt.graphPosition.x, e.tgt.graphPosition.y);
+  const a = screenPosition(e.src);
+  const b = screenPosition(e.tgt);
   const faded = gSelected && !(connected.has(e.src.id) && connected.has(e.tgt.id));
   const hovered = gHoverEdge && gHoverEdge.rel.id === e.rel.id;
   let width = e.rel.strength >= 9 ? 4 : e.rel.strength >= 7 ? 3 : e.rel.strength >= 4 ? 2 : 1;
@@ -179,13 +199,13 @@ function drawArrow(x, y, ang, color) {
   gCtx.restore();
 }
 function drawNode(ch, connected) {
-  const p = w2s(ch.graphPosition.x, ch.graphPosition.y);
+  const p = screenPosition(ch);
   const r = nodeRadius(ch) * gView.zoom;
   const faded = gSelected && !connected.has(ch.id);
   const isSel = gSelected === ch.id;
   gCtx.save();
   gCtx.globalAlpha = faded ? 0.3 : 1;
-  if (isSel) { gCtx.shadowColor = '#c9a96e'; gCtx.shadowBlur = 18; }
+  if (isSel) { gCtx.shadowColor = palette.accent; gCtx.shadowBlur = 18; }
   gCtx.beginPath(); gCtx.arc(p.x, p.y, r * (isSel ? 1.12 : 1), 0, Math.PI * 2);
   gCtx.fillStyle = ch.color || palette.accent;
   gCtx.fill();
@@ -203,7 +223,7 @@ function drawNode(ch, connected) {
 function nodeAt(sx, sy) {   // screen coords; last-drawn (topmost) node wins
   const chars = graphChars();
   for (let i = chars.length - 1; i >= 0; i--) {
-    const ch = chars[i]; const p = w2s(ch.graphPosition.x, ch.graphPosition.y);
+    const ch = chars[i]; const p = screenPosition(ch);
     if (Math.hypot(sx - p.x, sy - p.y) <= nodeRadius(ch) * gView.zoom + 2) return ch;
   }
   return null;
@@ -212,8 +232,8 @@ function edgeAt(sx, sy) {
   const chars = graphChars();
   const edges = graphEdges(chars);
   for (const e of edges) {
-    const a = w2s(e.src.graphPosition.x, e.src.graphPosition.y);
-    const b = w2s(e.tgt.graphPosition.x, e.tgt.graphPosition.y);
+    const a = screenPosition(e.src);
+    const b = screenPosition(e.tgt);
     if (distToSeg(sx, sy, a.x, a.y, b.x, b.y) < 6) return e;
   }
   return null;
@@ -231,18 +251,29 @@ export function distToSeg(px, py, x1, y1, x2, y2) {
 function graphMouse(e) { const r = gCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function initGraphEvents() {
   gCanvas.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
     const m = graphMouse(e);
     const node = nodeAt(m.x, m.y);
-    gMoved = false;
-    if (node) { gDragNode = node; gLast = m; }
-    else { gPanning = true; gLast = m; }
+    const position = node && (preview.get(node) || node.graphPosition);
+    cancelMotion();
+    gLast = m;
+    if (node) { gDragNode = node; preview.set(node, { ...position }); }
+    else gPanning = true;
+    drawGraph();
+  });
+  window.addEventListener('blur', () => {
+    if (gDragNode || gPanning) { cancelMotion(); drawGraph(); }
   });
   window.addEventListener('mousemove', e => {
     if (!graphOpen) return;
+    if ((gDragNode || gPanning) && !(e.buttons & 1)) { cancelMotion(); drawGraph(); return; }
     if (gDragNode) {
-      const m = graphMouse(e); gMoved = true;
-      gDragNode.graphPosition.x += (m.x - gLast.x) / gView.zoom;
-      gDragNode.graphPosition.y += (m.y - gLast.y) / gView.zoom;
+      const m = graphMouse(e);
+      if (!gMoved && Math.hypot(m.x - gLast.x, m.y - gLast.y) < 4) return;
+      gMoved = true;
+      const pos = preview.get(gDragNode);
+      pos.x += (m.x - gLast.x) / gView.zoom;
+      pos.y += (m.y - gLast.y) / gView.zoom;
       gLast = m; drawGraph();
     } else if (gPanning) {
       const m = graphMouse(e); gMoved = true;
@@ -254,9 +285,14 @@ function initGraphEvents() {
     }
   });
   window.addEventListener('mouseup', e => {
-    if (!graphOpen) return;
-    if (gDragNode) { if (gMoved) markDirty(); else onNodeClick(gDragNode); gDragNode = null; }
-    else if (gPanning) { gPanning = false; if (!gMoved) onCanvasClick(e); }
+    if (!graphOpen || e.button !== 0) return;
+    if (gDragNode) {
+      const node = gDragNode, moved = gMoved;
+      const pos = preview.get(node);
+      cancelMotion();
+      if (moved) { node.graphPosition = pos; markDirty(); }
+      else onNodeClick(node);
+    } else if (gPanning) { gPanning = false; if (!gMoved) onCanvasClick(e); }
   });
   // zoom about the cursor: keep the world point under it fixed. passive:false so preventDefault works.
   gCanvas.addEventListener('wheel', e => {
@@ -291,7 +327,7 @@ function onCanvasClick(e) {
 /* ---- relationship + character panels ---- */
 function openRelPanel(rel, aId, bId) {
   const panel = $('#graphPanel');
-  gPanelRel = rel;
+  const strength = Number.isFinite(rel?.strength) ? Math.min(10, Math.max(1, Math.round(rel.strength))) : 5;
   const a = novel.characters.find(c => c.id === (rel ? findRelSource(rel).id : aId));
   const b = novel.characters.find(c => c.id === (rel ? rel.targetCharacterId : bId));
   const charOpts = novel.characters.map(c => [c.id, c.name || t('graph.unnamed')]);
@@ -309,8 +345,8 @@ function openRelPanel(rel, aId, bId) {
      <input type="text" id="relSubtype" class="control" placeholder="${escAttr(t('graph.subtypePlaceholder'))}" />
      <label class="field-label">${esc(t('graph.description'))}</label>
      <textarea id="relDesc" class="control" rows="2"></textarea>
-     <label class="field-label">${esc(t('graph.strength'))} <span id="relStrengthDots">${dots(rel ? rel.strength : 5)}</span></label>
-     <input type="range" id="relStrength" class="slider" min="1" max="10" value="${rel ? rel.strength : 5}" />
+     <label class="field-label">${esc(t('graph.strength'))} <span id="relStrengthDots">${dots(strength)}</span></label>
+     <input type="range" id="relStrength" class="slider" min="1" max="10" value="${strength}" />
      <label class="field-label">${esc(t('graph.status'))}</label>
      <select id="relStatus" class="control"></select>
      <label class="field-label">${esc(t('graph.firstAppears'))}</label>
@@ -392,7 +428,7 @@ export function openCharPanel(ch) {
      <label class="field-label">${esc(t('graph.role'))}</label>
      <select id="gcRole" class="control"></select>
      <label class="field-label">${esc(t('graph.nodeColour'))}</label>
-     <input type="color" id="gcColor" class="nt-color" value="${safeColor(ch.color, '#c9a96e')}" />
+     <input type="color" id="gcColor" class="nt-color" value="${safeColor(ch.color, palette.accent)}" />
      <div class="gp-rels"><div class="field-label">${esc(t('graph.relationships'))}</div><ul>${rels}</ul></div>
      <div class="gp-actions">
        <button class="tbtn" id="gcAddRel">${esc(t('graph.addRelationship'))}</button>
@@ -421,53 +457,73 @@ function openCharacterInPanel(id) {
 
 /* ---- graph layouts ---- */
 function circularLayout() {
-  const chars = graphChars(); const n = chars.length; const R = 60 + n * 26;
-  chars.forEach((c, i) => { const a = (i / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2; c.graphPosition = { x: Math.cos(a) * R, y: Math.sin(a) * R }; });
-  markDirty(); animateTo();
+  const chars = graphChars(), n = chars.length, R = 60 + n * 26;
+  if (!n) return;
+  const pos = new Map();
+  chars.forEach((c, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    pos.set(c, { x: Math.cos(a) * R, y: Math.sin(a) * R });
+  });
+  animateTo(pos);
 }
 /* Simple O(n²) spring embedder over the visible characters: 120 rounds of inverse-square
    repulsion (cooling 1% a round) plus springs pulling linked pairs toward 160 world units,
-   stiffer for stronger relationships. Results go to the transient `_target` that animateTo tweens to. */
-function forceLayout() {
+   stiffer for stronger relationships. */
+function forceLayout(reset = false) {
   const chars = graphChars();
   if (!chars.length) return;
-  const pos = {}; chars.forEach(c => (pos[c.id] = { x: c.graphPosition.x, y: c.graphPosition.y }));
+  const pos = new Map(chars.map((c, i) => [c, reset ? initialPosition(c, i, chars.length) : { ...c.graphPosition }]));
   const edges = graphEdges(chars);
   let repulsion = 90000;
   const ideal = 160, attract = 0.02;
   for (let iter = 0; iter < 120; iter++) {
     for (let i = 0; i < chars.length; i++) for (let j = i + 1; j < chars.length; j++) {
-      const A = pos[chars[i].id], B = pos[chars[j].id];
+      const A = pos.get(chars[i]), B = pos.get(chars[j]);
       let dx = A.x - B.x, dy = A.y - B.y; let dist = Math.max(Math.hypot(dx, dy), 1);
       const f = repulsion / (dist * dist);
       A.x += (dx / dist) * f; A.y += (dy / dist) * f; B.x -= (dx / dist) * f; B.y -= (dy / dist) * f;
     }
     edges.forEach(e => {
-      const A = pos[e.src.id], B = pos[e.tgt.id]; if (!A || !B) return;
+      const A = pos.get(e.src), B = pos.get(e.tgt);
       let dx = B.x - A.x, dy = B.y - A.y; let dist = Math.max(Math.hypot(dx, dy), 1);
       const f = (dist - ideal) * attract * (e.rel.strength / 5);
       A.x += (dx / dist) * f * 0.5; A.y += (dy / dist) * f * 0.5; B.x -= (dx / dist) * f * 0.5; B.y -= (dy / dist) * f * 0.5;
     });
     repulsion *= 0.99;
   }
-  chars.forEach(c => (c._target = pos[c.id]));
-  markDirty(); animateTo();
+  animateTo(pos);
 }
-/* 900ms ease-out tween of graphPosition toward each `_target` (characters without one stay put),
-   then deletes `_target` (not part of the file format) and re-centres the view. */
-function animateTo() {
-  const chars = graphChars();
-  const start = {}; chars.forEach(c => (start[c.id] = { x: c.graphPosition.x, y: c.graphPosition.y }));
-  const target = {}; chars.forEach(c => (target[c.id] = c._target || { x: c.graphPosition.x, y: c.graphPosition.y }));
-  const t0 = performance.now(); const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
-  function step(now) {
-    const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
-    chars.forEach(c => { c.graphPosition.x = start[c.id].x + (target[c.id].x - start[c.id].x) * e; c.graphPosition.y = start[c.id].y + (target[c.id].y - start[c.id].y) * e; });
-    drawGraph();
-    if (k < 1 && graphOpen) requestAnimationFrame(step);
-    else { chars.forEach(c => delete c._target); gCenterView(); }
+// Commit once before animating. Saving, closing or undoing mid-transition
+// must see the final positions and must never serialize animation state.
+function animateTo(targets) {
+  cancelMotion();
+  const start = new Map();
+  for (const [c, pos] of targets) {
+    if (c.graphPosition.x === pos.x && c.graphPosition.y === pos.y) continue;
+    start.set(c, c.graphPosition);
+    c.graphPosition = pos;
   }
-  requestAnimationFrame(step);
+  if (!start.size) { gCenterView(); return; }
+  markDirty();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { gCenterView(); return; }
+  const t0 = performance.now();
+  function step(now) {
+    const elapsed = Math.max(0, now - t0);
+    if (elapsed >= 900) {
+      layoutFrame = null;
+      preview.clear();
+      gCenterView();
+      return;
+    }
+    const progress = 1 - (1 - elapsed / 900) ** 3;
+    for (const [c, from] of start) {
+      const to = c.graphPosition;
+      preview.set(c, { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress });
+    }
+    drawGraph();
+    layoutFrame = requestAnimationFrame(step);
+  }
+  step(t0);
 }
 
 export function renderLegend() {
@@ -501,9 +557,14 @@ export function init() {
     else if (e.target.value === 'circular') circularLayout();
     e.target.value = 'manual';
   });
-  $('#graphFilter').addEventListener('change', e => { gFilter = e.target.value; gSelected = null; drawGraph(); });
+  $('#graphFilter').addEventListener('change', e => {
+    cancelMotion();
+    gFilter = e.target.value;
+    gSelected = gHoverEdge = null;
+    gCenterView();
+  });
   $('#graphExport').addEventListener('click', exportGraphPng);
-  $('#graphReset').addEventListener('click', () => { novel.characters.forEach(c => (c.graphPosition = null)); ensureGraphPositions(); forceLayout(); });
+  $('#graphReset').addEventListener('click', () => forceLayout(true));
   $('#legendToggle').addEventListener('click', () => { const b = $('#legendBody'); const hidden = b.classList.toggle('collapsed'); $('#legendToggle').textContent = t('graph.legend') + ' ' + (hidden ? '▴' : '▾'); });
   addEventListener('resize', () => { if (graphOpen) gResize(); });
 }

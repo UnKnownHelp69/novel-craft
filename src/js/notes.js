@@ -108,18 +108,25 @@ function findTextInContent(content, searchText, hint) {
 }
 /* Re-anchor each note of scene `c` by its selectedText. Runs on every edit and whenever the scene
    enters the visual editor; it updates offsets in place and never marks dirty itself. A note
-   whose text is gone keeps its old offsets and is flagged positionLost (optionally auto-resolved). */
+   whose text is gone keeps its old offsets and is flagged positionLost (optionally auto-resolved).
+   Return true only if a warning or resolution changed so typing need not rebuild the sidebar. */
 export function reconcileNotes(c, text = editor.textContent) {
-  if (!c || !Array.isArray(c.notes) || !c.notes.length) return;
-  c.notes.forEach(nt => {
-    if (text.slice(nt.startOffset, nt.endOffset) === nt.selectedText) { nt.positionLost = false; return; }
-    const f = findTextInContent(text, nt.selectedText, nt.startOffset);
-    if (f) { nt.startOffset = f.start; nt.endOffset = f.end; nt.positionLost = false; }
-    else {
-      nt.positionLost = true;
-      if (noteDisplay.autoResolveEdit && !nt.resolved) { nt.resolved = true; nt.resolveReason = 'Text modified'; }
+  if (!Array.isArray(c?.notes) || !c.notes.length) return false;
+  let changed = false;
+  for (const nt of c.notes) {
+    const matches = text.slice(nt.startOffset, nt.endOffset) === nt.selectedText;
+    const found = matches ? null : findTextInContent(text, nt.selectedText, nt.startOffset);
+    if (found) { nt.startOffset = found.start; nt.endOffset = found.end; }
+    const lost = !matches && !found;
+    if (!!nt.positionLost !== lost) changed = true;
+    nt.positionLost = lost;
+    if (lost && noteDisplay.autoResolveEdit && !nt.resolved) {
+      nt.resolved = true;
+      nt.resolveReason = 'Text modified';
+      changed = true;
     }
-  });
+  }
+  return changed;
 }
 
 /* ---- selection capture ---- */
@@ -299,6 +306,9 @@ function updateHighlights() {
   const byType = Object.create(null);
   let activeRange = null, activeColor = null;
   filteredNotes().forEach(nt => {
+    // Stale offsets are a location hint for a lost note, not a match. Keep
+    // the warning and margin marker without underlining the replacement.
+    if (nt.positionLost) return;
     const r = rangeFromOffsets(editor, nt.startOffset, nt.endOffset);
     if (!r) return;
     (byType[nt.typeId] = byType[nt.typeId] || []).push(r);

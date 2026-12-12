@@ -338,7 +338,7 @@ test('desktop workspace: themes and goal preference, scene picker and pin editor
     el('metaLoc').click();
     el('sceneChoices').lastElementChild.click();
     el('navMap').click();
-    document.querySelector('.mlr-dot').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    document.querySelector('.mlr-name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     el('pinSwatches').firstElementChild.click();
     el('pinSave').click();
     return { themes, hideGoal: el('goalsButton').hidden, scene: el('sideLoc').textContent,

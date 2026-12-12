@@ -1,10 +1,9 @@
-/* One searchable menu for both the scene header and the inspector. Only
-   choosing a value changes the novel. Navigation and filtering are local. */
+/* Both the scene header and the inspector use the same keyboard-accessible
+   list. Moving focus never edits the manuscript. */
 import { $ } from './dom.js';
 import { icon } from './icons.js';
 
 const menu = $('#scenePicker');
-const input = $('#pickerSearch');
 const list = $('#sceneChoices');
 let anchor = null;
 let active = null;
@@ -41,16 +40,16 @@ export function closePicker(restoreFocus = false) {
   previous.setAttribute('aria-expanded', false);
   menu.hidden = true;
   list.replaceChildren();
-  input.removeAttribute('aria-activedescendant');
+  list.removeAttribute('aria-activedescendant');
   if (restoreFocus) previous.focus({ preventScroll: true });
 }
 
 function highlight(option) {
   active?.classList.remove('active');
   active = option;
-  if (!option) { input.removeAttribute('aria-activedescendant'); return; }
+  if (!option) { list.removeAttribute('aria-activedescendant'); return; }
   option.classList.add('active');
-  input.setAttribute('aria-activedescendant', option.id);
+  list.setAttribute('aria-activedescendant', option.id);
   option.scrollIntoView({ block: 'nearest' });
 }
 
@@ -70,44 +69,37 @@ function open(button, choices) {
   anchor = button;
   button.setAttribute('aria-expanded', true);
   $('#pickerHeading').textContent = button.title;
-  input.value = '';
-  const populate = () => {
-    const term = input.value.toLocaleLowerCase().trim();
-    list.replaceChildren();
-    choices.forEach((choice, index) => {
-      const [id, name] = choice;
-      if (!name.toLocaleLowerCase().includes(term)) return;
-      const option = document.createElement('div');
-      option.id = 'sceneChoice-' + index;
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', id === button.value);
-      label(option, choice);
-      if (id === button.value) option.insertAdjacentHTML('beforeend', icon('check'));
-      option.onclick = () => {
-        closePicker(true);
-        if (button.value === id) return;
-        button.value = id;
-        button.dispatchEvent(new Event('change'));
-      };
-      list.append(option);
-    });
-    $('#pickerEmpty').hidden = !!list.childElementCount;
-    position();
-    highlight((!term && $('[aria-selected="true"]', list)) || list.firstElementChild);
-  };
+  choices.forEach((choice, index) => {
+    const [id] = choice;
+    const option = document.createElement('div');
+    option.id = 'sceneChoice-' + index;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', id === button.value);
+    label(option, choice);
+    if (id === button.value) option.insertAdjacentHTML('beforeend', icon('check'));
+    option.onclick = () => {
+      closePicker(true);
+      if (button.value === id) return;
+      button.value = id;
+      button.dispatchEvent(new Event('change'));
+    };
+    list.append(option);
+  });
   menu.hidden = false;
-  input.oninput = populate;
-  populate();
-  input.focus({ preventScroll: true });
+  position();
+  highlight($('[aria-selected="true"]', list) || list.firstElementChild);
+  list.focus({ preventScroll: true });
 }
 
 export function init() {
   $('#pickerClose').onclick = () => closePicker(true);
-  input.onkeydown = e => {
+  list.onkeydown = e => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Tab') { closePicker(true); return; }
     if (e.key === 'Escape') closePicker(true);
-    else if (e.key === 'Enter') active?.click();
+    else if (e.key === 'Enter' || e.key === ' ') active?.click();
+    else if (e.key === 'Home') highlight(list.firstElementChild);
+    else if (e.key === 'End') highlight(list.lastElementChild);
     else if (e.key === 'ArrowDown') highlight(active?.nextElementSibling || list.firstElementChild);
     else if (e.key === 'ArrowUp') highlight(active?.previousElementSibling || list.lastElementChild);
     else return;

@@ -94,8 +94,8 @@
   <div id="main">
     <nav id="rail" data-i18n-aria-label="studio.sections">
       <button id="corkBack" class="icon-btn" data-icon="book-open-text" data-i18n-title="studio.manuscript" data-i18n-aria-label="studio.manuscript"></button>
-      <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
       <button id="navNotes" class="icon-btn" data-icon="message-square-text" data-i18n-title="ui.notes.title" data-i18n-aria-label="ui.notes.title"></button>
+      <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
       <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
       <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
       <div class="spacer"></div>
@@ -245,10 +245,7 @@
       <h2 id="pickerHeading"></h2>
       <button id="pickerClose" class="icon-btn" data-icon="x" data-i18n-title="common.close"></button>
     </header>
-    <input id="pickerSearch" class="control" role="combobox" aria-expanded="true" aria-controls="sceneChoices"
-           aria-autocomplete="list" aria-labelledby="pickerHeading" autocomplete="off" data-i18n-placeholder="studio.filter">
-    <div id="sceneChoices" role="listbox" aria-labelledby="pickerHeading"></div>
-    <div class="empty-msg" id="pickerEmpty" data-i18n="studio.noResults" hidden></div>
+    <div id="sceneChoices" role="listbox" tabindex="0" aria-labelledby="pickerHeading"></div>
   </div>
   <div id="formatBar" class="hidden" role="toolbar" data-i18n-aria-label="ui.fmt.title">
     <button class="fmt-btn" data-cmd="bold" id="fmtBold" title="Bold (Ctrl+B)" data-i18n-title="ui.fmt.bold"><b>B</b></button>
@@ -502,19 +499,18 @@
         <button class="tbtn" id="mapFit" title="Fit map to screen" data-i18n-title="ui.map.fitTitle" data-i18n="ui.map.fit">Fit to Screen</button>
         <button class="tbtn" id="mapOriginal" title="Original size (100%)" data-i18n-title="ui.map.originalTitle">100%</button>
         <button class="tbtn" id="mapAddRoute" title="Add a travel route between two locations" data-i18n-title="ui.map.addRouteTitle" data-i18n="ui.map.addRoute">Add Route</button>
-        <label class="map-ctl"><span data-i18n="ui.map.drawLayer">Draw layer</span>
-          <select id="mapActiveLayer" class="control"></select>
-        </label>
         <button class="tbtn" id="mapExport" title="Export current view as PNG" data-i18n-title="ui.map.exportTitle" data-i18n="ui.map.exportPng">Export PNG</button>
-        <button class="tbtn subtle map-close" id="mapClose" title="Close (Esc)" data-i18n-title="ui.dialog.closeEsc">✕</button>
+        <button class="tbtn subtle map-close" id="mapClose" data-icon="x" title="Close (Esc)" data-i18n-title="ui.dialog.closeEsc"></button>
       </div>
       <div class="map-main">
         <aside class="map-side">
           <div class="map-side-head" data-icon="map-pin"> <span data-i18n="ui.map.locations">Locations</span></div>
-          <input type="text" id="mapLocSearch" class="control map-search" placeholder="Search locations…" data-i18n-placeholder="ui.map.searchLocations" />
           <button class="tbtn map-place-all" id="mapPlaceAll" data-i18n="ui.map.placeAll">Place All Unplaced</button>
           <div id="mapLocList" class="map-loc-list"></div>
           <div class="map-side-head" data-icon="layers"> <span data-i18n="ui.map.layers">Layers</span></div>
+          <label class="map-ctl" hidden><span data-i18n="ui.map.drawLayer">Draw layer</span>
+            <select id="mapActiveLayer" class="control"></select>
+          </label>
           <div id="mapLayerList" class="map-layer-list"></div>
           <button class="add-entity map-add-layer" id="mapAddLayer" data-icon="plus"> <span data-i18n="ui.map.addLayer">Add Layer</span></button>
           <div id="mapDrawTools" class="map-draw-tools hidden">
@@ -535,6 +531,7 @@
         </aside>
         <div class="map-stage">
           <canvas id="mapCanvas"></canvas>
+          <div id="mapEmptyHint" data-i18n="map.noImage" hidden></div>
           <div id="mapDetails" class="map-details hidden"></div>
           <div id="mapHint" class="map-hint hidden"></div>
         </div>

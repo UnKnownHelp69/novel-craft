@@ -1,10 +1,13 @@
+import { hideCtx } from './context-menu.js';
 import { icon } from './icons.js';
 import { beginBrowserBook, browserFileName, lastScene, rememberBook, renderLibrary } from './library.js';
 import { closeCorkboard, corkboardOpen } from './corkboard.js';
 import { clearBackup } from './autosave.js';
 /* The open novel as a file (one .novel file = one novel): new, open, load with migration of
    older files, recent files and the title in the top bar. */
-import { resetHistory } from './history.js';
+import { currentRevision, historySession, resetHistory } from './history.js';
+import { closeMap, mapOpen } from './map.js';
+import { closeGraph, graphOpen } from './graph.js';
 import { hasTauri, invoke, pickPath } from './bridge.js';
 import { $, editor } from './dom.js';
 import { countWords, uuid } from './lib/text.js';
@@ -136,20 +139,29 @@ function migrateNovel(d) {
     if (!safeColor(n.settings.noteTypeColors[k], null)) delete n.settings.noteTypeColors[k];
   });
   const wm = { ...blankWorldMap(), ...(n.settings.worldMap || {}) };
-  if (typeof wm.locations !== 'object' || !wm.locations) wm.locations = {};
-  if (!Array.isArray(wm.routes)) wm.routes = [];
-  if (!Array.isArray(wm.layers)) wm.layers = [];
+  // Invalid points should not make a whole map (or the rest of the novel) unreadable.
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const point = value => Number.isFinite(value?.x) && Number.isFinite(value?.y);
+  const fraction = v => Math.max(0, Math.min(1, v));
+  wm.locations = Object.fromEntries(Object.entries(wm.locations || {}).filter(([, p]) => point(p))
+    .map(([id, p]) => [id, { ...p, x: fraction(p.x), y: fraction(p.y) }]));
+  wm.routes = Array.isArray(wm.routes) ? wm.routes.filter(record) : [];
+  wm.layers = Array.isArray(wm.layers) ? wm.layers.filter(record) : [];
   wm.baseLayers = { ...blankWorldMap().baseLayers, ...(wm.baseLayers || {}) };
-  wm.layers.forEach(l => {
+  wm.layers.forEach((l, i) => {
     l.id = l.id || uuid();
-    l.name = l.name || 'Layer';
+    l.name = nameText(l.name, t('map.layerDefaultName', { n: i + 1 }));
     if (typeof l.visible !== 'boolean') l.visible = true;
-    if (typeof l.opacity !== 'number') l.opacity = 1;
-    if (!Array.isArray(l.drawings)) l.drawings = [];
+    l.opacity = Number.isFinite(l.opacity) ? fraction(l.opacity) : 1;
+    l.drawings = Array.isArray(l.drawings) ? l.drawings.filter(record) : [];
+    for (const drawing of l.drawings) {
+      drawing.points = Array.isArray(drawing.points) ? drawing.points.filter(point) : [];
+    }
   });
   wm.routes.forEach(r => {
     r.id = r.id || uuid();
     if (!Array.isArray(r.characterIds)) r.characterIds = [];
+    for (const field of ['name', 'terrain']) r[field] = nameText(r[field], '');
     r.color = safeColor(r.color, '#c9a96e');
     if (typeof r.bidirectional !== 'boolean') r.bidirectional = true;
   });
@@ -239,11 +251,13 @@ function migrateNovel(d) {
   n.characters.forEach(ch => {
     // older files keep `relationships` as free text: it moves to relationshipNotes
     if (typeof ch.relationships === 'string') { ch.relationshipNotes = ch.relationships; ch.relationships = []; }
+    delete ch._target; // transient coordinates leaked by an old graph layout
     if (!Array.isArray(ch.relationships)) ch.relationships = [];
+    ch.relationships = ch.relationships.filter(r => r && typeof r === 'object' && !Array.isArray(r));
     ch.relationships.forEach(r => {
       r.id = r.id || uuid();
       r.type = r.type || 'friend';
-      r.strength = typeof r.strength === 'number' ? r.strength : 5;
+      r.strength = Number.isFinite(r.strength) ? Math.min(10, Math.max(1, Math.round(r.strength))) : 5;
       r.status = r.status || 'active';
     });
     if (!ch.graphPosition || typeof ch.graphPosition.x !== 'number') ch.graphPosition = null;
@@ -273,7 +287,10 @@ function sanitizeNovelHTML(n) {
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   if (novel && dirty) clearBackup();
+  hideCtx();
   if (corkboardOpen) closeCorkboard();
+  if (graphOpen) closeGraph();
+  if (mapOpen) closeMap();
   beginBrowserBook();
   setNovel(loaded);
   setCurrentFilePath(path || null);
@@ -332,9 +349,27 @@ async function handleLibraryFile(data, path) {
 /* --- open / new / load --- */
 /* The backend reads only paths the user picked this session or that are in the recent list /
    last file (GrantedPaths); any other path is rejected and ends up as "Could not open file". */
+// The app stays editable during asynchronous reads. The unsaved-changes
+// confirmation covers only the revision at the start of this request.
+let openRequest = 0;
+export function beginFileChange() {
+  const request = ++openRequest;
+  const session = historySession;
+  const revision = currentRevision();
+  const path = currentFilePath;
+  return () => {
+    if (request !== openRequest || session !== historySession) return false;
+    if (revision === currentRevision() && path === currentFilePath) return true;
+    toast(t('file.cancelledNewChanges'));
+    return false;
+  };
+}
+
 export async function loadFromPath(path) {
+  const mayReplace = beginFileChange();
   try {
     const content = await invoke('read_text', { path });
+    if (!mayReplace()) return false;
     const data = JSON.parse(content);
     if (data && Array.isArray(data.novels)) await handleLibraryFile(data, path);
     else setCurrentNovel(data, path, true, lastScene(path));
@@ -352,8 +387,10 @@ export function guardUnsaved(action, msg) {
   else action();
 }
 export async function openBrowserFile(file) {
+  const mayReplace = beginFileChange();
   try {
     const content = await file.text();
+    if (!mayReplace()) return;
     const data = JSON.parse(content);
     if (data && Array.isArray(data.novels)) await handleLibraryFile(data, null);
     else {
@@ -388,10 +425,10 @@ export function newNovelFile() {
       // prompt for the file location up front and create the file
       const path = await pickPath('pick_save', { defaultName: n.title + '.novel' });
       if (!path) return;               // cancelled -> keep current novel
-      const previous = novel;
+      const mayReplace = beginFileChange();
       try {
         await invoke('save_novel', { path, content: serializeNovel(n) });
-        if (novel !== previous) return;
+        if (!mayReplace()) return;
         setCurrentNovel(n, path);
         rememberBook();
         await invoke('set_last_file', { path });

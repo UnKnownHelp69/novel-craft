@@ -5,13 +5,18 @@ import { editor, mdEditor } from './dom.js';
 import { currentChapter, currentScene } from './tree.js';
 import { refreshUI } from './novel-file.js';
 import { refreshSaveIndicator } from './dirty.js';
+import { clearBackup } from './autosave.js';
 import { mdMode } from './editor.js';
 import { corkboardOpen, renderCorkboard } from './corkboard.js';
 import { graphOpen, openGraph } from './graph.js';
 import { mapOpen, openMap } from './map.js';
 import { compOpen, openCompile } from './compile.js';
 
+// Undo/redo replaces the entire live model but stays in the same file session.
+export let historySession = 0;
+export function currentRevision() { return entries[index]; }
 let entries = [], index = -1, saved = null, group = null;
+let pendingWrite = null;
 let selectedScene = null, beforeCaret = null;
 const LIMIT = 80;
 
@@ -47,6 +52,8 @@ function sceneSnapshot(scene, previous) {
 }
 
 export function resetHistory() {
+  historySession++;
+  pendingWrite = null;
   entries = [{ model: snapshot(novel), sceneId: currentSceneId }];
   index = 0;
   saved = entries[0];
@@ -89,11 +96,30 @@ function restoreCaret(caret) {
     getSelection().collapseToEnd();
   }
 }
-export function saveHistory() {
-  if (index < 0) return;
+// Capture before a write starts so further typing won't coalesce into the
+// revision being written. Only a successful write advances the saved pointer.
+function captureSavePoint() {
+  const entry = currentRevision();
+  if (!entry) return;
   finishTyping();
-  entries[index].model = snapshot(novel, entries[index].model);
-  saved = entries[index];
+  entry.model = snapshot(novel, entry.model);
+  return entry;
+}
+export function beginHistoryWrite() {
+  pendingWrite = captureSavePoint();
+  return pendingWrite;
+}
+export function cancelHistoryWrite() {
+  if (pendingWrite && currentRevision() === saved && pendingWrite !== saved) {
+    setDirty(false);
+    clearBackup();
+  }
+  pendingWrite = null;
+}
+export function saveHistory(point = captureSavePoint()) {
+  pendingWrite = null;
+  saved = point;
+  return point?.model;
 }
 export function recordHistory(scene) {
   if (!novel || index < 0) return;
@@ -143,7 +169,11 @@ export function stepHistory(redo) {
   if (graphOpen) openGraph();
   if (mapOpen) openMap();
   if (compOpen) openCompile();
-  setDirty(entry !== saved);
+  // Undo during a write may select yesterday's disk version just before it
+  // is replaced. Keep the close/discard guard active until that write settles.
+  const clean = entry === saved && (!pendingWrite || entry === pendingWrite);
+  setDirty(!clean);
+  if (clean) clearBackup();
   refreshSaveIndicator(true);
   if (focused && currentScene()) restoreCaret(caret);
 }

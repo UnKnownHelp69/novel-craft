@@ -1410,13 +1410,7 @@ flow('world map: place locations, add a layer and a drawing, add a route, Escape
   await page.click('#mapPlaceAll');
   await eventually(rows, [['Город', false], ['Лес', false], ['Порт', false]], 'all placed');
 
-  // the location search filters the list
-  await page.click('#mapLocSearch');
-  await page.keyboard.type('пор');
-  await eventually(async () => (await rows()).map(r => r[0]), ['Порт'], 'search');
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Backspace');
-  await eventually(async () => (await rows()).length, 3, 'search cleared');
+  assert.equal(await page.locator('#mapLocSearch, .map-side input[type=text]').count(), 0);
 
   // a drawing layer; draw a stroke on it
   await page.click('#mapAddLayer');
@@ -1975,10 +1969,10 @@ flow('a palette jump by scene title hands the next key to the visible editor', a
   }
 });
 
-flow('studio: file and scene menus support search, keyboard navigation and cancellation', async page => {
+flow('studio: file search, direct scene choices, keyboard navigation and cancellation', async page => {
   await openFixture(page, novelOf([ch('c','День',sc('a','Река','<p>А — Б</p>'))]));
   assert.deepEqual(await page.locator('#rail > button').evaluateAll(nodes => nodes.slice(0, 5).map(b => b.id)),
-    ['corkBack', 'navPeople', 'navNotes', 'btnCorkboard', 'navMap']);
+    ['corkBack', 'navNotes', 'navPeople', 'btnCorkboard', 'navMap']);
   await page.click('#fileButton');
   await page.fill('#fileSearch', 'export');
   await page.keyboard.press('ArrowDown');
@@ -1996,8 +1990,11 @@ flow('studio: file and scene menus support search, keyboard navigation and cance
   await page.keyboard.press('Escape');
   await expectIndicator(page, 'Saved');
   await page.click('#metaTime');
-  await page.fill('#pickerSearch', 'nigh');
-  assert.equal(await page.getByRole('option').count(), 1);
+  assert.equal(await page.locator('#scenePicker input').count(), 0);
+  assert.equal(await page.getByRole('option').count(), 7);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'sceneChoices');
+  await page.keyboard.press('End');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expectText(page, '#sideTime', 'Night');
   await page.click('#sideTime');
@@ -2088,7 +2085,7 @@ flow('corkboard: a dragged synopsis follows the pointer, only a double click unl
   assert.equal(sceneIn(data, 'Парк').synopsis, 'Река — серебро');
 });
 
-flow('world map: double-click edits an unplaced dot or a drawn pin, cancel and reset keep its position', async page => {
+flow('world map: edit by double clicking list entries, only show details on the canvas', async page => {
   await openFixture(page, novelOf([ch('c', 'День', sc('a', 'Двор', '', {location:'l'}))], {
     locations: [{id:'l', name:'Дом', type:'city', pinColor:'red;display:none'}]
   }));
@@ -2096,13 +2093,13 @@ flow('world map: double-click edits an unplaced dot or a drawn pin, cancel and r
   const dot = page.locator('.mlr-dot');
   await dot.click();
   await expectShown(page, '#pinEditor', false);
-  await dot.dblclick();
+  await page.dblclick('.mlr-name');
   assert.equal(await page.inputValue('#pinHex'), '#4a90d9');
   await page.click('#pinSwatches button:nth-child(3)');
   await page.keyboard.press('Escape');
   await expectShown(page, '#mapOverlay');
   await expectIndicator(page, 'Saved');
-  await dot.press('Enter');
+  await page.locator('.mlr-location').press('Enter');
   await page.fill('#pinHex', '#AB12CD');
   await page.fill('#pinName', 'Старый дом');
   await page.click('#pinSave');
@@ -2110,7 +2107,12 @@ flow('world map: double-click edits an unplaced dot or a drawn pin, cancel and r
   await page.click('.mlr-place');
   const [pin] = await findPins(page, ['#ab12cd']);
   assert.ok(pin);
+  await page.mouse.click(pin.x, pin.y);
+  await expectShown(page, '#mapDetails');
   await page.mouse.dblclick(pin.x, pin.y);
+  await expectShown(page, '#pinEditor', false);
+  await expectShown(page, '#mapDetails');
+  await page.dblclick('.mlr-name');
   await expectShown(page, '#pinEditor');
   assert.equal(await page.inputValue('#pinColor'), '#ab12cd');
   await page.click('#pinSwatches button:nth-child(3)');
@@ -2193,4 +2195,91 @@ flow('typewriter padding never shifts a margin dot away from its annotated line'
     await eventually(aligned, true, 'dot follows typewriter padding ' + enabled);
   }
   await expectIndicator(page, 'Saved');
+});
+
+flow('world map: cancelling a route or rejecting equal endpoints leaves the file unchanged', async page => {
+  const book = novelOf([ch('c','День',sc('a','Река'))], {
+    locations: [{id:'a',name:'А',type:'city'}, {id:'b',name:'Б',type:'natural'}],
+    settings: {worldMap: { locations:{a:{x:.25,y:.5}, b:{x:.75,y:.5}} }}
+  });
+  await openFixture(page, book);
+  await page.click('#navMap');
+  await expectShown(page, '#mapEmptyHint', false);
+  const [a, b] = await findPins(page, ['#4a90d9','#5cb85c']);
+  assert.ok(a && b);
+  const begin = async () => {
+    await page.click('#mapAddRoute');
+    await page.mouse.click(a.x,a.y);
+    await page.mouse.click(b.x,b.y);
+    await expectShown(page, '#routeOverlay');
+  };
+  await begin();
+  await page.fill('#rfName','Черновик');
+  await page.keyboard.press('Escape');
+  await expectIndicator(page, 'Saved');
+  await begin();
+  await page.fill('#rfName','Берег');
+  await page.click('#rfSave');
+  await page.keyboard.press('Escape');
+  const routes = (await save(page)).data.settings.worldMap.routes;
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0].name, 'Берег');
+  await page.click('#navMap');
+  const box = await page.locator('#mapCanvas').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 11);
+  await expectShown(page, '#routeOverlay');
+  await page.fill('#rfName','Отменённая правка');
+  await page.selectOption('#rfTo', 'a');
+  await page.click('#rfSave');
+  await expectShown(page, '#routeOverlay');
+  await page.click('#rfCancel');
+  await page.click('#mapClose');
+  assert.deepEqual((await save(page)).data.settings.worldMap.routes, routes);
+});
+
+flow('world map: the list survives drawing mode, a hidden pin cannot be dragged, Esc drops a pending drag', async page => {
+  await page.setViewportSize({width:1100,height:600});
+  await openFixture(page, novelOf([ch('c','День',sc('a','Река'))], {
+    locations: Array.from({length:10}, (_,i) => ({id:'l'+i,name:'Берег '+i,type:'city'}))
+  }));
+  await page.click('#navMap');
+  await expectShown(page, '#mapEmptyHint');
+  await page.locator('.mlr-place').first().click();
+  await expectShown(page, '#mapEmptyHint', false);
+  await page.click('#mapAddLayer');
+  await page.click('.ml-draw');
+  assert.ok((await page.locator('#mapLocList').boundingBox()).height >= 100);
+  await page.click('.ml-draw');
+  const [p] = await findPins(page, ['#4a90d9']);
+  const toggle = page.locator('#mapLayerList .base .ml-eye').nth(1);
+  await toggle.click();
+  await page.mouse.click(p.x, p.y);
+  await expectShown(page, '#mapDetails', false);
+  await toggle.click();
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x+80, p.y+40, {steps: 4});
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.click('#navMap');
+  await page.mouse.move(p.x+110, p.y+90);
+  await page.click('#mapClose');
+  const pin = (await save(page)).data.settings.worldMap.locations.l0;
+  assert.deepEqual([pin.x,pin.y], [.5,.5]);
+});
+
+flow('world map: a broken background fails without erasing a valid one, malformed drawings stay editable', async page => {
+  const image = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"></svg>';
+  await openFixture(page, novelOf([ch('c','День',sc('a','Река'))], {
+    settings:{worldMap:{backgroundImage:image, layers:[null, {drawings:[null,{tool:'pen',points:[null,{x:20,y:10}]}]}], routes:[null]}}
+  }));
+  await page.click('#navMap');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'),page.click('#mapUpload')]);
+  await picker.setFiles({ name:'broken.png', mimeType:'image/png', buffer:Buffer.from('bad') });
+  await page.getByText('Unable to read the image.', {exact:false}).waitFor({timeout:3000});
+  await page.click('#mapClose');
+  await expectIndicator(page, 'Saved');
+  const map = (await save(page)).data.settings.worldMap;
+  assert.equal(map.backgroundImage, image);
+  assert.deepEqual(map.layers[0].drawings[0].points, [{x:20,y:10}]);
 });

@@ -5,7 +5,7 @@ import { recordWords } from './lib/progress.js';
 import { finishTyping, recordHistory, rememberCaret } from './history.js';
 import { $, chapterList, editor, mdEditor } from './dom.js';
 import { countWords, escAttr } from './lib/text.js';
-import { parseInert, sanitizeSceneHTML, stripHtml, TEXT_BLOCK_TAGS } from './lib/html.js';
+import { parseInert, sanitizeSceneHTML, stripHtml, textFromNode, TEXT_BLOCK_TAGS } from './lib/html.js';
 import { nowISO } from './lib/model.js';
 import { isLoadingContent, novel, setLoadingContent } from './state.js';
 import { markDirty, normalizeHTML, savedContent, savedMd } from './dirty.js';
@@ -196,8 +196,8 @@ export function init() {
     s.modifiedAt = nowISO();
     updateCounters();
     refreshSceneWordCount(s);
-    reconcileNotes(s);            // keep note offsets valid as text shifts
-    scheduleNotesRender();
+    if (reconcileNotes(s)) renderNotes();   // the inspector's warnings or filters changed
+    else scheduleNotesRender();
     // compared normalized: input that leaves the scene as saved (markup the browser reshuffles
     // without a visible change) does not mark the novel dirty
     if (normalizeHTML(s.content) !== (savedContent[s.id] || '')) markDirty(s);
@@ -261,13 +261,20 @@ export function init() {
     s.markdownContent = mdEditor.value;
     // count the rendered text, not the raw markdown, so both modes agree (and match saveCurrentScene)
     s.content = sceneSourceToHtml(mdEditor.value);
-    const words = countWords(stripHtml(s.content));
+    // A save or a scene change can happen without returning to the visual editor.
+    // Note offsets count text nodes only, unlike words which need block boundaries.
+    const rendered = parseInert(s.content);
+    if (reconcileNotes(s, rendered.textContent)) renderNotes();
+    const words = countWords(textFromNode(rendered));
     recordWords(novel.settings, words - s.wordCount);
     s.wordCount = words;
     s.modifiedAt = nowISO();
     updateCounters();
     refreshSceneWordCount(s);
-    if (s.markdownContent !== (savedMd[s.id] || '')) markDirty(s);
+    // A scene can have prose and no Markdown cache. Clearing its entire source
+    // must still trigger the save prompt, even though both cache strings are ''.
+    if (s.markdownContent !== (savedMd[s.id] || '') ||
+        normalizeHTML(s.content) !== (savedContent[s.id] || '')) markDirty(s);
     else recordHistory(s);
   });
   $('#fmtBold').addEventListener('click', () => exec('bold'));

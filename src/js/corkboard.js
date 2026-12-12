@@ -167,7 +167,7 @@ function buildSceneCard(s, c) {
   const initials = name.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   const meta = [locName(s.location), s.timeOfDay !== 'unknown' && t(tm[1])].filter(Boolean).join(' · ');
   card.innerHTML =
-    `<button class="cc-title" title="${escAttr(t('cork.openInEditor'))}">${esc(s.title)}</button>
+    `<button class="cc-title" title="${escAttr(s.title)} · ${escAttr(t('cork.openInEditor'))}">${esc(s.title)}</button>
      <div class="cc-foot">
        ${name ? `<span class="initials" title="${escAttr(name)}">${esc(initials)}<span class="pov-name">${esc(name)}</span></span>` : ''}
        ${meta ? `<span class="cc-meta" title="${escAttr(meta)}">${esc(meta)}</span>` : ''}
@@ -240,12 +240,18 @@ function liftCard(drag) {
   const copy = drag.card.cloneNode(true);
   copy.inert = true;
   copy.classList.add('cork-floating');
+  copy.style.setProperty('--lines', getComputedStyle(drag.card).getPropertyValue('--lines'));
   copy.style.width = rect.width + 'px';
   copy.style.height = rect.height + 'px';
   copy.style.left = rect.left + 'px';
   copy.style.top = rect.top + 'px';
   document.body.append(copy);
   drag.copy = copy;
+  // Keep the insertion line in the scrolling grid, behind the floating card.
+  drag.insert = document.createElement('div');
+  drag.insert.className = 'cork-insert';
+  drag.insert.hidden = true;
+  $('#corkGrid').append(drag.insert);
   drag.card.classList.add('cork-dragging');
   drag.card.setPointerCapture(drag.pointerId);
   document.body.classList.add('moving-scene');
@@ -265,14 +271,18 @@ function markDrop(drag) {
       if (neighbor?.parentNode === over) { scene = neighbor; break; }
     }
   }
-  drag.marker?.classList.remove('cork-before', 'cork-after', 'cork-group-drop');
+  drag.marker?.classList.remove('cork-group-drop');
+  drag.insert.hidden = true;
   drag.marker = drag.target = null;
   if (!group || scene === card) return;
   if (scene) {
     const rect = scene.getBoundingClientRect();
     const after = x >= rect.left + rect.width / 2;
-    drag.marker = scene;
-    scene.classList.add(after ? 'cork-after' : 'cork-before');
+    drag.insert.classList.toggle('after', after);
+    drag.insert.style.left = (scene.offsetLeft + (after ? scene.offsetWidth : 0)) + 'px';
+    drag.insert.style.top = (scene.offsetTop - 5) + 'px';
+    drag.insert.style.height = (scene.offsetHeight + 10) + 'px';
+    drag.insert.hidden = false;
     drag.target = { kind: 'scene', id: scene.dataset.sceneId, after };
   } else {
     drag.marker = group;
@@ -303,8 +313,9 @@ function cancelDrag() {
   if (!drag?.copy) return;
   cancelAnimationFrame(drag.frame);
   drag.copy.remove();
+  drag.insert.remove();
   drag.card.classList.remove('cork-dragging');
-  drag.marker?.classList.remove('cork-before', 'cork-after', 'cork-group-drop');
+  drag.marker?.classList.remove('cork-group-drop');
   document.body.classList.remove('moving-scene');
   if (drag.card.hasPointerCapture(drag.pointerId)) drag.card.releasePointerCapture(drag.pointerId);
 }

@@ -77,8 +77,8 @@ Switch to Outline for a table with editable metadata, chapter summaries and a Ma
 **Characters, places and peoples.** Keep a profile for every character, location and race. The
 **character graph** shows who is related to whom — family, friends, rivals, love — and the
 **world map** puts your locations on a map image of your own, with travel routes and drawing
-layers. Double-click a dot in the location list or a pin on the map to rename it and set
-its color. Choose **Use location type** to restore automatic coloring. Both the map and the
+layers. Double-click a location in the list to rename it or set its color, even before
+placing it. Click a placed pin once to see its details and route actions. Choose **Use location type** to restore automatic coloring. Both the map and the
 graph export to PNG. Desktop builds use a system Save dialog. Browsers without a system
 file picker ask before downloading.
 

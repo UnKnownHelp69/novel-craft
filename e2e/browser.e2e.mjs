@@ -538,3 +538,108 @@ test('a delayed save keeps newer recovery data and cannot switch another novelâ€
     assert.equal(await page.evaluate(() => app.currentFilePath), '/second.novel');
   } finally { await close(); }
 });
+
+function delayedFilePage() {
+  return appPage({ initScript: () => {
+    window.reads = {};
+    window.writes = [];
+    window.__TAURI__ = {
+      event: { listen: async () => {} },
+      window: { getCurrentWindow: () => ({ onCloseRequested() {}, onResized() {} }) },
+      core: { async invoke(cmd, args) {
+        if (cmd === 'read_text' || cmd === 'read_backup') return new Promise(resolve => reads[args.path] = resolve);
+        if (cmd === 'save_novel') return new Promise((resolve, reject) => writes.push({ content: args.content, resolve, reject }));
+        if (cmd === 'list_backups') return [{ name: 'copy', created: 1, size: 40 }];
+        if (cmd === 'autosave') window.recovery = JSON.parse(args.content).novel;
+        if (cmd === 'clear_autosave') window.recovery = null;
+        return null;
+      } }
+    };
+  } });
+}
+
+test('undo during an autosave keeps the editor dirty until redo returns to the written version', async () => {
+  const { page, close } = await delayedFilePage();
+  try {
+    await page.evaluate(n => app.setCurrentNovel(n, '/a.novel'), plainNovel('Initial'));
+    await page.fill('#editor', 'Saved edit');
+    await page.evaluate(() => { window.saving = app.doSave(false, true); });
+    await page.waitForFunction(() => writes.length === 1);
+    await page.keyboard.press('Control+z');
+    assert.equal(await page.evaluate(() => app.dirty), true, 'do not close without asking while a write is pending');
+    await page.evaluate(() => { writes[0].resolve(); return saving; });
+    assert.equal(await page.textContent('#editor'), 'Initial');
+    assert.equal(await page.evaluate(() => app.dirty), true);
+    assert.equal(await page.evaluate(() => window.recovery.chapters[0].scenes[0].content), 'Initial');
+    assert.equal(await page.textContent('#saveIndicator'), 'Unsaved');
+    await page.keyboard.press('Control+y');
+    assert.equal(await page.textContent('#editor'), 'Saved edit');
+    assert.equal(await page.evaluate(() => app.dirty), false);
+    assert.equal(await page.evaluate(() => window.recovery), null);
+  } finally { await close(); }
+});
+
+test('only the latest request may open a book, and cannot discard edits made while reading', async () => {
+  const { page, close } = await delayedFilePage();
+  try {
+    await page.evaluate(() => {
+      app.setCurrentNovel({ title: 'Initial' }, '/initial');
+      window.first = app.loadFromPath('/first');
+      window.second = app.loadFromPath('/second');
+    });
+    await page.evaluate(() => { reads['/second']('{"title":"Second"}'); return second; });
+    await page.evaluate(() => { reads['/first']('{"title":"First"}'); return first; });
+    assert.equal(await page.evaluate(() => app.novel.title), 'Second');
+    await page.evaluate(() => { window.third = app.loadFromPath('/third'); });
+    await page.fill('#editor', 'Just typed');
+    await page.evaluate(() => { reads['/third']('{"title":"Third"}'); return third; });
+    assert.equal(await page.textContent('#editor'), 'Just typed');
+    assert.equal(await page.evaluate(() => app.currentFilePath), '/second');
+    assert.equal(await page.evaluate(() => app.dirty), true);
+  } finally { await close(); }
+});
+
+test('an unfinished backup restore cannot take over a different book', async () => {
+  const { page, close } = await delayedFilePage();
+  try {
+    await page.evaluate(() => { app.setCurrentNovel({ title: 'Original' }, '/a'); return app.openBackups(); });
+    await page.click('#backupList button');
+    await page.evaluate(n => {
+      app.setCurrentNovel({ title: 'Second' }, '/b');
+      reads['/a'](JSON.stringify(n));
+    }, plainNovel('backup'));
+    assert.equal(await page.evaluate(() => app.currentFilePath), '/b');
+    assert.equal(await page.evaluate(() => app.novel.title), 'Second');
+  } finally { await close(); }
+});
+
+test('changing novels closes stale tools and normalizes old graph state', async () => {
+  const { page, close } = await appPage();
+  try {
+    const data = await page.evaluate(() => {
+      app.setCurrentNovel({title:'One'}, null);
+      app.openMap();
+      app.setCurrentNovel({title:'Two'}, null);
+      app.openGraph();
+      app.setCurrentNovel({title:'Three', characters:[{name:'I', _target: {x: 2}, relationships: [null, 2, {strength: 500}, {strength:-1}]}]}, null);
+      return [app.mapOpen, app.graphOpen, app.novel.characters[0].relationships.map(r => r.strength), '_target' in app.novel.characters[0]];
+    });
+    assert.deepEqual(data, [false, false, [10, 1], false]);
+  } finally { await close(); }
+});
+
+test('failed save after undo retains the previous disk baseline', async () => {
+  const { page, close } = await delayedFilePage();
+  try {
+    await page.evaluate(n => app.setCurrentNovel(n, '/a.novel'), plainNovel('Old'));
+    await page.fill('#editor', 'New');
+    await page.evaluate(() => { window.saving = app.doSave(); });
+    await page.waitForFunction(() => writes.length === 1);
+    await page.keyboard.press('Control+z');
+    await page.evaluate(() => { writes[0].reject('disk full'); return saving; });
+    assert.equal(await page.textContent('#editor'), 'Old');
+    assert.equal(await page.evaluate(() => app.dirty), false);
+    await page.keyboard.press('Control+y');
+    assert.equal(await page.evaluate(() => app.dirty), true);
+  } finally { await close(); }
+});
