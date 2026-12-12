@@ -1,6 +1,6 @@
 [package]
 name = "novelcraft"
-version = "1.2.0"
+version = "1.3.0"
 description = "NovelCraft is a distraction-free novel writing studio"
 authors = ["NovelCraft"]
 edition = "2021"
