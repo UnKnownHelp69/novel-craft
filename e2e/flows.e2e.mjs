@@ -2174,3 +2174,23 @@ flow('PNG: map and graph ask for a destination, cancellation never starts a down
   assert.deepEqual([...(await readFile(await file.path())).subarray(0, 8)], png[0]);
   assert.equal(downloads.length, 1);
 });
+
+flow('typewriter padding never shifts a margin dot away from its annotated line', async page => {
+  const note = { id: 'n', typeId: 'fix', content: 'Проверить', selectedText: 'Река', startOffset: 0, endOffset: 4 };
+  await openFixture(page, novelOf([ch('c','День',sc('a','Мост','<p>Река у моста.</p>',{notes:[note]}))]));
+  const aligned = () => page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('#editor p'));
+    const line = range.getBoundingClientRect();
+    const dot = document.querySelector('.note-dot')?.getBoundingClientRect();
+    return !!dot && dot.top >= line.top - 2 && dot.top <= line.bottom;
+  });
+  await eventually(aligned, true, 'initial dot');
+  for (const enabled of [true, false]) {
+    await page.click('#settingsButton');
+    await page.setChecked('#typewriterToggle', enabled);
+    await page.click('#preferencesClose');
+    await eventually(aligned, true, 'dot follows typewriter padding ' + enabled);
+  }
+  await expectIndicator(page, 'Saved');
+});

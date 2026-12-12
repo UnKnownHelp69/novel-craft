@@ -138,7 +138,12 @@ export function init() {
       btn.setAttribute('aria-expanded', panel.offsetWidth > 0);
     };
   }
-  new ResizeObserver(() => { scheduleNotesRender(); scheduleTypewriter(); }).observe($('#editorWrap'));
+  // Typewriter mode changes the padding without resizing the content box.
+  // Margin dots are positioned relative to the outside of that padding.
+  new ResizeObserver(() => {
+    scheduleNotesRender();
+    scheduleTypewriter();
+  }).observe($('#editorWrap'), { box: 'border-box' });
   $('#btnFocus').addEventListener('click', () => setFocus(!focusMode));
   $('#exitFocus').addEventListener('click', () => setFocus(false));
   $('#exitFocus').addEventListener('mousedown', e => e.preventDefault());   // the caret stays where it was
