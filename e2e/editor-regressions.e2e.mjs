@@ -14,7 +14,7 @@ test.after(async () => {
   await server?.close();
 });
 
-async function openScene(t, content, notes = []) {
+async function openTestBook(t, book) {
   const page = await browser.newPage({ locale: 'en-US' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -23,10 +23,14 @@ async function openScene(t, content, notes = []) {
     assert.deepEqual(errors, []);
   });
   await page.goto(server.url);
-  await openNovel(page, await writeTempNovel('draft.novel', {
-    title: 'Novel', chapters: [{ title: 'Chapter', scenes: [{ title: 'Scene', content, notes }] }]
-  }));
+  await openNovel(page, await writeTempNovel('draft.novel', book));
   return page;
+}
+
+function openScene(t, content, notes = []) {
+  return openTestBook(t, {
+    title: 'Novel', chapters: [{ title: 'Chapter', scenes: [{ title: 'Scene', content, notes }] }]
+  });
 }
 
 async function saveScene(page) {
@@ -91,6 +95,16 @@ test('deleting the only space between differently formatted words must prompt to
   assert.equal(await page.textContent('#saveIndicator'), 'Unsaved');
   await page.keyboard.press('Control+z');
   assert.equal(await page.textContent('#editor'), 'Над рекой');
+});
+
+test('reading temporarily hides editor highlights and restores them on close', async t => {
+  const page = await openScene(t, '<p>МостРека</p>', [river]);
+  assert.equal(await page.evaluate(() => CSS.highlights.has('note-fix')), true);
+  await page.click('#navReader');
+  assert.equal(await page.evaluate(() => CSS.highlights.has('note-fix')), false);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => CSS.highlights.has('note-fix'));
+  assert.equal(await page.evaluate(() => String([...CSS.highlights.get('note-fix')][0])), 'Река');
 });
 
 test('a replaced phrase loses its highlight and regains it on undo', async t => {
@@ -176,7 +190,7 @@ test('one continuous selection can remove several separate quotes without touchi
   assert.equal(await page.textContent('#editor'), 'LeftandRightKeep');
 });
 
-test('hold beyond the right resize limit to collapse, restore by button, reveal the scene hint on hover', async t => {
+test('hold beyond the left resize limit to collapse, restore by button, reveal the scene hint on hover', async t => {
   const page = await openScene(t, '<p>Text</p>');
   const grip = page.locator('#leftPanel .panel-grip');
   const box = await grip.boundingBox();
@@ -184,10 +198,13 @@ test('hold beyond the right resize limit to collapse, restore by button, reveal 
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 420, y, { steps: 4 });
+  await page.waitForTimeout(500);
+  assert.ok(await grip.isVisible(), 'enlarging the panel never collapses it');
+  await page.mouse.move(36, y);
   await page.mouse.move(x, y);
-  await page.waitForTimeout(550);
-  assert.ok(await grip.isVisible());
-  await page.mouse.move(x + 420, y, { steps: 4 });
+  await page.waitForTimeout(300);
+  assert.ok(await grip.isVisible(), 'returning before the timeout cancels collapse');
+  await page.mouse.move(36, y, { steps: 4 });
   await grip.waitFor({ state: 'hidden', timeout: 2500 });
   await page.mouse.up();
   await page.mouse.move(x, y);
@@ -241,6 +258,7 @@ test('restore only one changed fragment from a saved scene and undo it', async t
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await page.click('#sceneVersions');
+  assert.deepEqual(await page.locator('#versions .diff-pair').first().locator('.version-text').allTextContents(), ['New', 'Old']);
   await page.click('#restorePart0', { timeout: 3000 });
   assert.equal(await page.textContent('#editor'), 'OldStayChanged');
   await page.keyboard.press('Control+z');
@@ -304,4 +322,111 @@ test('TXT import recognises chapter numbers, scene separators and literal markup
   assert.equal(await page.textContent('#editor'), '<i>Текст</i>');
   assert.equal(await page.locator('#editor i').count(), 0);
   assert.equal(await page.textContent('#saveIndicator'), 'Unsaved');
+});
+
+test('a double hyphen becomes a dash by default, with separate undo and literal Markdown', async t => {
+  const page = await openScene(t, '<p>А</p>');
+  await page.focus('#editor');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('-');
+  assert.equal(await page.textContent('#editor'), 'А-');
+  await page.keyboard.type('-');
+  assert.equal(await page.textContent('#editor'), 'А—');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor'), 'А--');
+  await page.click('#btnMarkdownMode');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('--');
+  assert.equal(await page.inputValue('#mdEditor'), 'А----');
+});
+
+test('right inspector collapses toward the right edge and restores its previous width', async t => {
+  const page = await openScene(t, '<p>Text</p>');
+  const grip = page.locator('#rightPanel .panel-grip');
+  const box = await grip.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 400, y);
+  await page.waitForTimeout(300);
+  assert.ok(await grip.isVisible());
+  await page.mouse.move(page.viewportSize().width - 10, y);
+  await grip.waitFor({ state: 'hidden', timeout: 2200 });
+  await page.mouse.up();
+  await page.click('#toggleRight');
+  assert.ok(Math.abs((await grip.boundingBox()).x - box.x) < 2);
+});
+
+function story(t) {
+  return openTestBook(t, {
+    title: 'Book', characters: [{ name: 'Anna', id: 'a' }], chapters: [
+      { title: 'First', scenes: [{ id: 'a1', title: 'Night', storyDate: '2024-07-08', storyTime: '22:30',
+        content: '<p>Home</p>' }] },
+      { title: 'Second', scenes: [{ id: 'b1', title: 'Dawn', povCharacter: 'a', storyDate: '2024-07-08',
+        timeOfDay: 'dawn', content: '<p>🌊 Down <b>down</b> river.</p>' }] }
+    ]
+  });
+}
+
+test('timeline filters, edits dates, persists changes and leaves chapter order intact', async t => {
+  const page = await story(t);
+  await page.click('#navTimeline');
+  const titles = () => page.locator('#timeline .time-info strong').allTextContents();
+  assert.deepEqual(await titles(), ['Dawn', 'Night']);
+  await page.selectOption('#timelinePov', 'a');
+  assert.deepEqual(await titles(), ['Dawn']);
+  await page.selectOption('#timelinePov', '');
+  await page.locator('#timeline .time-row .icon-btn').first().click();
+  await page.fill('#timeline input[type=date]', '2024-07-09');
+  await page.click('#timeline .when-form .primary');
+  assert.deepEqual(await titles(), ['Night', 'Dawn']);
+  await page.locator('.time-entry').last().click();
+  assert.equal(await page.inputValue('#storyDate'), '2024-07-09');
+  await page.fill('#storyTime', '05:40');
+  await page.keyboard.press('Tab');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  const data = JSON.parse(await readFile(await file.path(), 'utf8'));
+  assert.deepEqual(data.chapters.map(c => c.title), ['First', 'Second']);
+  assert.equal(data.chapters[1].scenes[0].storyTime, '05:40');
+  assert.equal(data.chapters[1].scenes[0].storyDate, '2024-07-09');
+});
+
+test('book analysis selects a repeated word pair across inline formatting in another chapter', async t => {
+  const page = await story(t);
+  await page.click('#navAnalysis');
+  assert.equal(await page.locator('.analysis-hit').count(), 0);
+  await page.selectOption('#analysisScope', 'book');
+  await page.click('.analysis-hit');
+  assert.equal(await page.evaluate(() => getSelection().toString()), 'Down down');
+  assert.equal(await page.textContent('#editor b'), 'down');
+  assert.equal(await page.textContent('#saveIndicator'), 'Saved');
+});
+
+test('reading stays read-only and has independent navigation, font size and return to editor', async t => {
+  const page = await story(t);
+  await page.click('#navReader');
+  assert.equal(await page.textContent('#reader h1'), 'Night');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('ignored');
+  assert.equal(await page.textContent('#reader .reading-text'), '🌊 Down down river.');
+  await page.click('#reader .read-size button:last-child');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.textContent('#editor'), 'Home');
+  await page.click('#navReader');
+  assert.equal(await page.locator('#reader article').evaluate(el => el.style.fontSize), '24px');
+  await page.selectOption('#readerScene', '1');
+  await page.click('#readerEdit');
+  assert.equal(await page.textContent('#editor b'), 'down');
+  assert.equal(await page.textContent('#saveIndicator'), 'Saved');
+});
+
+test('Graphite is the default and an explicit theme survives a reload', async t => {
+  const page = await openScene(t, '<p>Ink</p>');
+  const theme = () => page.getAttribute('html', 'data-theme');
+  assert.equal(await theme(), 'graphite');
+  await page.click('#settingsButton');
+  await page.click('#themeChoices [data-id=rose]');
+  await page.reload();
+  await page.waitForSelector('#esOpen');
+  assert.equal(await theme(), 'rose');
 });

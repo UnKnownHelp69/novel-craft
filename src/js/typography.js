@@ -36,7 +36,9 @@ function replace(run, edit, live = false) {
 // the correction separately. Paste, IME composition and Markdown stay literal.
 function onInput(event) {
   if (event.inputType !== 'insertText' || event.isComposing || mdMode ||
-      novel?.settings.smartType !== true || event.data?.length !== 1) return;
+      !novel || event.data?.length !== 1) return;
+  const smart = novel.settings.smartType === true;
+  if (!smart && event.data !== '-') return;
   const sel = getSelection(), node = sel.focusNode;
   if (!sel.isCollapsed || node?.nodeType !== 3 || !editor.contains(node)) return;
   // The browser turns its trailing NBSP back into a space as the next
@@ -61,6 +63,12 @@ function onInput(event) {
     if (!current) continue;
     const end = current.start + sel.focusOffset;
     const left = run.text.slice(0, end);
+    // The two-key dash works independently of the optional typography pass.
+    // Reuse the same history boundary, so one Undo brings back both hyphens.
+    if (!smart) {
+      if (left.endsWith('--')) replace(run, { index: end - 2, length: 2, value: '—' }, true);
+      return;
+    }
     const language = novel.settings.language || (/[а-яё]/i.test(left) ? 'ru' : /[a-z]/i.test(left) ? 'en' : resolveLanguage(novel));
     const edit = typographyChanges(left, language).at(-1);
     if (edit && edit.index + edit.length === end) replace(run, edit, true);

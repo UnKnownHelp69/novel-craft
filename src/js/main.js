@@ -1,3 +1,4 @@
+import { init as initViews } from './views.js';
 import { init as initTypography } from './typography.js';
 import { init as initVersions } from './versions.js';
 import { init as initImport } from './import.js';
@@ -100,5 +101,6 @@ initLibrary();
 initImport();
 initVersions();
 initCommands();
+initViews();
 // The update check waits for startup, so its toast never competes with the recovery prompt.
 startup().then(autoCheckForUpdates);

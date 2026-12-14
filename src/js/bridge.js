@@ -23,7 +23,11 @@ export async function shieldedInvoke(cmd, args) {
 
 export function init() {
   document.addEventListener('keydown', e => {
-    if (document.querySelector("dialog[open]")) { e.stopImmediatePropagation(); return; }
+    if (document.querySelector("dialog[open]")) {
+      // Book dialogs handle their own keyboard controls and stop bubbling.
+      if (!e.target.closest?.('dialog.book-dialog')) e.stopImmediatePropagation();
+      return;
+    }
     if (nativeDialogOpen) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 }

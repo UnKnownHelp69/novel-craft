@@ -20,7 +20,7 @@ npm run test:desktop  # desktop suite (e2e/desktop.e2e.mjs): the built app via t
 npm run dev        # tauri dev — run the app with a live-reloaded static frontend
 npm run serve      # the frontend alone in a browser (no backend) at http://127.0.0.1:1420
 npm run build      # tauri build — produce native binary + installers
-npm run icons      # regenerate src-tauri/icons from assets/app-icon.png
+npm run icons      # regenerate src-tauri/icons from assets/app-icon.svg
 npm run fonts      # restage the offline editor fonts from the installed packages
 ```
 
@@ -52,7 +52,7 @@ src-tauri/               Rust backend
   src/tests.rs           cargo test: file-access allowlist, atomic writes
   tauri.conf.json        Window (frameless: decorations=false), bundle, withGlobalTauri
   capabilities/default.json  Permission grants for the main window
-assets/app-icon.png      Source icon (regenerate the set with `npm run icons`)
+assets/app-icon.svg      Source icon (regenerate the set with `npm run icons`)
 scripts/                 Node helpers: serve.mjs, make-icon.mjs, fetch-fonts.mjs
 ```
 

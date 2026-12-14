@@ -435,3 +435,25 @@ test('a recovered snapshot cannot silently overwrite a newer disk revision', { s
   assert.equal(await exec('return !!document.querySelector("dialog[open] #conflictCopy")'), true);
   assert.equal(readFileSync(CRAFTED, 'utf8'), smallNovel('Updated on disk'));
 });
+
+test('desktop reading, timeline and analysis use the open book without editing its text', { skip }, async () => {
+  await startApp();
+  const result = await exec(`
+    const el = id => document.getElementById(id);
+    if (!el('modalOverlay').classList.contains('hidden')) el('modalCancel').click();
+    const book = app.newNovel('Islands');
+    const scene = book.chapters[0].scenes[0];
+    Object.assign(scene, { storyDate: '1901-10-10', storyTime: '15:30', content: '<p>Sea <b>sea</b>.</p>' });
+    app.setCurrentNovel(book, null);
+    el('navTimeline').click();
+    const label = document.querySelector('.time-label').textContent;
+    el('timelineClose').click();
+    el('navReader').click();
+    const text = document.querySelector('.reading-text').textContent;
+    const readOnly = !document.querySelector('.reading-text').isContentEditable;
+    el('readerClose').click();
+    el('navAnalysis').click();
+    document.querySelector('.analysis-hit').click();
+    return { label, readOnly, text, selected: getSelection().toString(), dirty: app.dirty };`);
+  assert.deepEqual(result, { label: '15:30', readOnly: true, text: 'Sea sea.', selected: 'Sea sea', dirty: false });
+});

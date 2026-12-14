@@ -1,3 +1,4 @@
+import { validDate, validTime } from './lib/timeline.js';
 import { hideCtx } from './context-menu.js';
 import { icon } from './icons.js';
 import { beginBrowserBook, browserFileName, lastScene, rememberBook, renderLibrary } from './library.js';
@@ -207,6 +208,8 @@ function migrateNovel(d) {
     if (s.location === undefined) s.location = null;
     s.timeOfDay = s.timeOfDay || 'unknown';
     s.status = s.status || 'draft';
+    if (!validDate(s.storyDate)) delete s.storyDate;
+    if (!validTime(s.storyTime)) delete s.storyTime;
     if ('versions' in s) {
       s.versions = records(s.versions).filter(v => typeof v.content === 'string').map(v => ({
         name: typeof v.name === 'string' ? v.name : '',
@@ -303,6 +306,8 @@ function sanitizeNovelHTML(n) {
 /* Put a loaded novel object into the UI as the current file. */
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
+  // An OS file-open event can arrive while a view still refers to the previous book.
+  for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) dialog.close();
   if (novel && dirty) clearBackup();
   hideCtx();
   if (corkboardOpen) closeCorkboard();

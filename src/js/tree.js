@@ -423,6 +423,8 @@ export function updateSceneMeta() {
   }));
   $('#synopsis').value = s.synopsis || '';
   $('#sceneTarget').value = s.target || '';
+  $('#storyDate').value = s.storyDate || '';
+  $('#storyTime').value = s.storyTime || '';
   const date = value => fmtDate(value, { day: 'numeric', month: 'short' });
   $('#sceneDates').textContent = t('studio.dates', { start: date(s.createdAt), end: date(s.modifiedAt) });
   const lang = novel.settings.language || detectLanguage({ chapters: [{ scenes: [s] }] }) || locale;
@@ -437,7 +439,7 @@ function bindSceneMeta() {
     if (!scene || scene[key] === val) return;
     scene[key] = val;
     scene.modifiedAt = new Date().toISOString();
-    if (key === 'synopsis' || key === 'target') {
+    if (['synopsis', 'target', 'storyDate', 'storyTime'].includes(key)) {
       if (key === 'target') updateCounters();
       markDirty(scene);
     } else {
@@ -451,6 +453,11 @@ function bindSceneMeta() {
     for (const el of $$('#meta' + id + ',#side' + id)) el.onchange = () => set(key, el.value || null);
   }
   $('#synopsis').oninput = e => set('synopsis', e.target.value);
+  for (const key of ['storyDate', 'storyTime']) {
+    const field = $('#' + key);
+    field.onchange = () => { if (field.validity.valid) set(key, field.value); };
+    field.onblur = () => { field.value = currentScene()?.[key] || ''; };
+  }
   $('#sceneTarget').oninput = e => {
     if (e.target.validity.valid && Number.isSafeInteger(+e.target.value)) set('target', +e.target.value);
   };

@@ -33,6 +33,9 @@ function actions() {
     ['common.save', 'Ctrl S', click('btnSave')],
     ['ui.topbar.saveAs', 'Ctrl Shift S', click('btnSaveAs')],
     ['versions.title', '', click('sceneVersions')],
+    ['timeline.title', '', click('navTimeline')],
+    ['analysis.title', '', click('navAnalysis')],
+    ['reader.title', '', click('navReader')],
     ['type.title', '', click('fixTypography')],
     ['ui.topbar.compile', '', click('btnCompile')],
     ['studio.manuscript', '', () => { manuscript(); $('#corkBack').click(); }],
@@ -60,7 +63,7 @@ function actions() {
   return items.sort((a, b) => rank(a) - rank(b));
 }
 
-function goTo(scene, hit) {
+export function goTo(scene, hit) {
   manuscript();
   if (mdMode && hit) toggleMarkdownMode();
   selectScene(scene.id);

@@ -102,7 +102,7 @@ function resizable(panel, side) {
   grip.onpointermove = e => {
     if (drag?.id !== e.pointerId) return;
     const requested = drag.width + direction * (e.clientX - drag.start);
-    const beyond = side === 'Left' && requested > max() + 24;
+    const beyond = requested < min - 24;
     apply(requested);
     if (!beyond) {
       clearTimeout(drag.collapse);
@@ -111,7 +111,7 @@ function resizable(panel, side) {
       drag.collapse = setTimeout(() => {
         finish(false); // restore the last comfortable width for the toolbar button
         if (panel.offsetWidth) $('#toggle' + side).click();
-      }, 450);
+      }, 225);
     }
   };
   grip.onpointerup = e => { if (drag?.id === e.pointerId) finish(true); };

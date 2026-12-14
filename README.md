@@ -62,13 +62,33 @@ that pops up.
 optional Markdown mode. Focus mode hides everything but the page. Text pasted from Word or a web
 page keeps its formatting. Select text to show the floating toolbar. Enable typewriter mode
 in Settings to centre the caret and dim surrounding paragraphs in the visual editor.
-Gold, Forest, Tide, Rose and Graphite each have light, dark and system modes. The button above Settings
+New installations start in dark Graphite. Graphite, Gold, Forest, Tide and Rose each have
+light, dark and system modes. The button above Settings
 switches between light and dark. Column width, line spacing and indents are local preferences.
 
 Press **Enter** to leave a quotation or **Shift+Enter** to continue it. Select any part
 of a quoted line and click the quote button again to remove quoting from the touched lines.
-To hide the manuscript tree, drag its divider right past its limit and hold briefly.
+To hide a side panel, drag its divider toward the nearest window edge past the minimum width and hold for 225 ms.
 Use the top bar button to bring it back.
+
+**Timeline.** Set a story date and optional time in the Scene tab, or use the pencil in
+Timeline. Filter by point of view and location. Switch between story and manuscript order
+without moving a single scene. On the same day, scenes without clock times use their time
+of day. Undated scenes stay together at the end in chronological view.
+
+![Timeline in Graphite](docs/screenshots/timeline.png)
+
+**Text analysis.** Check one scene, a chapter or the full novel for consecutive repetitions,
+frequent words and sentences over 30 words. Select a result to jump to the passage.
+Counts ignore case. Sentence boundaries use punctuation and paragraph breaks, so
+abbreviations and dialogue can affect the totals.
+
+**Reading mode.** Open the book icon to read the current scene without editing it.
+Use the contents menu or the left and right arrow keys to change scenes. Adjust the
+reading size independently of the editor. Press Esc to return to your original position
+or **Edit scene** to work on the page you are reading.
+
+![Reading mode in Graphite](docs/screenshots/reader.png)
 
 **Scene history.** Open the Scene tab to name a version or restore a changed passage.
 NovelCraft keeps up to ten automatic versions per scene in the `.novel` file, capturing
@@ -77,7 +97,8 @@ Restoring text keeps current scene metadata and supports Undo.
 
 **Typography.** Turn on smart typography for the current novel in Settings, or choose
 **Review typography** to preview a one-time pass. Live corrections have their own undo
-step and skip Markdown, paste and text composition.
+step and skip Markdown, paste and text composition. Typing two hyphens in the visual editor
+inserts an em dash even with smart typography off. Undo once to keep the two hyphens.
 
 **Search and commands.** Find commands, scenes, people, places or manuscript text with
 `Ctrl+K`. Use Find to match case or whole words in one scene or the entire novel.
@@ -99,7 +120,7 @@ double-click a synopsis to edit it or double-click a title to open the scene. Es
 editing or cancels an active drag.
 Switch to Outline for a table with editable metadata, chapter summaries and a Markdown download.
 
-![Corkboard](docs/screenshots/corkboard.png)
+![Corkboard in Rose](docs/screenshots/corkboard.png)
 
 **Characters, places and peoples.** Keep a profile for every character, location and race. The
 **character graph** shows who is related to whom — family, friends, rivals, love — and the
@@ -111,7 +132,7 @@ file picker ask before downloading.
 
 ![Character graph](docs/screenshots/graph.png)
 
-![World map](docs/screenshots/map.png)
+![World map in Forest](docs/screenshots/map.png)
 
 **Compile the book.** Choose the scenes and their order, add part titles and section breaks, a
 title page and a table of contents, then export **PDF, EPUB (e-readers), DOCX (Word), FB2, HTML or
