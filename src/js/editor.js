@@ -94,6 +94,7 @@ export function toggleMarkdownMode() {
   finishTyping();
   setLoadingContent(true);   // switching views is not an edit
   if (!mdMode) {
+    document.dispatchEvent(new Event('singleeditor'));
     // visual -> markdown
     s.content = editor.innerHTML;
     mdEditor.value = sourceForScene(s);
