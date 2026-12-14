@@ -1,3 +1,4 @@
+import { characters, inUnit } from './lib/volume.js';
 /* The Compile dialog: what goes into the book, in what order, with which settings and
    presets. compile-export.js turns the result into documents. */
 import { $, $$ } from './dom.js';
@@ -136,8 +137,14 @@ function renderCompOrder() {
   });
 }
 function updateCompTotals() {
-  let words = 0;
-  comp.items.forEach(it => { if (it.type === 'scene') { const f = findScene(it.sceneId); if (f) words += f.scene.wordCount || 0; } });
+  let words = 0, chars = 0;
+  for (const item of comp.items) {
+    const found = item.type === 'scene' && findScene(item.sceneId);
+    if (!found) continue;
+    words += found.scene.wordCount || 0;
+    chars += characters(found.scene);
+  }
+  $('#compVolume').textContent = t('volume.summary', { chars: fmtNumber(chars), sheets: fmtNumber(inUnit(chars, 'sheets')) });
   $('#compTotal').textContent = t('compile.totalWords', { n: words, count: fmtNumber(words) });
   const pages = Math.max(1, Math.round(words / 300));   // ~300 words per manuscript page
   $('#compPages').textContent = t('compile.pages', { n: pages, count: fmtNumber(pages) });
@@ -244,6 +251,12 @@ function renderCompSettings() {
      <label class="field-label">${L('compile.author')}</label><input type="text" class="control" data-cs="author" value="${escAttr(s.author || '')}">
      <label class="field-label">${L('compile.date')}</label><input type="text" class="control" data-cs="dateText" value="${escAttr(s.dateText || '')}" placeholder="${escAttr(t('compile.datePlaceholder'))}">
 
+     <div class="cs-group">FictionBook 2</div>
+     <label class="field-label" for="compAnnotation">${L('fb2.annotation')}</label>
+     <textarea id="compAnnotation" class="control" data-cs="annotation" rows="3">${esc(String(s.annotation || ''))}</textarea>
+     <label class="field-label" for="compCover">${L('fb2.cover')}</label>
+     <input type="file" id="compCover" accept="image/png,image/jpeg">
+     <button id="clearCover" class="tbtn" ${comp.cover ? '' : 'hidden'}>${L('fb2.remove')}</button>
      <div class="cs-group">${L('compile.groupToc')}</div>
      <label class="toggle-row"><input type="checkbox" data-cs="toc"${s.toc ? ' checked' : ''}> <span>${L('compile.includeToc')}</span></label>
      <label class="field-label">${L('compile.tocDepth')}</label>
@@ -258,6 +271,29 @@ function renderCompSettings() {
      </div>
      <label class="field-label">${L('compile.pageNumbering')}</label>
      <select class="control" data-cs="pageNumber">${opts([['none', 'compile.none'], ['center', 'compile.pageNumCenter'], ['right', 'compile.pageNumRight']], s.pageNumber)}</select>`;
+  const target = comp;
+  $('#compCover').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) {
+      e.target.value = '';
+      toast(t('fb2.invalid'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (target !== comp) return;
+      comp.cover = reader.result;
+      $('#clearCover').hidden = false;
+    };
+    reader.onerror = () => toast(t('fb2.invalid'));
+    reader.readAsDataURL(file);
+  };
+  $('#clearCover').onclick = () => {
+    delete comp.cover;
+    $('#compCover').value = '';
+    $('#clearCover').hidden = true;
+  };
   host.querySelectorAll('[data-cs]').forEach(el => {
     const key = el.dataset.cs;
     const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';

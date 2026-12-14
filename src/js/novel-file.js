@@ -66,6 +66,7 @@ export function refreshUI(sceneId = null) {
     setCurrentChapterId(null);
     setCurrentSceneId(null);
   }
+  $('#smartType').checked = novel?.settings.smartType === true;
   loadSceneIntoEditor();
   renderTree();
   renderEntities('characters');
@@ -124,6 +125,9 @@ function migrateNovel(d) {
   n.settings = { ...base.settings, ...(d.settings || {}) };
   const prefs = n.settings;
   if (!Number.isSafeInteger(prefs.wordGoal) || prefs.wordGoal <= 0) prefs.wordGoal = 80000;
+  if (typeof prefs.language !== 'string') prefs.language = null;
+  if (!['words', 'chars', 'sheets'].includes(prefs.goalUnit)) delete prefs.goalUnit;
+  if (!Number.isSafeInteger(prefs.characterGoal) || prefs.characterGoal < 1) delete prefs.characterGoal;
   if (!Number.isSafeInteger(prefs.dailyTarget) || prefs.dailyTarget < 0) prefs.dailyTarget = 0;
   prefs.daysOff = Array.from({ length: 7 }, (_, i) => i).filter(i => Array.isArray(prefs.daysOff) && prefs.daysOff.includes(i));
   prefs.history = Object.fromEntries(Object.entries(prefs.history || {}).filter(([day, count]) =>
@@ -203,6 +207,13 @@ function migrateNovel(d) {
     if (s.location === undefined) s.location = null;
     s.timeOfDay = s.timeOfDay || 'unknown';
     s.status = s.status || 'draft';
+    if ('versions' in s) {
+      s.versions = records(s.versions).filter(v => typeof v.content === 'string').map(v => ({
+        name: typeof v.name === 'string' ? v.name : '',
+        at: typeof v.at === 'string' && Number.isFinite(Date.parse(v.at)) ? v.at : '',
+        content: v.content, markdownContent: typeof v.markdownContent === 'string' ? v.markdownContent : ''
+      }));
+    }
     s.notes = records(s.notes);
     s.notes.forEach(normNote);
     s.createdAt = s.createdAt || nowISO();
@@ -277,6 +288,11 @@ function sanitizeNovelHTML(n) {
     const root = parseInert(sc.content);
     sanitizeChildren(root);
     sc.content = root.innerHTML;
+    for (const version of sc.versions || []) {
+      const archived = parseInert(version.content);
+      sanitizeChildren(archived);
+      version.content = archived.innerHTML;
+    }
     // Every scene is recounted: a stored count is only a cache, and the file may have been
     // written by a version that counted words by other rules.
     sc.wordCount = countWords(textFromNode(root));

@@ -39,7 +39,7 @@ export function applyTypewriter(on) {
 function nativeMenuLabels() {
   return {
     file: t('nativeMenu.file'), edit: t('nativeMenu.edit'), view: t('nativeMenu.view'), help: t('nativeMenu.help'),
-    new: t('nativeMenu.new'), open: t('nativeMenu.open'), open_recent: t('nativeMenu.openRecent'),
+    new: t('nativeMenu.new'), open: t('nativeMenu.open'), import: t('import.title'), open_recent: t('nativeMenu.openRecent'),
     recent_none: t('nativeMenu.recentNone'), save: t('nativeMenu.save'), save_as: t('nativeMenu.saveAs'),
     restore_backup: t('nativeMenu.restoreBackup'), compile: t('nativeMenu.compile'),
     export_txt: t('nativeMenu.exportTxt'), export_html: t('nativeMenu.exportHtml'), export_md: t('nativeMenu.exportMd'),

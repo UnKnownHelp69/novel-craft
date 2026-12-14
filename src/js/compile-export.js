@@ -1,3 +1,4 @@
+import { buildFb2 } from './lib/fb2.js';
 /* Building the compiled book: the preview, HTML and TXT, and the PDF, EPUB and DOCX
    exporters. Their format builders, which need no DOM, live in lib/. */
 import { doExport } from './export.js';
@@ -203,6 +204,16 @@ export async function doCompExport(kind) {
   if (kind === 'txt') return await saveTextFile(compFileName('txt'), compileTXT());
   if (kind === 'html') return await saveTextFile(compFileName('html'), compileHTML());
   if (kind === 'pdf') return await exportCompPDF();
+  if (kind === 'fb2') {
+    const settings = { ...comp.settings, titleText: comp.settings.titleText || novel.title, language: resolveLanguage(novel) };
+    const flow = buildFlow(comp.items, settings.sceneTitles === 'no' ? { ...settings, sceneTitles: 'chapters' } : settings, novel.chapters, findScene);
+    if (settings.sceneTitles === 'no') for (const item of flow) {
+      if (item.type === 'chapter') item.title = '';
+    }
+    const xml = buildFb2(flow, settings, html => htmlToBlocks(html, true),
+      { id: uuid(), date: new Date().toISOString().slice(0, 10), cover: comp.cover });
+    return saveTextFile(compFileName('fb2'), xml);
+  }
   if (kind === 'epub') return await exportCompEPUB();
   if (kind === 'docx') return await exportCompDOCX();
 }
@@ -441,22 +452,23 @@ function tocHTMLx(flow, lang) {
 }
 /* Walk structural containers recursively. Inline descendants share their parent's
    paragraph and carry their own emphasis. Table cells retain a tab between columns. */
-export function htmlToBlocks(html) {
+export function htmlToBlocks(html, images = false) {
   const blocks = [];
   let runs = [], tag = 'p';
   const flush = () => {
-    if (runs.some(r => r.text.trim() || r.text === '\n')) blocks.push({ tag, runs });
+    if (runs.some(r => r.image || r.text.trim() || r.text === '\n')) blocks.push({ tag, runs });
     runs = [];
   };
   function walk(node, b = false, i = false) {
     if (node.nodeType === 3) { runs.push({ text: node.data, b, i }); return; }
     const name = node.nodeName;
     if (name === 'BR') { runs.push({ text: '\n', b, i }); return; }
+    if (name === 'IMG' && images) { runs.push({ image: node.getAttribute('src') || '', text: '' }); return; }
     if (name === 'TR') {
       flush();
       Array.from(node.cells).forEach((cell, index) => {
         if (index) runs.push({ text: '\t' });
-        const cellBlocks = htmlToBlocks(cell.innerHTML);
+        const cellBlocks = htmlToBlocks(cell.innerHTML, images);
         cellBlocks.forEach((block, line) => {
           if (line) runs.push({ text: '\n' });
           runs.push(...block.runs);

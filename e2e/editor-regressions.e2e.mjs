@@ -106,3 +106,202 @@ test('a replaced phrase loses its highlight and regains it on undo', async t => 
   await page.keyboard.press('Control+z');
   assert.deepEqual(await highlighted(), ['Река']);
 });
+
+test('quote toggles on a partial selection and undo restores the exact content', async t => {
+  const page = await openScene(t, '<p>привет!</p>');
+  await page.evaluate(() => {
+    const node = document.querySelector('#editor p').firstChild;
+    document.querySelector('#editor').focus();
+    getSelection().setBaseAndExtent(node, 1, node, 2);
+  });
+  await page.click('#fmtQuote');
+  assert.equal(await page.textContent('#editor blockquote'), 'привет!');
+  await page.click('#fmtQuote');
+  assert.equal(await page.locator('#editor blockquote').count(), 0);
+  assert.equal(await page.textContent('#editor'), 'привет!');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor blockquote'), 'привет!');
+});
+
+test('unquote only lines touched, including one character on either end and soft breaks', async t => {
+  const page = await openScene(t, '<blockquote><p>First</p><p><i>Second<br>Third<br>Fourth</i></p><p>Last</p></blockquote>');
+  await page.evaluate(() => {
+    const i = document.querySelector('#editor i');
+    document.querySelector('#editor').focus();
+    getSelection().setBaseAndExtent(i.firstChild, 5, i.childNodes[2], 1);
+  });
+  await page.click('#fmtQuote');
+  assert.deepEqual(await page.locator('#editor blockquote').allTextContents(), ['First', 'FourthLast']);
+  assert.equal(await page.locator('#editor > p i').textContent(), 'SecondThird');
+  assert.equal(await page.textContent('#editor'), 'FirstSecondThirdFourthLast');
+  assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s/g,'')), 'dT');
+});
+
+test('Shift+Enter continues a quote and Enter exits without dragging emphasis along', async t => {
+  const page = await openScene(t, '<blockquote><p><i>Начало</i></p></blockquote>');
+  await page.focus('#editor');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.insertText('Вторая');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('Обычный');
+  assert.equal(await page.textContent('#editor blockquote'), 'НачалоВторая');
+  assert.equal(await page.textContent('#editor > p'), 'Обычный');
+  assert.equal(await page.locator('#editor > p i').count(), 0);
+});
+
+test('Enter in the middle of a quote preserves adjacent styles and later paragraphs', async t => {
+  const page = await openScene(t, '<blockquote><p><i>ab</i>cd</p><p>Next<br>Last</p></blockquote>');
+  await page.locator('#editor').evaluate(el => {
+    el.focus();
+    getSelection().collapse(el.querySelector('i').firstChild, 1);
+  });
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await page.locator('#editor blockquote').allTextContents(), ['a', 'NextLast']);
+  assert.equal(await page.innerHTML('#editor > p'), '<i>b</i>cd');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor'), 'abcdNextLast');
+  assert.equal(await page.locator('#editor blockquote').count(), 1);
+});
+
+test('one continuous selection can remove several separate quotes without touching its endpoint', async t => {
+  const page = await openScene(t, '<blockquote>Left</blockquote><p>and</p><blockquote>Right<p>Keep</p></blockquote>');
+  await page.locator('#editor').evaluate(el => {
+    el.focus();
+    getSelection().setBaseAndExtent(el.querySelector('blockquote').firstChild, 3,
+      el.querySelector('blockquote p').firstChild, 0);
+  });
+  await page.click('#fmtQuote');
+  assert.deepEqual(await page.locator('#editor blockquote').allTextContents(), ['Keep']);
+  assert.equal(await page.textContent('#editor'), 'LeftandRightKeep');
+});
+
+test('hold beyond the right resize limit to collapse, restore by button, reveal the scene hint on hover', async t => {
+  const page = await openScene(t, '<p>Text</p>');
+  const grip = page.locator('#leftPanel .panel-grip');
+  const box = await grip.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 420, y, { steps: 4 });
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(550);
+  assert.ok(await grip.isVisible());
+  await page.mouse.move(x + 420, y, { steps: 4 });
+  await grip.waitFor({ state: 'hidden', timeout: 2500 });
+  await page.mouse.up();
+  await page.mouse.move(x, y);
+  assert.ok(await grip.isHidden());
+  await page.click('#toggleLeft');
+  assert.ok(Math.abs((await grip.boundingBox()).x - box.x) < 2);
+  await page.hover('#sceneMeta');
+  await page.click('#metaHide');
+  await page.mouse.move(0, 0);
+  const hint = '#metaShow span';
+  await page.waitForFunction(s => getComputedStyle(document.querySelector(s)).opacity === '0', hint);
+  await page.hover('#metaShow');
+  await page.waitForFunction(s => getComputedStyle(document.querySelector(s)).opacity === '1', hint);
+  await page.click('#metaShow');
+  assert.ok(await page.isVisible('#sceneMeta'));
+});
+
+test('Markdown import previews the structure, appends in one undo step and exports FB2', async t => {
+  const page = await openScene(t, '<p>Original</p>');
+  const [dialog] = await Promise.all([page.waitForEvent('filechooser'),
+    page.evaluate(() => document.getElementById('btnImport').click())]);
+  await dialog.setFiles({ name: 'Sea.md', mimeType: 'text/markdown',
+    buffer: Buffer.from('# Sea\n## Dusk\n**Bright** & clear\n***\nMist\n# Dawn\nSun') });
+  await page.waitForSelector('#importNew');
+  assert.equal(await page.locator('#importDialog details').count(), 2);
+  await page.selectOption('#importSplit', 'single');
+  assert.equal(await page.locator('#importDialog details').count(), 1);
+  await page.selectOption('#importSplit', 'auto');
+  await page.click('#importAppend');
+  assert.equal(await page.locator('#chapterList .tree-chapter').count(), 3);
+  assert.equal(await page.textContent('#editor'), 'Bright & clear');
+  await page.click('#btnCompile');
+  await page.fill('#compAnnotation', 'A & B');
+  await page.click('#compExportBtn');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-comp-export=fb2]')]);
+  const xml = await readFile(await download.path(), 'utf8');
+  assert.match(xml, /<strong>Bright<\/strong> &amp; clear/);
+  assert.match(xml, /<annotation><p>A &amp; B<\/p><\/annotation>/);
+  assert.equal(await page.evaluate(text => new DOMParser().parseFromString(text, 'application/xml').documentElement.localName, xml), 'FictionBook');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('#chapterList .tree-chapter').count(), 1);
+  assert.equal(await page.textContent('#editor'), 'Original');
+});
+
+test('restore only one changed fragment from a saved scene and undo it', async t => {
+  const page = await openScene(t, '<p>Old</p><p>Stay</p><p>End</p>');
+  await page.locator('#editor').evaluate(el => {
+    el.querySelector('p').textContent = 'New';
+    el.lastChild.textContent = 'Changed';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.click('#sceneVersions');
+  await page.click('#restorePart0', { timeout: 3000 });
+  assert.equal(await page.textContent('#editor'), 'OldStayChanged');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor'), 'NewStayChanged');
+  await page.click('#sceneVersions');
+  await page.fill('#versions input[type=text], #versions input.control', 'Draft');
+  await page.click('#versionCreate');
+  await page.keyboard.press('Escape');
+  const scene = await saveScene(page);
+  assert.equal(scene.versions[0].name, 'Draft');
+  assert.match(scene.versions[1].content, /Old/);
+});
+
+test('typography preview waits for confirmation and is reversible', async t => {
+  const page = await openScene(t, '<p>He said <i>"yes..."</i></p>');
+  await page.evaluate(() => document.querySelector('#fixTypography').click());
+  assert.equal(await page.textContent('#editor'), 'He said "yes..."');
+  await page.click('#applyType');
+  assert.equal(await page.textContent('#editor i'), '“yes…”');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor i'), '"yes..."');
+});
+
+test('smart typing preserves dialogue spaces through subsequent input and leaves Markdown alone', async t => {
+  const page = await openScene(t, '<p>Иду в</p>');
+  await page.evaluate(() => document.getElementById('smartType').click());
+  await page.focus('#editor');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' лес - домой...');
+  assert.equal(await page.textContent('#editor'), 'Иду в\u00a0лес\u00a0— домой…');
+  await page.keyboard.press('Control+z');
+  assert.match(await page.textContent('#editor'), /домой\.\.\.$/);
+  await page.click('#btnMarkdownMode');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' -- "..."');
+  assert.match(await page.inputValue('#mdEditor'), / -- "\.\.\."$/);
+});
+
+test('scene and book totals count Unicode characters without paragraph breaks and share goal units', async t => {
+  const page = await openScene(t, '<p>А Б</p><p>𝄞</p>');
+  await page.click('#statsButton');
+  for (const id of ['statChars', 'chapterChars', 'novelChars']) assert.equal(await page.textContent('#' + id), '4');
+  await page.selectOption('#goalUnit', 'sheets');
+  await page.fill('#wordTarget', '1.5');
+  await page.keyboard.press('Tab');
+  await page.selectOption('#goalUnit', 'chars');
+  assert.equal(await page.inputValue('#wordTarget'), '60000');
+});
+
+test('TXT import recognises chapter numbers, scene separators and literal markup', async t => {
+  const page = await browser.newPage({ locale: 'en-US' });
+  t.after(() => page.close());
+  await page.goto(server.url);
+  const [dialog] = await Promise.all([page.waitForEvent('filechooser'), page.click('#esImport')]);
+  await dialog.setFiles({ name: 'Book.txt', mimeType: 'text/plain',
+    buffer: Buffer.from('Глава I\r\n<i>Текст</i>\r\n# # #\r\nСцена\r\nChapter 2\r\nFinal') });
+  await page.waitForSelector('#importNew');
+  assert.equal(await page.locator('#importDialog details').count(), 2);
+  assert.equal(await page.locator('#importDialog details > div').count(), 3);
+  await page.click('#importNew');
+  assert.equal(await page.textContent('#editor'), '<i>Текст</i>');
+  assert.equal(await page.locator('#editor i').count(), 0);
+  assert.equal(await page.textContent('#saveIndicator'), 'Unsaved');
+});

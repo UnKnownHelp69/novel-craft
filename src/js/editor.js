@@ -1,3 +1,4 @@
+import { exitQuote, removeSelectedQuotes } from './lib/quote.js';
 import { fmtNumber } from './i18n/index.js';
 /* The scene editor: input and paste handling, the formatting toolbar, markdown mode, and the
    document font and size. */
@@ -49,6 +50,11 @@ export function updateToolbarState() {
     $('#fmtItalic').classList.toggle('active', document.queryCommandState('italic'));
   } catch (_) {}
   // paragraph style from current block
+  const anchor = getSelection().anchorNode;
+  const element = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+  const quoted = !!element?.closest?.('blockquote');
+  $('#fmtQuote').classList.toggle('active', quoted);
+  $('#fmtQuote').setAttribute('aria-pressed', quoted);
   const block = currentBlockTag();
   const sel = $('#styleSelect');
   if (['H1', 'H2', 'H3'].includes(block)) sel.value = block;
@@ -173,7 +179,15 @@ function placeToolbar() {
 export function init() {
   $('#formatBar').onmousedown = e => { if (!e.target.closest('select')) e.preventDefault(); };
   $('#fmtNote').onclick = () => openAddNote();
-  $('#fmtQuote').onclick = () => exec('formatBlock', 'blockquote');
+  $('#fmtQuote').onclick = () => {
+    finishTyping();
+    rememberCaret();
+    if (removeSelectedQuotes(editor)) {
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      updateToolbarState();
+    } else exec('formatBlock', 'blockquote');
+    finishTyping();
+  };
   document.addEventListener('selectionchange', placeToolbar);
   document.addEventListener('focusin', placeToolbar);
   $('.editor-scroll').addEventListener('scroll', placeToolbar);
@@ -204,6 +218,11 @@ export function init() {
     else recordHistory(s);
   });
   editor.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      finishTyping();
+      rememberCaret();
+      if (exitQuote(editor, e)) { finishTyping(); return; }
+    }
     plainPasteRequested = (e.ctrlKey || e.metaKey) && e.shiftKey && shortcutKey(e) === 'v';
   });
   editor.addEventListener('keyup', () => { plainPasteRequested = false; });

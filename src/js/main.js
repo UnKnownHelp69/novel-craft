@@ -1,3 +1,6 @@
+import { init as initTypography } from './typography.js';
+import { init as initVersions } from './versions.js';
+import { init as initImport } from './import.js';
 import { init as initCommands } from './commands.js';
 /* Entry point: index.html loads this file as a module. Importing the other modules only
    declares things (and looks up elements); each module wires its event listeners in its
@@ -72,6 +75,7 @@ initAppearance();
 initTree();
 initNovelFile();
 initEditor();
+initTypography();
 initEntities();
 initPanels();
 initContextMenu();
@@ -93,6 +97,8 @@ initStudio();
 initScenePicker();
 initStatistics();
 initLibrary();
+initImport();
+initVersions();
 initCommands();
 // The update check waits for startup, so its toast never competes with the recovery prompt.
 startup().then(autoCheckForUpdates);

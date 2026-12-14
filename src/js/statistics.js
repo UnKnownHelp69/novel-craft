@@ -1,20 +1,21 @@
+import { SHEET, chapterChars, inUnit } from './lib/volume.js';
 import { $, $$ } from './dom.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
-import { currentScene } from './tree.js';
+import { currentScene, currentChapter } from './tree.js';
 import { dayKey, pace, streak } from './lib/progress.js';
 import { fmtDate, fmtNumber, t } from './i18n/index.js';
 import { updateCounters } from './panels.js';
 
-export function renderProgress(total, goal) {
+export function renderProgress({ count: total, goal, unit }) {
   const settings = novel.settings;
   const today = settings.history?.[dayKey()] || 0;
   const change = (today > 0 ? '+' : '') + fmtNumber(today);
   const daily = change + (settings.dailyTarget ? ' / ' + fmtNumber(settings.dailyTarget) : '');
   $('#dailyWords').textContent = daily;
   $('#dailyWords').classList.toggle('negative', today < 0);
-  $('#totalWords').textContent = fmtNumber(total);
-  $('#goalWords').textContent = fmtNumber(goal);
+  $('#totalWords').textContent = fmtNumber(inUnit(total, unit));
+  $('#goalWords').textContent = fmtNumber(inUnit(goal, unit)) + (unit === 'words' ? '' : ' ' + t(unit === 'chars' ? 'volume.charsShort' : 'volume.sheetsShort'));
   $('#streak').textContent = t('studio.streak', { n: streak(settings) });
   const scene = currentScene();
   const words = scene.wordCount;
@@ -23,14 +24,18 @@ export function renderProgress(total, goal) {
   $('#focusCount').textContent = t('cork.wordCount', { n: words }) + ' · ' + t('studio.today') + ' ' + change;
   $('#sceneProgress').style.width = (scene.target ? Math.min(100, words * 100 / scene.target) : 0) + '%';
   $('#sceneProgress').classList.toggle('done', !!scene.target && words >= scene.target);
-  if (!$('#statistics').classList.contains('hidden')) renderDetails(total);
+  if (!$('#statistics').classList.contains('hidden')) renderDetails(total, goal, unit);
 }
 
-function renderDetails(total) {
+function renderDetails(total, goal, unit) {
   const settings = novel.settings;
-  const perDay = pace(settings, total);
+  const chars = novel.chapters.reduce((n, ch) => n + chapterChars(ch), 0);
+  $('#chapterChars').textContent = fmtNumber(chapterChars(currentChapter()));
+  $('#novelChars').textContent = fmtNumber(chars);
+  $('#novelSheets').textContent = fmtNumber(inUnit(chars, 'sheets'));
+  const perDay = pace({ ...settings, wordGoal: goal }, total);
   $('#pace').textContent = perDay === null ? '' : isFinite(perDay)
-    ? t('studio.pace', { count: fmtNumber(perDay) }) : t('studio.noDays');
+    ? t(unit === 'words' ? 'studio.pace' : 'volume.pace', { count: fmtNumber(perDay) }) : t('studio.noDays');
   const chart = $('#dailyChart');
   chart.replaceChildren();
   const day = new Date();
@@ -54,11 +59,25 @@ function renderDetails(total) {
 }
 
 export function init() {
+  function showGoal() {
+    const settings = novel.settings;
+    const unit = settings.goalUnit || 'words';
+    $('#goalUnit').value = unit;
+    const input = $('#wordTarget');
+    input.step = input.min = unit === 'sheets' ? '0.001' : '1';
+    input.value = unit === 'words' ? settings.wordGoal : inUnit(settings.characterGoal || 400000, unit);
+  }
+  $('#goalUnit').onchange = e => {
+    novel.settings.goalUnit = e.target.value;
+    showGoal();
+    markDirty();
+    updateCounters();
+  };
   const show = () => {
     if (!novel) return;
     $('#statistics').classList.remove('hidden');
     const settings = novel.settings;
-    $('#wordTarget').value = settings.wordGoal;
+    showGoal();
     $('#dailyTarget').value = settings.dailyTarget || '';
     $('#deadline').value = settings.deadline || '';
     $('#daysOff').replaceChildren(t('studio.daysOff'));
@@ -80,8 +99,14 @@ export function init() {
   };
   $('#goalsButton').onclick = $('#statsButton').onclick = show;
   for (const input of $$('#statistics input')) input.onchange = () => {
-    const key = input.id === 'wordTarget' ? 'wordGoal' : input.id;
-    const value = input.type === 'date' ? input.value : Number(input.value);
+    const unit = novel.settings.goalUnit || 'words';
+    const key = input.id !== 'wordTarget' ? input.id : unit === 'words' ? 'wordGoal' : 'characterGoal';
+    let value = input.type === 'date' ? input.value : Number(input.value);
+    if (input.id === 'wordTarget' && unit === 'sheets') value = Math.round(value * SHEET);
+    if (input.id === 'wordTarget' && (!input.validity.valid || !Number.isSafeInteger(value) || value <= 0)) {
+      showGoal();
+      return;
+    }
     if (!input.validity.valid || (key === 'wordGoal' && value < 1)) {
       input.value = novel.settings[key] ?? '';
       return;

@@ -1,3 +1,4 @@
+import { goalMetrics, inUnit } from './lib/volume.js';
 import { loadPrefs, savePrefs } from './settings.js';
 import { renderProgress } from './statistics.js';
 import { scheduleNotesRender } from './notes.js';
@@ -15,21 +16,22 @@ import { fmtNumber, t } from './i18n/index.js';
 export let focusMode = false;
 
 export function updateCounters() {
-  const goal = novel ? (novel.settings.wordGoal || 80000) : 80000;
   const c = currentChapter();
   const chapWords = c ? chapterWordCount(c) : 0;
   const total = novel ? novel.chapters.reduce((s, x) => s + chapterWordCount(x), 0) : 0;
   // the character counts are for the scene in the editor, read live from whichever view is shown
-  const txt = stripHtml(currentScene()?.content || '');
+  const txt = stripHtml(currentScene()?.content || '').replace(/[\r\n]/g, '');
+  const chars = Array.from(txt).length;
   $('#statChapWords').textContent = $('#detailChap').textContent = fmtNumber(chapWords);
-  $('#sheets').textContent = fmtNumber(Math.round(txt.length / 400) / 100);
+  $('#sheets').textContent = fmtNumber(inUnit(chars, 'sheets'));
   $('#statTotalWords').textContent = $('#detailTotal').textContent = fmtNumber(total);
-  $('#statChars').textContent = txt.length;
-  $('#statCharsNs').textContent = txt.replace(/\s/g, '').length;
-  if (novel) renderProgress(total, goal);
-  const pct = Math.min(100, Math.round((total / goal) * 100));
+  $('#statChars').textContent = chars;
+  $('#statCharsNs').textContent = Array.from(txt.replace(/\s/g, '')).length;
+  const metrics = novel ? goalMetrics(novel, total) : { count: 0, goal: 80000 };
+  if (novel) renderProgress(metrics);
+  const pct = Math.min(100, Math.round((metrics.count / metrics.goal) * 100));
   $('#progressBar').style.width = pct + '%';
-  $('#goalLabel').textContent = t('panels.goalProgress', { pct, goal: fmtNumber(goal) });
+  $('#goalLabel').textContent = t('panels.goalProgress', { pct, goal: fmtNumber(inUnit(metrics.goal, metrics.unit)) });
 }
 
 /* ---- focus mode ---- */
@@ -81,6 +83,7 @@ function resizable(panel, side) {
   let drag;
   const finish = commit => {
     if (!drag) return;
+    clearTimeout(drag.collapse);
     if (!commit) panel.style.width = drag.original;
     else if (panel.style.width !== drag.original) persist();
     const id = drag.id;
@@ -97,7 +100,19 @@ function resizable(panel, side) {
     document.body.classList.add('resizing-panel');
   };
   grip.onpointermove = e => {
-    if (drag?.id === e.pointerId) apply(drag.width + direction * (e.clientX - drag.start));
+    if (drag?.id !== e.pointerId) return;
+    const requested = drag.width + direction * (e.clientX - drag.start);
+    const beyond = side === 'Left' && requested > max() + 24;
+    apply(requested);
+    if (!beyond) {
+      clearTimeout(drag.collapse);
+      drag.collapse = null;
+    } else if (!drag.collapse) {
+      drag.collapse = setTimeout(() => {
+        finish(false); // restore the last comfortable width for the toolbar button
+        if (panel.offsetWidth) $('#toggle' + side).click();
+      }, 450);
+    }
   };
   grip.onpointerup = e => { if (drag?.id === e.pointerId) finish(true); };
   grip.onlostpointercapture = grip.onpointercancel = () => finish(false);
@@ -119,6 +134,7 @@ function resizable(panel, side) {
 export function init() {
   $('#btnGoal').addEventListener('click', () => {
     if (!novel) return;
+    if (novel.settings.goalUnit && novel.settings.goalUnit !== 'words') { $('#statsButton').click(); return; }
     promptModal(t('panels.wordGoal'), t('panels.wordGoalPrompt'), String(novel.settings.wordGoal), v => {
       const n = parseInt(v, 10);
       if (n > 0 && n !== novel.settings.wordGoal) {

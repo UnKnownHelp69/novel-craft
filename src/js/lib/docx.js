@@ -30,6 +30,7 @@ export function docxP(runs, opts, settings) {
   if (s.indent === 'indent' && !opts.noIndent) ppr += '<w:ind w:firstLine="720"/>';
   const jc = opts.align === 'center' ? 'center' : (s.align === 'justify' ? 'both' : 'left');
   ppr += `<w:jc w:val="${jc}"/>`;
+  if (opts.level != null) ppr += '<w:outlineLvl w:val="' + opts.level + '"/>';
   let rs = '';
   (runs || []).forEach(r => {
     const segs = String(r.text == null ? '' : r.text).split('\n');
@@ -70,11 +71,11 @@ export function buildDocxBodyXml(flow, settings, htmlToBlocksFn) {
   let lastScene = false;
   flow.forEach(f => {
     if (f.type === 'part') { bodyXml += docxP([{ text: f.title, b: true }], { sz: 44, align: 'center', noIndent: true }, s); lastScene = false; }
-    else if (f.type === 'chapter') { bodyXml += docxP([{ text: f.title, b: true }], { sz: 34, align: 'center', noIndent: true }, s); lastScene = false; }
+    else if (f.type === 'chapter') { bodyXml += docxP([{ text: f.title, b: true }], { level: 0, sz: 34, align: 'center', noIndent: true }, s); lastScene = false; }
     else if (f.type === 'break') { bodyXml += docxP([{ text: sepText(s) || '* * *' }], { align: 'center', noIndent: true }, s); lastScene = false; }
     else {
       if (lastScene) bodyXml += docxP([{ text: sepText(s) || '' }], { align: 'center', noIndent: true }, s);
-      if (f.showTitle) bodyXml += docxP([{ text: f.title, b: true }], { sz: 26, noIndent: true }, s);
+      if (f.showTitle) bodyXml += docxP([{ text: f.title, b: true }], { level: 1, sz: 26, noIndent: true }, s);
       htmlToBlocksFn(f.html).forEach(bl => {
         const heading = bl.tag[0] === 'h';
         const sz = bl.tag === 'h1' ? 32 : bl.tag === 'h2' ? 28 : bl.tag === 'h3' ? 24 : null;
