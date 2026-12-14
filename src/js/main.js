@@ -64,7 +64,7 @@ async function startup() {
     try {
       const path = await invoke('get_last_file');
       if (path) await loadFromPath(path);
-    } catch (_) {}
+    } catch (error) { console.warn(error); }
   }
 }
 

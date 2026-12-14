@@ -476,6 +476,7 @@ export default {
   'autosave.recoverBody': 'Unsaved changes from a previous session were found. Restore them?',
   'autosave.recovered': 'Recovered',
   'autosave.recoveredUnsaved': 'Novel recovered. Use Save to choose where to keep it.',
+  'autosave.protected': 'The recovery copy could not be read. To protect it, new recovery copies are paused until restart. Save manually and check access to working.novel or browser storage.',
   'autosave.restoreFailed': 'Could not restore the backup. The saved data may be damaged.',
   'backups.bytes': '{n} B',
   'backups.kb': '{n} KB',

@@ -319,8 +319,8 @@ export function updateHighlights() {
     (byType[nt.typeId] = byType[nt.typeId] || []).push(r);
     if (nt.id === openNoteId) { activeRange = r; activeColor = getNoteType(nt.typeId).color; }
   });
-  Object.entries(byType).forEach(([tid, ranges]) => { try { CSS.highlights.set(cssHlName(tid), new Highlight(...ranges)); } catch (_) {} });
-  if (activeRange) { try { CSS.highlights.set('note-active', new Highlight(activeRange)); } catch (_) {} }
+  Object.entries(byType).forEach(([tid, ranges]) => { try { CSS.highlights.set(cssHlName(tid), new Highlight(...ranges)); } catch (error) { console.warn(error); } });
+  if (activeRange) { try { CSS.highlights.set('note-active', new Highlight(activeRange)); } catch (error) { console.warn(error); } }
   updateActiveHighlightStyle(activeColor);
 }
 

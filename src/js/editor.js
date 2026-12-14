@@ -48,7 +48,7 @@ export function updateToolbarState() {
   try {
     $('#fmtBold').classList.toggle('active', document.queryCommandState('bold'));
     $('#fmtItalic').classList.toggle('active', document.queryCommandState('italic'));
-  } catch (_) {}
+  } catch (error) { console.warn(error); }
   // paragraph style from current block
   const anchor = getSelection().anchorNode;
   const element = anchor?.nodeType === 3 ? anchor.parentElement : anchor;

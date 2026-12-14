@@ -1,10 +1,41 @@
+// Account for both HTML (including inline images) and Markdown, in UTF-8.
+// Snapshots are immutable. Reuse sizes across edits to avoid re-encoding a book.
+const sizes = new WeakMap();
+const encoder = new TextEncoder();
+const BOOK_LIMIT = 8 * 1024 * 1024;
+function bytes(item) {
+  if (!sizes.has(item)) sizes.set(item, encoder.encode(JSON.stringify(item)).length);
+  return sizes.get(item);
+}
+
+// Named restore points belong to the author and are never evicted.
+// Returns true if pruning reached outside the current scene (full undo snapshot).
+export function trimAutomaticHistory(book, limit = BOOK_LIMIT) {
+  const versions = [];
+  for (const chapter of book.chapters) for (const scene of chapter.scenes) {
+    for (const v of scene.versions || []) if (!v.name) versions.push({ scene, v });
+  }
+  let remaining = limit;
+  const affected = new Set(), discard = new Set();
+  versions.sort((a, b) => String(b.v.at).localeCompare(String(a.v.at)));
+  for (const { scene, v } of versions) {
+    const size = bytes(v);
+    if (size <= remaining) remaining -= size;
+    else { discard.add(v); affected.add(scene); }
+  }
+  for (const scene of affected) scene.versions = scene.versions.filter(v => !discard.has(v));
+  return affected.size > 0;
+}
+
 // Keep versions outside the editor's undo stack, in the scene itself. Never
 // copy a scene's own versions into a snapshot.
 export function checkpoint(scene, source, name = '') {
   if (!name && (!source.content || scene.versions?.some(v => v.content === source.content))) return;
   const item = { name, at: new Date().toISOString(), content: source.content, markdownContent: source.markdownContent || '' };
+  if (!name && bytes(item) > BOOK_LIMIT) return;
   let auto = 0;
   scene.versions = [item, ...(scene.versions || [])].filter(v => v.name || ++auto <= 10);
+  return true;
 }
 
 // Align unchanged blocks by longest common subsequence. For very long scenes,

@@ -2,7 +2,7 @@
 import { hasTauri, invoke } from './bridge.js';
 import { $ } from './dom.js';
 import { currentFilePath, fileRevision, dirty, novel } from './state.js';
-import { forgetSavedHistory } from './history.js';
+import { forgetSavedHistory, currentRevision, matchesWrite } from './history.js';
 import { markDirty } from './dirty.js';
 import { doSave, checkDisk } from './save.js';
 import {
@@ -12,15 +12,29 @@ import { confirmModal, toast } from './dialogs.js';
 import { t } from './i18n/index.js';
 
 const LS_KEY = 'novelcraft:autosave';
+let protectedCopy = false, lastBackup = null;
+function protectCopy(error) {
+  protectedCopy = true;
+  console.error('Recovery copy unavailable', error);
+  confirmModal(t('autosave.restoreFailed'), t('autosave.protected'), () => {});
+  return 'declined';
+}
 let backupFailed = false;   // show the quota toast once, not every 10s, until a backup succeeds again
 /* Crash-recovery copy of the unsaved state, separate from the .novel file and its backups:
    working.novel in the app config dir (desktop) or localStorage (browser, ~5 MB quota).
    It records the file path too, so checkRecovery() can reattach the novel to its file. */
 export function localBackup() {
+  if (protectedCopy) return;
   flushNovel();
+  const point = currentRevision();
+  if (point && lastBackup?.point === point && lastBackup.path === currentFilePath &&
+      lastBackup.revision === fileRevision && matchesWrite(point)) return;
+  const pending = { point, path: currentFilePath, revision: fileRevision };
+  lastBackup = pending;
   const payload = JSON.stringify({ ts: Date.now(), path: currentFilePath, revision: fileRevision, novel });
   if (hasTauri) {
     invoke('autosave', { content: payload }).then(() => { backupFailed = false; }).catch(e => {
+      if (lastBackup === pending) lastBackup = null;
       console.error(e);
       if (!backupFailed) toast(t('conflict.backupFailed'));
       backupFailed = true;
@@ -29,7 +43,9 @@ export function localBackup() {
     try {
       localStorage.setItem(LS_KEY, payload);
       backupFailed = false;
-    } catch (_) {
+    } catch (error) {
+      console.warn('Browser recovery storage', error);
+      lastBackup = null;
       if (!backupFailed) {
         toast(t('autosave.tooLarge'));
         backupFailed = true;
@@ -41,10 +57,12 @@ export function localBackup() {
    discarded). A leftover backup is older than the file, and restoring it would let the
    next autosave overwrite newer saved work with it. */
 export function clearBackup() {
+  if (protectedCopy) return;
+  lastBackup = null;
   if (hasTauri) {
     invoke('clear_autosave').catch(e => console.error(e));
   } else {
-    try { localStorage.removeItem(LS_KEY); } catch (_) {}
+    try { localStorage.removeItem(LS_KEY); } catch (error) { console.warn(error); }
   }
 }
 
@@ -57,12 +75,12 @@ export async function checkRecovery() {
   try {
     let raw = null;
     if (hasTauri) {
-      try { raw = await invoke('read_autosave'); } catch (_) {}
+      raw = await invoke('read_autosave');
     } else {
       raw = localStorage.getItem(LS_KEY);
     }
     if (!mayReplace()) return 'declined';
-    if (!raw) return null;
+    if (raw == null) return null;
     data = JSON.parse(raw);
     // { novel } from localBackup(); older versions wrote { library: { novels, activeNovelId } }
     payload = data && data.novel;
@@ -70,8 +88,8 @@ export async function checkRecovery() {
       const lib = data.library;
       payload = (lib.novels || []).find(n => n.id === lib.activeNovelId) || (lib.novels || [])[0];
     }
-    if (!payload) return null;
-  } catch (_) { return null; }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid recovery data');
+  } catch (error) { return protectCopy(error); }
 
   return new Promise(res => {
     const cancel = $('#modalCancel');
@@ -94,7 +112,7 @@ export async function checkRecovery() {
           done('restored');
         } catch (e) {
           console.error('Recovery restore failed:', e);
-          toast(t('autosave.restoreFailed'));
+          protectCopy(e);
           done('declined');   // leave the start menu; the backup is kept for inspection
         }
       });
@@ -112,8 +130,6 @@ export function init() {
     if (!dirty || !novel) return;
     if (hasTauri && currentFilePath) {
       await doSave(false, true);
-    } else {
-      localBackup();   // no file yet, or the browser build: recovery copy only
     }
   }, 30000);
 }
