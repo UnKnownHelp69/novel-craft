@@ -59,7 +59,7 @@ body:not(.corkboard-mode,.focus) #sequenceBar:not([hidden]) {
 .ref-content nav span:first-child { flex:1; overflow:hidden; text-overflow:ellipsis; }
 .pdf-sheet { padding:8px; }
 .pdf-sheet canvas { width:100%; display:block; }
-body:is(.focus,.corkboard-mode,.no-novel) .reference { display:none; }
+body:is(.corkboard-mode,.no-novel) .reference { display:none; }
 
 /* The writing surface moves between panes. Keep the same column and
    typographic rhythm when a second view takes over the caret. */
@@ -69,7 +69,7 @@ body:is(.focus,.corkboard-mode,.no-novel) .reference { display:none; }
 #paneGrid,#writingSurface,.grid-pane { flex-direction:column; }
 .grid-pane { container-type:size; position:relative; }
 #writingSurface[hidden],.no-novel #referenceButton,.corkboard-mode #paneGrid,
-.focus #paneGrid :is(.grid-row,.grid-pane):not(:has(#writingSurface)),.focus .grid-grip { display:none; }
+.focus :is(.mirror-header,.mirror-bar) { display:none; }
 .grid-grip { position:relative; flex:none; background:var(--line); touch-action:none; z-index:4; }
 .grid-grip.vertical { width:1px; cursor:col-resize; }
 .grid-grip.horizontal { height:1px; cursor:row-resize; z-index:5; }

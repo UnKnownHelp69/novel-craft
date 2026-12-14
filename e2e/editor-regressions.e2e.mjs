@@ -750,3 +750,37 @@ test('upload from the split menu fills the requested layout and preserves the or
   assert.equal(await page.locator('.grid-pane').count(), 1);
   assert.equal(await page.locator('.pane-close:visible').count(), 0);
 });
+
+test('focus keeps the entire resized split, materials and floating references while switching scenes', async t => {
+  const page = await openTestBook(t, deskBook);
+  await page.click('#referenceButton');
+  await page.click('#splitMenu [data-kind=character]');
+  await page.click('.grid-footer .tbtn');
+  await page.click('#referenceButton');
+  await page.click('[data-shape="3-3"]');
+  await page.click('#splitMenu [data-kind=material]');
+  const [dialog] = await Promise.all([page.waitForEvent('filechooser'), page.click('.grid-upload')]);
+  await dialog.setFiles({ name: 'Clues.md', mimeType: 'text/markdown', buffer: Buffer.from('Clues') });
+  await page.waitForSelector('.grid-pane article');
+  const divider = page.locator('.grid-grip.horizontal');
+  await divider.press('ArrowDown');
+  const ratio = () => page.locator('.grid-row').evaluateAll(([a, b]) => a.clientHeight / b.clientHeight);
+  const initial = await ratio();
+  assert.ok(initial > 1);
+  await page.click('#btnFocus');
+  assert.equal(await page.locator('#topbar:visible, .side-panel:visible').count(), 0);
+  assert.equal(await page.locator('.grid-pane:visible').count(), 6);
+  assert.equal(await page.locator('.grid-grip:visible').count(), 5);
+  assert.ok(Math.abs(await ratio() - initial) < .02);
+  assert.ok(await page.locator('.reference.floating').isVisible());
+  assert.ok(await page.locator('.grid-pane article').isVisible());
+  await page.click('.mirror-prose[data-scene="c"]');
+  assert.equal(await page.locator('#editor').textContent(), 'Return');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('!');
+  assert.equal(await page.locator('body.focus .grid-pane:visible').count(), 6);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.grid-pane:visible').count(), 6);
+  assert.ok(Math.abs(await ratio() - initial) < .02);
+  assert.equal(await page.locator('#editor').textContent(), 'Return!');
+});
