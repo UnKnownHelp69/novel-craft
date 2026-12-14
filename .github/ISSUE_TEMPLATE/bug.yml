@@ -1,0 +1,32 @@
+name: Bug report
+description: Help reproduce a problem in NovelCraft
+body:
+  - type: markdown
+    attributes:
+      value: "Please remove private text and file paths. Use a short invented sample, especially for save and recovery problems."
+  - type: input
+    id: version
+    attributes:
+      label: NovelCraft version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, screen resolution and display scaling
+      placeholder: Windows 11, 1366 × 768, 125%
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the file format and editor mode if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
