@@ -322,7 +322,7 @@ function renderMapLocList() {
       else if (placed && e.detail === 1) locate();
     };
     row.ondblclick = e => {
-      if (!e.target.closest('.mlr-place')) editPin(l);
+      if (!(e.target instanceof Element && e.target.closest('.mlr-place'))) editPin(l);
     };
     if (placed) {
       $('.mlr-pin', row).onclick = locate;
@@ -417,8 +417,8 @@ function editPin(location) {
   const choose = value => {
     chosen = value;
     hex.value = color.value = value || typeColor(location);
-    byType.setAttribute('aria-pressed', !chosen);
-    for (const b of swatches.children) b.setAttribute('aria-pressed', b.value === chosen);
+    byType.setAttribute('aria-pressed', String(!chosen));
+    for (const b of swatches.children) b.setAttribute('aria-pressed', String(b.value === chosen));
   };
   name.value = location.name;
   swatches.replaceChildren();
@@ -520,7 +520,7 @@ function renderMapLayers() {
     row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? svg('eye') : svg('eye-off')}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
     const eye = $('.ml-eye', row);
     eye.setAttribute('aria-label', t(label));
-    eye.setAttribute('aria-pressed', wm.baseLayers[key]);
+    eye.setAttribute('aria-pressed', String(wm.baseLayers[key]));
     eye.onclick = () => {
       wm.baseLayers[key] = !wm.baseLayers[key];
       if (key === 'locations' && !wm.baseLayers.locations) {
@@ -541,11 +541,11 @@ function renderMapLayers() {
        <input type="range" class="ml-op" min="0" max="1" step="0.1" value="${l.opacity}" title="${escAttr(t('map.opacity'))}">
        <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">${svg('pencil')}</button>
        <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">${svg('trash-2')}</button>`;
-    row.querySelector('.ml-eye').onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
-    row.querySelector('.ml-op').oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
-    row.querySelector('.ml-name').ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
-    row.querySelector('.ml-draw').onclick = () => { mActiveLayerId = (mActiveLayerId === l.id ? '' : l.id); $('#mapActiveLayer').value = mActiveLayerId; updateDrawToolsVisibility(); renderMapLayers(); };
-    row.querySelector('.ml-del').onclick = () => confirmModal(t('map.deleteLayer'), t('map.deleteLayerBody', { name: l.name }), () => {
+    $('.ml-eye', row).onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
+    $('.ml-op', row).oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
+    $('.ml-name', row).ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
+    $('.ml-draw', row).onclick = () => { mActiveLayerId = (mActiveLayerId === l.id ? '' : l.id); $('#mapActiveLayer').value = mActiveLayerId; updateDrawToolsVisibility(); renderMapLayers(); };
+    $('.ml-del', row).onclick = () => confirmModal(t('map.deleteLayer'), t('map.deleteLayerBody', { name: l.name }), () => {
       wm.layers = wm.layers.filter(x => x.id !== l.id);
       if (mActiveLayerId === l.id) mActiveLayerId = '';
       markDirty(); renderMapLayers(); renderMapLayerSelect(); updateDrawToolsVisibility(); mapDraw();

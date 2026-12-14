@@ -33,7 +33,6 @@ function defaultCompSettings() {
     pageSize: 'A4', margins: 'normal'
   };
 }
-const STANDARD_PRESET = defaultCompSettings();
 
 function buildDefaultOrder() {
   const items = [];
@@ -92,7 +91,7 @@ function renderCompAvailable() {
       row.dataset.sceneId = s.id;
       row.dataset.chapterId = c.id;
       row.innerHTML = `<span class="ca-t">${esc(s.title)}</span><span class="ca-w">${s.wordCount || 0}</span><button class="ca-add" title="${escAttr(t('compile.addToCompilation'))}">＋</button>`;
-      row.querySelector('.ca-add').onclick = e => { e.stopPropagation(); comp.items.push({ id: uuid(), type: 'scene', sceneId: s.id, chapterId: c.id }); renderComp(); };
+      $('.ca-add', row).onclick = e => { e.stopPropagation(); comp.items.push({ id: uuid(), type: 'scene', sceneId: s.id, chapterId: c.id }); renderComp(); };
       grp.appendChild(row);
     });
     host.appendChild(grp);
@@ -111,7 +110,7 @@ function renderCompOrder() {
     if (it.type === 'part') {
       row.className = 'co-item co-part';
       row.innerHTML = `<span class="co-handle">⠿</span><span class="co-part-t">${esc(it.title || 'Part')}</span><button class="co-x" title="${escAttr(t('compile.remove'))}">✕</button>`;
-      row.querySelector('.co-part-t').ondblclick = () => promptModal(t('compile.partTitle'), t('compile.partTitleText'), it.title, v => { it.title = v || it.title; renderComp(); });
+      $('.co-part-t', row).ondblclick = () => promptModal(t('compile.partTitle'), t('compile.partTitleText'), it.title, v => { it.title = v || it.title; renderComp(); });
     } else if (it.type === 'break') {
       row.className = 'co-item co-break';
       row.innerHTML = `<span class="co-handle">⠿</span><span class="co-break-t">${esc(t('compile.sectionBreak'))}</span><button class="co-x" title="${escAttr(t('compile.remove'))}">✕</button>`;
@@ -127,12 +126,12 @@ function renderCompOrder() {
          <span class="co-w">${words}</span>
          <button class="co-x" title="${escAttr(t('compile.removeFromCompilation'))}">✕</button>`;
       // it.title is an explicit override only; typing the scene's own title drops it again
-      row.querySelector('.co-title').ondblclick = () => promptModal(t('compile.renameTitle'), t('compile.renameBody'), it.title || (f ? f.scene.title : ''), v => {
+      $('.co-title', row).ondblclick = () => promptModal(t('compile.renameTitle'), t('compile.renameBody'), it.title || (f ? f.scene.title : ''), v => {
         if (v) { if (f && v === f.scene.title) delete it.title; else it.title = v; }
         renderComp();
       });
     }
-    row.querySelector('.co-x').onclick = () => { comp.items.splice(idx, 1); renderComp(); };
+    $('.co-x', row).onclick = () => { comp.items.splice(idx, 1); renderComp(); };
     host.appendChild(row);
   });
 }

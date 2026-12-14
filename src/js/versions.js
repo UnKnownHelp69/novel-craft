@@ -13,7 +13,7 @@ import { manuscript } from './studio.js';
 import { action, bookDialog, element } from './book-dialog.js';
 
 function blocks(html) {
-  return Array.from(parseInert(html).childNodes, node => node.outerHTML ?? esc(node.textContent));
+  return Array.from(parseInert(html).childNodes, node => node.nodeType === 1 ? /** @type {Element} */ (node).outerHTML : esc(node.textContent));
 }
 function openVersions() {
   const scene = currentScene();

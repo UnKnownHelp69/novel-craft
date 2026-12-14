@@ -13,6 +13,7 @@ import { downloadFile } from './export.js';
 import { clearBackup, localBackup } from './autosave.js';
 import { t } from './i18n/index.js';
 
+/** @type {Promise<boolean | void>} */
 let queue = Promise.resolve();
 export function doSave(saveAs = false, automatic = false, accepted = null) {
   const session = historySession;
@@ -146,7 +147,7 @@ function showConflict(revision) {
   button('conflictCancel', 'common.cancel', () => dialog.close()).autofocus = true;
   button('conflictCopy', 'conflict.copy', () => { dialog.close(); doSave(true); });
   if (!missing) button('conflictReload', 'conflict.reload', async () => {
-    for (const btn of actions.children) btn.disabled = true;
+    for (const btn of actions.querySelectorAll('button')) btn.disabled = true;
     try {
       if (dirty) {
         flushNovel();

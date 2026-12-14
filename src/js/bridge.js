@@ -26,7 +26,7 @@ export function init() {
   document.addEventListener('keydown', e => {
     if (document.querySelector("dialog[open]")) {
       // Book dialogs handle their own keyboard controls and stop bubbling.
-      if (!e.target.closest?.('dialog.book-dialog')) e.stopImmediatePropagation();
+      if (!(e.target instanceof Element && e.target.closest('dialog.book-dialog'))) e.stopImmediatePropagation();
       return;
     }
     if (nativeDialogOpen) { e.preventDefault(); e.stopImmediatePropagation(); }

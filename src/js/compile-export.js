@@ -134,7 +134,6 @@ function compileCSS() {
 }
 
 export function renderCompPreview() {
-  const s = comp.settings;
   const host = $('#compPreview');
   host.innerHTML = `<style>${compileCSS()}</style>` +
     `<div class="${compDocClasses()}" style="${compDocStyle()}">${docBodyHTML(false)}</div>`;
@@ -252,7 +251,7 @@ export async function loadPdfFont(style) {
   const url = 'fonts/pdf/NotoSerif-' + style + '.ttf';
   let r;
   try { r = await fetch(url); }
-  catch (e) { throw new Error(t('compile.fontReadError', { url, error: e.message })); }
+  catch (e) { throw new Error(t('compile.fontReadError', { url, error: e.message }), { cause: e }); }
   if (!r.ok) throw new Error(t('compile.fontReadError', { url, error: 'HTTP ' + r.status }));
   const bytes = new Uint8Array(await r.arrayBuffer());
   pdfFontCache.set(style, bytes);

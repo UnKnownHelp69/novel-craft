@@ -1,6 +1,6 @@
 name: CI
 
-# Gate for pull requests into main. quick-check (unit tests, browser e2e suites, cargo check)
+# Gate for pull requests into main. quick-check (unit tests, browser e2e suites, Clippy)
 # runs first; desktop-e2e and build-matrix only start once it passes. Nothing here signs or
 # publishes anything — releases are release.yml. Tag pushes do not run this workflow.
 on:
@@ -28,7 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Required even for `cargo check`: the webkit2gtk-sys build script probes
+      # Required even for `Clippy`: the webkit2gtk-sys build script probes
       # these via pkg-config before the crate can be type-checked.
       - name: Install system dependencies
         run: |
@@ -43,12 +43,18 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Check frontend syntax
-        run: find src/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Lint JS and check types
+        run: npm run check
+
+      - name: Check Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --all --check
 
       - name: Run tests
         run: npm test
@@ -60,7 +66,7 @@ jobs:
 
       - name: Check Rust backend
         working-directory: src-tauri
-        run: cargo check --locked
+        run: cargo clippy --locked --all-targets -- -D warnings
 
   # The real Tauri app (WebKitGTK + Rust backend) driven over WebDriver: checks what only
   # the desktop build has — the CSP, the IPC, and the backend's file-access allowlist.

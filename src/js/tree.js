@@ -94,9 +94,9 @@ export function renderTree() {
          <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">${icon('plus')}</button>
        </div>
        <ul role="group" class="tc-scenes"></ul>`;
-    chLi.querySelector('.tc-row').dataset.chapterId = c.id;
-    chLi.querySelector('.tc-title').textContent = c.title;
-    const sceneUl = chLi.querySelector('.tc-scenes');
+    $('.tc-row', chLi).dataset.chapterId = c.id;
+    $('.tc-title', chLi).textContent = c.title;
+    const sceneUl = $('.tc-scenes', chLi);
     (c.scenes || []).forEach(s => {
       const st = statusMeta(s.status);   // the colour is a constant, never file data, so safe unescaped below
       const li = document.createElement('li');
@@ -105,7 +105,7 @@ export function renderTree() {
       li.dataset.chapterId = c.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'treeitem');
-      li.setAttribute('aria-selected', s.id === currentSceneId);
+      li.setAttribute('aria-selected', String(s.id === currentSceneId));
       li.innerHTML =
         `<span class="ts-title"></span>
          <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
@@ -416,7 +416,7 @@ export function updateSceneMeta() {
     const b = document.createElement('button');
     b.style.setProperty('--sc', color);
     b.textContent = t(key);
-    b.setAttribute('aria-pressed', id === statusMeta(s.status)[0]);
+    b.setAttribute('aria-pressed', String(id === statusMeta(s.status)[0]));
     b.onclick = () => {
       $('#metaStatus').value = id;
       $('#metaStatus').dispatchEvent(new Event('change'));

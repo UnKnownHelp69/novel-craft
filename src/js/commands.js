@@ -22,6 +22,7 @@ let finding = false, shortcuts = false, active = 0;
 const click = id => () => $('#' + id).click();
 
 function actions() {
+  /** @type {[string, string, (() => void)?][]} */
   const items = [
     ['ui.tree.newNovel', 'Ctrl N', click('esNew')],
     ['ui.tree.openNovel', 'Ctrl O', click('esOpen')],
@@ -165,7 +166,7 @@ function render() {
       const prefs = loadPrefs();
       prefs.commands = [label, ...(prefs.commands || []).filter(k => k !== label)].slice(0, 6);
       savePrefs(prefs);
-      action();
+      action?.();
     });
   }
   if (novel && !finding && !shortcuts) {

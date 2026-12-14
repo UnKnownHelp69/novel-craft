@@ -1,5 +1,10 @@
 /* Return disjoint text edits in source coordinates. Apply in reverse order
    so a replacement never invalidates the offsets of an earlier one. */
+/**
+ * @param {string} text
+ * @param {string} language
+ * @returns {{index: number, length: number, value: string}[]}
+ */
 export function typographyChanges(text, language) {
   const ru = language.split('-')[0] === 'ru';
   const edits = [];

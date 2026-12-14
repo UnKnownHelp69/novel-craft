@@ -64,8 +64,8 @@ export function init() {
     } else if (e.key === 'Tab' || e.ctrlKey || e.metaKey) hideCtx();
   }, true);
   chapterList.addEventListener('contextmenu', e => {
-    const sceneEl = e.target.closest('.tree-scene');
-    const chapRow = e.target.closest('.tc-row');
+    const sceneEl = (e.target instanceof Element && e.target.closest('.tree-scene'));
+    const chapRow = (e.target instanceof Element && e.target.closest('.tc-row'));
     if (!sceneEl && !chapRow) return;
     e.preventDefault();
     ctx.innerHTML = '';
@@ -97,5 +97,5 @@ export function init() {
     showCtx(Math.min(e.clientX, innerWidth - 190), e.clientY);   // 190px: room for the menu (showCtx only fits it vertically)
   });
   // a click on a "▸" head opens nothing by itself (its submenu shows on hover): keep the menu up
-  document.addEventListener('click', e => { if (!e.target.closest('#ctxMenu .ctx-sub-head')) hideCtx(); });
+  document.addEventListener('click', e => { if (!(e.target instanceof Element && e.target.closest('#ctxMenu .ctx-sub-head'))) hideCtx(); });
 }

@@ -12,7 +12,7 @@ function selectedText(editor) {
   const nodes = [];
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   for (let node; (node = walker.nextNode());) {
-    if (!range.intersectsNode(node)) continue;
+    if (!(node instanceof Text) || !range.intersectsNode(node)) continue;
     const start = node === range.startContainer ? range.startOffset : 0;
     const end = node === range.endContainer ? range.endOffset : node.length;
     if (end > start) nodes.push({ node, start, end });
@@ -64,12 +64,13 @@ export function formatSelection(editor, tag, face) {
       let block = node.parentElement.closest(blocks);
       if (!block || block === editor || !editor.contains(block)) {
         // contenteditable may start a fresh scene with bare text.
-        block = node;
-        while (block.parentElement !== editor && !block.parentElement.matches('li,td,th,blockquote')) block = block.parentElement;
+        /** @type {ChildNode} */
+        let first = node;
+        while (first.parentElement !== editor && !first.parentElement.matches('li,td,th,blockquote')) first = first.parentElement;
         const isInline = n => n && !n.matches?.(blocks + ',blockquote,table,hr,ul,ol,br');
-        while (isInline(block.previousSibling)) block = block.previousSibling;
+        while (isInline(first.previousSibling)) first = first.previousSibling;
         const paragraph = document.createElement('p');
-        block.before(paragraph);
+        first.before(paragraph);
         while (isInline(paragraph.nextSibling)) paragraph.append(paragraph.nextSibling);
         block = paragraph;
       }
@@ -80,7 +81,7 @@ export function formatSelection(editor, tag, face) {
           replacement.append(block);
           changedBlocks.add(block);
         } else {
-          if (block.hasAttribute('style')) replacement.style.cssText = block.style.cssText;
+          if (block.hasAttribute('style')) replacement.setAttribute('style', block.getAttribute('style'));
           replacement.append(...block.childNodes);
           changedBlocks.add(replacement);
         }
@@ -100,12 +101,12 @@ export function insertFragment(editor, fragment) {
   const multi = fragment.querySelector(blocks + ',ol,ul,table,blockquote');
   range.deleteContents();
   const container = range.startContainer;
-  const block = (container.nodeType === 1 ? container : container.parentElement).closest(blocks);
+  const block = (container instanceof Element ? container : container.parentElement).closest(blocks);
   if (multi && block && block !== editor && editor.contains(block)) {
     // Split the current paragraph instead of nesting pasted paragraphs in it.
     const tail = range.cloneRange();
     tail.setEnd(block, block.childNodes.length);
-    const rest = block.cloneNode(false);
+    const rest = /** @type {Element} */ (block.cloneNode(false));
     rest.append(tail.extractContents());
     if (rest.textContent || rest.querySelector('img,br')) block.after(rest);
     block.after(fragment);

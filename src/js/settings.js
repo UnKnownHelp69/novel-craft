@@ -60,7 +60,7 @@ function nativeMenuLabels() {
    LOCALES code. Switching re-renders in place, so the open scene, selection and unsaved work
    stay as they are; the overlays (graph, map, corkboard, compile) render on open. */
 export function applyUiLanguage(pref, { rerender = true } = {}) {
-  setLocale(resolveLocale(pref, navigator.languages || [navigator.language]));
+  setLocale(resolveLocale(pref, Array.from(navigator.languages || [navigator.language])));
   document.documentElement.lang = locale;
   const p = loadPrefs(); p.uiLanguage = pref; savePrefs(p);
   const sel = $('#uiLanguage');

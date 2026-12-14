@@ -13,9 +13,13 @@
     "tauri": "tauri",
     "icons": "node scripts/make-icon.mjs && tauri icon assets/app-icon.svg",
     "fonts": "node scripts/fetch-fonts.mjs",
-    "postinstall": "npm run fonts && node scripts/bundle.mjs"
+    "postinstall": "npm run fonts && node scripts/bundle.mjs",
+    "lint": "eslint src/js src/pdf-worker.js scripts e2e test --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run lint && npm run typecheck"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/lora": "5.3.0",
     "@fontsource-variable/merriweather": "5.3.0",
@@ -25,8 +29,11 @@
     "@tauri-apps/api": "2.11.1",
     "@tauri-apps/cli": "^2",
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
     "fflate": "0.8.4",
+    "globals": "17.15.0",
     "pdf-lib": "1.17.1",
-    "playwright-core": "1.56.1"
+    "playwright-core": "1.56.1",
+    "typescript": "5.9.3"
   }
 }

@@ -307,7 +307,7 @@ function sanitizeNovelHTML(n) {
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   // An OS file-open event can arrive while a view still refers to the previous book.
-  for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) dialog.close();
+  for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) if (dialog instanceof HTMLDialogElement) dialog.close();
   if (novel && dirty) clearBackup();
   hideCtx();
   if (corkboardOpen) closeCorkboard();
@@ -340,6 +340,7 @@ async function handleLibraryFile(data, path, revision) {
   
   setCurrentNovel(active, null);   // open as unsaved so we don't silently overwrite the library file
   
+  const session = historySession;
   confirmModal(t('file.libraryTitle'), t('file.libraryBody', { n: novels.length }),
     async () => {
       for (const n of novels) {
@@ -350,7 +351,7 @@ async function handleLibraryFile(data, path, revision) {
             try {
               const revision = await invoke('save_novel', { path: p, content });
               await addRecent(p); 
-              if (n === active && novel?.id === active.id && !currentFilePath) {
+              if (n === active && novel && historySession === session && !currentFilePath) {
                 setCurrentFilePath(p, revision);
                 await invoke('set_last_file', { path: p });
                 updateFilePathIndicator();

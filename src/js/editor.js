@@ -66,7 +66,7 @@ export function updateToolbarState() {
   if (mdMode) return;
   // paragraph style from current block
   const anchor = getSelection().anchorNode;
-  const element = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+  const element = anchor instanceof Element ? anchor : anchor?.parentElement;
   $('#fmtBold').classList.toggle('active', !!element?.closest?.('b,strong'));
   $('#fmtItalic').classList.toggle('active', !!element?.closest?.('i,em'));
   const quoted = !!element?.closest?.('blockquote');
@@ -80,8 +80,8 @@ export function updateToolbarState() {
 function currentBlockTag() {
   const s = window.getSelection();
   if (!s.rangeCount) return 'P';
-  let n = s.getRangeAt(0).startContainer;
-  n = n.nodeType === 3 ? n.parentElement : n;
+  const node = s.getRangeAt(0).startContainer;
+  let n = node instanceof Element ? node : node.parentElement;
   while (n && n !== editor) {
     if (/^(H1|H2|H3|P)$/.test(n.tagName)) return n.tagName;
     n = n.parentElement;
@@ -137,7 +137,7 @@ function updateTypewriter() {
   const caret = document.createRange();
   caret.setStart(sel.focusNode, sel.focusOffset);
   caret.collapse(true);
-  const element = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
+  const element = sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode.parentElement;
   const block = element.closest('p,li,blockquote,pre,h1,h2,h3,h4,h5,h6,div');
   if (CSS.highlights && block && editor.contains(block)) {
     const before = document.createRange(), after = document.createRange();

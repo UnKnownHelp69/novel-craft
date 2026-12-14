@@ -418,7 +418,7 @@ export default {
   'entities.atmosphere': 'Atmosphere',
   'entities.culture': 'Culture',
   'entities.specialTraits': 'Special Traits',
-  'entities.deleteConfirm': 'Delete \"{name}\"?',
+  'entities.deleteConfirm': 'Delete "{name}"?',
   'entities.thisEntry': 'this entry',
   'entities.deleted': 'Deleted',
   'model.untitledNovel': 'Untitled Novel',

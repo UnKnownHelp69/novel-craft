@@ -175,7 +175,7 @@ export function recordHistory(scene) {
 export function handlesHistory() {
   const field = document.activeElement;
   if (field !== editor && field !== mdEditor &&
-      (field?.isContentEditable || field?.matches('input, textarea, select'))) return false;
+      ((field instanceof HTMLElement && field.isContentEditable) || field?.matches('input, textarea, select'))) return false;
   return !!novel && !document.querySelector('#modalOverlay:not(.hidden), #closeOverlay:not(.hidden), #backupOverlay:not(.hidden), #routeOverlay:not(.hidden), #notePopup:not(.hidden)');
 }
 

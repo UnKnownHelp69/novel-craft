@@ -11,6 +11,7 @@ const entries = {
 };
 await mkdir('src/vendor', { recursive: true });
 for (const [name, contents] of Object.entries(entries)) {
+  await copyFile('types/vendor/' + name + '.d.ts', 'src/vendor/' + name + '.d.ts');
   await build({
     stdin: { contents, resolveDir: process.cwd() },
     bundle: true, minify: true, format: 'esm', target: 'es2021',

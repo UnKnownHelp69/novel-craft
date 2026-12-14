@@ -211,17 +211,17 @@ function buildSceneCard(s, c) {
   $('.cc-edit', card).onclick = () => renameScene(s.id);
   $('.cc-del', card).onclick = () => deleteScene(s.id);
   card.onclick = e => {
-    if (e.target.closest('.cc-actions,.cc-badge') || !summary.readOnly) return;
+    if ((e.target instanceof Element && e.target.closest('.cc-actions,.cc-badge')) || !summary.readOnly) return;
     if (currentSceneId !== s.id) {
       selectScene(s.id);
       $('#corkGrid .cork-card.current')?.classList.remove('current');
       card.classList.add('current');
     }
     // A keyboard activation of the title opens the scene directly.
-    if (e.detail === 0 && e.target.closest('.cc-title')) closeCorkboard();
+    if (e.detail === 0 && (e.target instanceof Element && e.target.closest('.cc-title'))) closeCorkboard();
   };
   card.ondblclick = e => {
-    if (e.target.closest('.cc-actions,.cc-badge') || !summary.readOnly) return;
+    if ((e.target instanceof Element && e.target.closest('.cc-actions,.cc-badge')) || !summary.readOnly) return;
     if (e.target === summary) edit();
     else closeCorkboard();
   };
@@ -274,8 +274,8 @@ function markDrop(drag) {
   drag.marker?.classList.remove('cork-group-drop');
   drag.insert.hidden = true;
   drag.marker = drag.target = null;
-  if (!group || scene === card) return;
-  if (scene) {
+  if (!(group instanceof HTMLElement) || scene === card) return;
+  if (scene instanceof HTMLElement) {
     const rect = scene.getBoundingClientRect();
     const after = x >= rect.left + rect.width / 2;
     drag.insert.classList.toggle('after', after);
@@ -326,9 +326,9 @@ function boardGestures() {
   grid.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return;
     suppressClick = false;
-    const card = e.target.closest('.cork-card[data-scene-id]');
-    if (!card || e.target.closest('.cc-actions,.cc-badge,textarea:read-write')) return;
-    if (document.activeElement.matches('.cork-card textarea:read-write')) document.activeElement.blur();
+    const card = (e.target instanceof Element && e.target.closest('.cork-card[data-scene-id]'));
+    if (!card || (e.target instanceof Element && e.target.closest('.cc-actions,.cc-badge,textarea:read-write'))) return;
+    if (document.activeElement instanceof HTMLElement && document.activeElement.matches('.cork-card textarea:read-write')) document.activeElement.blur();
     corkDrag = { card, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
   });
   document.addEventListener('pointermove', e => {

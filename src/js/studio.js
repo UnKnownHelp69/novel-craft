@@ -83,7 +83,7 @@ function modalKeys() {
     }).observe(dialog, { attributes: true, attributeFilter: ['class'] });
   }
   document.addEventListener('keydown', e => {
-    if (e.target.closest?.('dialog[open]')) return;
+    if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
     const dialog = dialogs.filter(d => !d.classList.contains('hidden'))
       .sort((a, b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex)).at(-1);
     if (!dialog) return;
@@ -150,8 +150,8 @@ function fileMenu() {
     if (open && !e.detail) $('button:enabled', panel(b))?.focus();
   };
   document.addEventListener('click', e => {
-    if (!menu.classList.contains('open') || e.target.closest('#fileButton,#btnRecent,#btnExport')) return;
-    if (!menu.contains(e.target) || e.target.closest('button')) close();
+    if (!menu.classList.contains('open') || (e.target instanceof Element && e.target.closest('#fileButton,#btnRecent,#btnExport'))) return;
+    if (!menu.contains(e.target) || (e.target instanceof Element && e.target.closest('button'))) close();
   });
   document.addEventListener('focusin', e => {
     if (!button.contains(e.target) && !menu.contains(e.target)) close();

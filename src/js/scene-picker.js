@@ -74,7 +74,7 @@ function open(button, choices) {
     const option = document.createElement('div');
     option.id = 'sceneChoice-' + index;
     option.setAttribute('role', 'option');
-    option.setAttribute('aria-selected', id === button.value);
+    option.setAttribute('aria-selected', String(id === button.value));
     label(option, choice);
     if (id === button.value) option.insertAdjacentHTML('beforeend', icon('check'));
     option.onclick = () => {

@@ -70,6 +70,6 @@ export function icon(name) {
 
 export function init() {
   for (const el of document.querySelectorAll('[data-icon]')) {
-    el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+    el.insertAdjacentHTML('afterbegin', icon(el.getAttribute('data-icon')));
   }
 }

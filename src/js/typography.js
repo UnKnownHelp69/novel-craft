@@ -40,7 +40,7 @@ function onInput(event) {
   const smart = novel.settings.smartType === true;
   if (!smart && event.data !== '-') return;
   const sel = getSelection(), node = sel.focusNode;
-  if (!sel.isCollapsed || node?.nodeType !== 3 || !editor.contains(node)) return;
+  if (!sel.isCollapsed || !(node instanceof Text) || !editor.contains(node)) return;
   // The browser turns its trailing NBSP back into a space as the next
   // word starts. Enforce Russian one-letter prepositions at that point.
   const prefix = node.data.slice(Math.max(0, sel.focusOffset - 4), sel.focusOffset);

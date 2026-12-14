@@ -5,7 +5,7 @@ import { sepText } from './compile-flow.js';
 const xml = value => esc(String(value ?? '').replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, ''));
 const title = text => text ? '<title><p>' + xml(text) + '</p></title>' : '';
 
-export function buildFb2(flow, settings, blocks, { id, date, cover } = {}) {
+export function buildFb2(flow, settings, blocks, { id = "", date = "", cover = null } = {}) {
   const binaries = [];
   function image(data) {
     const m = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+=*)$/i.exec(data);

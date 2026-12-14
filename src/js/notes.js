@@ -147,7 +147,7 @@ function getSelectionInEditor() {
 /* ---- date + dropdown helpers ---- */
 export function fmtNoteDate(iso) {
   const d = new Date(iso);
-  if (isNaN(d)) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const diff = (Date.now() - d.getTime()) / 1000;
   if (diff < 60) return t('notes.justNow');
   if (diff < 3600) return t('notes.minAgo', { n: Math.floor(diff / 60) });
@@ -563,10 +563,10 @@ export function renderNoteTypeSettings() {
        ${ty.isDefault
         ? `<span class="nt-lock" title="${escAttr(t('notes.defaultTypeLock'))}">${svg('lock')}</span>`
         : `<button class="nt-btn nt-edit" title="${escAttr(t('common.edit'))}">${svg('pencil')}</button><button class="nt-btn nt-del" title="${escAttr(t('common.delete'))}">${svg('trash-2')}</button>`}`;
-    row.querySelector('.nt-color').onchange = e => setNoteTypeColor(ty, e.target.value);
+    $('.nt-color', row).onchange = e => setNoteTypeColor(ty, e.target.value);
     if (!ty.isDefault) {
-      row.querySelector('.nt-edit').onclick = () => showCustomTypeForm(ty, row);
-      row.querySelector('.nt-del').onclick = () => deleteCustomType(ty);
+      $('.nt-edit', row).onclick = () => showCustomTypeForm(ty, row);
+      $('.nt-del', row).onclick = () => deleteCustomType(ty);
     }
     host.appendChild(row);
   });
@@ -588,12 +588,12 @@ function showCustomTypeForm(existing, anchorRow) {
        <button class="tbtn accent ntf-save">${esc(t('common.save'))}</button>
      </div>`;
   const cleanup = () => { renderNoteTypeSettings(); };
-  form.querySelector('.ntf-cancel').onclick = cleanup;
-  form.querySelector('.ntf-save').onclick = () => {
-    const name = form.querySelector('.ntf-name').value.trim();
+  $('.ntf-cancel', form).onclick = cleanup;
+  $('.ntf-save', form).onclick = () => {
+    const name = $('.ntf-name', form).value.trim();
     if (!name) { toast(t('notes.enterName')); return; }
-    const col = form.querySelector('.ntf-color').value;
-    const icon = form.querySelector('.ntf-icon').value.trim();
+    const col = $('.ntf-color', form).value;
+    const icon = $('.ntf-icon', form).value.trim();
     if (existing) {
       const ct = novel.settings.customNoteTypes.find(x => x.id === existing.id);
       if (ct) { ct.name = name; ct.color = col; ct.icon = icon; }
@@ -608,7 +608,7 @@ function showCustomTypeForm(existing, anchorRow) {
   };
   if (anchorRow && anchorRow.nextSibling) host.insertBefore(form, anchorRow.nextSibling);
   else host.appendChild(form);
-  form.querySelector('.ntf-name').focus();
+  $('.ntf-name', form).focus();
 }
 const btnAddNoteType = $('#btnAddNoteType');
 
@@ -704,8 +704,8 @@ export function init() {
      modals are excluded so the Delete confirmation does not close the card under it. */
   document.addEventListener('mousedown', e => {
     if (!openNoteId) return;
-    if (e.target.closest('#noteCard') || e.target.closest('.note-dot') ||
-        e.target.closest('.note-lcard') || e.target.closest('.modal-overlay')) return;
+    if ((e.target instanceof Element && e.target.closest('#noteCard')) || (e.target instanceof Element && e.target.closest('.note-dot')) ||
+        (e.target instanceof Element && e.target.closest('.note-lcard')) || (e.target instanceof Element && e.target.closest('.modal-overlay'))) return;
     closeNoteCard();
   });
   if (noteResolvedSel) noteResolvedSel.addEventListener('change', e => { noteResolvedFilter = e.target.value; renderNotes(); });
