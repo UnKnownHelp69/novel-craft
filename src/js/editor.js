@@ -172,7 +172,7 @@ export function applyFontSize(px) {
   if (novel) novel.settings.fontSize = px;
 }
 export function applyDocFont(font) {
-  document.documentElement.style.setProperty('--doc-font', font);
+  document.documentElement.style.setProperty('--doc-font', font === 'Georgia, serif' ? 'Georgia, Lora, serif' : font);
   $('#docFontSelect').value = font;
   if (novel) novel.settings.defaultFont = font;
 }

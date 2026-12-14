@@ -327,6 +327,32 @@ test('the app runs under the desktop CSP without violations', async () => {
 });
 
 const [windowConfig] = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url))).app.windows;
+test('long project titles leave the toolbar usable at minimum desktop size', async () => {
+  const { page, close } = await appPage({ csp: true });
+  try {
+    await page.setViewportSize({ width: windowConfig.minWidth, height: windowConfig.minHeight });
+    const results = await page.evaluate(async () => {
+      const language = document.getElementById('uiLanguage');
+      language.value = 'ru';
+      language.dispatchEvent(new Event('change'));
+      document.getElementById('winControls').style.display = 'flex';
+      const title = 'Рассказы о прошлом и будущем, где мы мечтаем до рассвета и ждём письма';
+      app.setCurrentNovel(app.newNovel(title), '/novels/' + title + '.novel');
+      document.documentElement.dataset.density = 'roomy';
+      await document.fonts.ready;
+      const button = document.getElementById('btnCompile');
+      const rect = id => document.getElementById(id).getBoundingClientRect();
+      return [
+        rect('commandButton').right <= rect('btnCompile').left,
+        rect('btnCompile').right <= rect('winControls').left,
+        rect('winControls').right <= innerWidth,
+        button.clientWidth > 0 && button.scrollWidth <= button.clientWidth + 1
+      ];
+    });
+    assert.deepEqual(results, [true, true, true, true]);
+  } finally { await close(); }
+});
+
 for (const width of [windowConfig.minWidth, Math.floor(1366 / 1.25)])
 for (const lang of ['en', 'ru']) test(`at ${width}px the save indicator stays visible (${lang})`, async () => {
   const { page, close } = await appPage();
