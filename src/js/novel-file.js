@@ -545,7 +545,7 @@ export function init() {
     if (!novel) return;
     nvTitle.contentEditable = 'true';
     nvTitle.focus();
-    document.execCommand('selectAll', false, null);
+    getSelection().selectAllChildren(nvTitle);
   });
   nvTitle.addEventListener('blur', commitNovelTitle);
   // A press on a breadcrumb part while the title is being edited must not commit it right then: the

@@ -508,3 +508,31 @@ test('theme JSON import previews a copy and rejects invalid files without switch
   assert.equal(await page.textContent('#themeChoices button[aria-pressed=true]'), '<b>Paper</b>');
   assert.equal(await page.locator('#themeChoices b').count(), 0);
 });
+
+test('remove only selected emphasis across nested text and preserve undo', async t => {
+  const page = await openScene(t, '<p><b>AB<i>CD</i>EF</b></p>');
+  await page.evaluate(() => {
+    const b = document.querySelector('#editor b');
+    document.querySelector('#editor').focus();
+    getSelection().setBaseAndExtent(b.firstChild, 1, b.lastChild, 1);
+  });
+  await page.click('#fmtBold');
+  assert.equal(await page.textContent('#editor'), 'ABCDEF');
+  assert.deepEqual(await page.locator('#editor b').allTextContents(), ['A', 'F']);
+  assert.equal(await page.textContent('#editor i'), 'CD');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.innerHTML('#editor'), '<p><b>AB<i>CD</i>EF</b></p>');
+});
+
+test('manual collapse survives window breakpoints', async t => {
+  const page = await openScene(t, '<p>Writing</p>');
+  await page.click('#toggleRight');
+  for (const width of [900, 1093]) {
+    await page.setViewportSize({ width, height: 500 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await page.isHidden('#rightPanel'));
+    assert.equal(await page.getAttribute('#toggleRight', 'aria-expanded'), 'false');
+  }
+  await page.click('#toggleRight');
+  assert.ok(await page.isVisible('#rightPanel'));
+});

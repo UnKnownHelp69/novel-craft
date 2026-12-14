@@ -441,6 +441,7 @@ body.focus #statusBar { border:0; justify-content:center; height:54px; }
   border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;
   box-shadow:0 10px 34px rgba(0,0,0,.6);animation:notePop .18s ease;
 }
+body > .note-card { overflow-y:auto; max-width:calc(100vw - 20px); }
 .note-card.resolved{opacity:.7;}
 .nc-arrow{position:absolute;left:-7px;top:16px;width:12px;height:12px;background:var(--card);border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg);}
 .nc-head{display:flex;align-items:center;gap:8px;}

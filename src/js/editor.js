@@ -1,3 +1,4 @@
+import { formatSelection, insertFragment } from './lib/selection.js';
 import { exitQuote, removeSelectedQuotes } from './lib/quote.js';
 import { fmtNumber } from './i18n/index.js';
 /* The scene editor: input and paste handling, the formatting toolbar, markdown mode, and the
@@ -36,22 +37,38 @@ function refreshSceneWordCount(s) {
   }
 }
 
-function exec(cmd, val = null) {
+function edit(change) {
   editor.focus();
-  document.execCommand(cmd, false, val);
-  markDirty();
+  finishTyping();
+  rememberCaret();
+  if (!change()) return;
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  finishTyping();
   updateToolbarState();
+}
+
+function pasteNodes(root) {
+  const fragment = document.createDocumentFragment();
+  while (root.firstChild) fragment.append(root.firstChild);
+  edit(() => insertFragment(editor, fragment));
+}
+
+function pasteText(text) {
+  const root = document.createDocumentFragment();
+  text.split(/\r\n?|\n/).forEach((line, index) => {
+    if (index) root.append(document.createElement('br'));
+    root.append(line);
+  });
+  pasteNodes(root);
 }
 
 export function updateToolbarState() {
   if (mdMode) return;
-  try {
-    $('#fmtBold').classList.toggle('active', document.queryCommandState('bold'));
-    $('#fmtItalic').classList.toggle('active', document.queryCommandState('italic'));
-  } catch (error) { console.warn(error); }
   // paragraph style from current block
   const anchor = getSelection().anchorNode;
   const element = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+  $('#fmtBold').classList.toggle('active', !!element?.closest?.('b,strong'));
+  $('#fmtItalic').classList.toggle('active', !!element?.closest?.('i,em'));
   const quoted = !!element?.closest?.('blockquote');
   $('#fmtQuote').classList.toggle('active', quoted);
   $('#fmtQuote').setAttribute('aria-pressed', quoted);
@@ -179,15 +196,7 @@ function placeToolbar() {
 export function init() {
   $('#formatBar').onmousedown = e => { if (!e.target.closest('select')) e.preventDefault(); };
   $('#fmtNote').onclick = () => openAddNote();
-  $('#fmtQuote').onclick = () => {
-    finishTyping();
-    rememberCaret();
-    if (removeSelectedQuotes(editor)) {
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
-      updateToolbarState();
-    } else exec('formatBlock', 'blockquote');
-    finishTyping();
-  };
+  $('#fmtQuote').onclick = () => edit(() => removeSelectedQuotes(editor) || formatSelection(editor, 'blockquote'));
   document.addEventListener('selectionchange', placeToolbar);
   document.addEventListener('focusin', placeToolbar);
   $('.editor-scroll').addEventListener('scroll', placeToolbar);
@@ -234,7 +243,7 @@ export function init() {
     if (plain) {
       e.preventDefault();
       const text = cd?.getData('text/plain');
-      if (text) document.execCommand('insertText', false, text);
+      if (text) pasteText(text);
       return;
     }
     const html = cd && cd.getData('text/html');
@@ -242,7 +251,7 @@ export function init() {
     e.preventDefault();
     const clean = sanitizeSceneHTML(html);
     const root = parseInert(clean);
-    if (root.textContent.trim() || root.querySelector('img')) { document.execCommand('insertHTML', false, clean); return; }
+    if (root.textContent.trim() || root.querySelector('img')) { pasteNodes(root); return; }
     // "Copy image" puts a remote <img> (dropped by the policy) next to the bitmap itself:
     // paste the bitmap as inline data instead.
     const file = [...(cd.files || [])].find(f => /^image\/(?:png|jpe?g|gif|webp)$/.test(f.type));
@@ -260,7 +269,7 @@ export function init() {
         if (!img) return;
         editor.focus();
         if (range) { sel.removeAllRanges(); sel.addRange(range); }
-        document.execCommand('insertHTML', false, img);
+        pasteNodes(parseInert(img));
       };
       reader.readAsDataURL(file);
       return;
@@ -268,10 +277,10 @@ export function init() {
     // Nothing readable survived (an emoji or a formula rendered as a remote <img alt>, say):
     // the plain-text flavour of the same copy is the next best thing.
     const plainText = cd.getData('text/plain');
-    if (plainText.trim()) { document.execCommand('insertText', false, plainText); return; }
+    if (plainText.trim()) { pasteText(plainText); return; }
     // Structure only (line breaks, empty paragraphs) still goes in; nothing at all must not
     // replace the selection with nothing.
-    if (clean) document.execCommand('insertHTML', false, clean);
+    if (clean) pasteNodes(root);
   });
   mdEditor.addEventListener('input', () => {
     if (isLoadingContent) return;
@@ -296,16 +305,15 @@ export function init() {
         normalizeHTML(s.content) !== (savedContent[s.id] || '')) markDirty(s);
     else recordHistory(s);
   });
-  $('#fmtBold').addEventListener('click', () => exec('bold'));
-  $('#fmtItalic').addEventListener('click', () => exec('italic'));
+  $('#fmtBold').addEventListener('click', () => edit(() => formatSelection(editor, 'b')));
+  $('#fmtItalic').addEventListener('click', () => edit(() => formatSelection(editor, 'i')));
   $('#styleSelect').addEventListener('change', e => {
-    exec('formatBlock', e.target.value === 'P' ? 'P' : e.target.value);
+    const tag = e.target.value.toLowerCase();
+    if (['p', 'h1', 'h2', 'h3'].includes(tag)) edit(() => formatSelection(editor, tag));
   });
   $('#fontSelect').addEventListener('change', e => {
-    editor.focus();
-    // writes <font face>, which the html-policy keeps (face checked against FONT_FAMILY_RE)
-    document.execCommand('fontName', false, e.target.value);
-    markDirty();
+    const face = e.target.value;
+    edit(() => formatSelection(editor, 'font', face));
   });
   document.addEventListener('selectionchange', () => {
     if (document.activeElement === editor) {

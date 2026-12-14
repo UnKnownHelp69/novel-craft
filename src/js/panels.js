@@ -56,10 +56,11 @@ function resizable(panel, side) {
   const direction = side === 'Left' ? 1 : -1;
   const key = side.toLowerCase() + 'Width';
   const min = parseInt(getComputedStyle(panel).minWidth, 10);
+  const preferredMax = () => Math.max(min, innerWidth * 0.45);
   const max = () => {
-    if (getComputedStyle(panel).position === 'absolute') return Math.min(560, innerWidth - $('#rail').offsetWidth);
+    if (getComputedStyle(panel).position === 'absolute') return Math.min(preferredMax(), innerWidth - $('#rail').offsetWidth);
     const editor = $('#editorArea');
-    return Math.min(560, panel.offsetWidth + editor.offsetWidth - parseFloat(getComputedStyle(editor).minWidth));
+    return Math.min(preferredMax(), panel.offsetWidth + editor.offsetWidth - parseFloat(getComputedStyle(editor).minWidth));
   };
   const apply = width => {
     panel.style.width = width == null ? '' : Math.max(min, Math.min(max(), Math.round(width))) + 'px';
@@ -71,7 +72,7 @@ function resizable(panel, side) {
     savePrefs(prefs);
   };
   const saved = loadPrefs()[key];
-  if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(560, saved)) + 'px';
+  if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(preferredMax(), saved)) + 'px';
   grip.setAttribute('aria-valuemin', min);
   const measure = new ResizeObserver(() => {
     if (!panel.offsetWidth) return;

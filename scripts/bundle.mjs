@@ -18,7 +18,7 @@ for (const [name, contents] of Object.entries(entries)) {
   });
 }
 for (const name of ['fflate', '@tauri-apps/api', 'pdf-lib', '@pdf-lib/standard-fonts', '@pdf-lib/upng', 'pako', 'tslib']) {
-  const license = name === '@tauri-apps/api' ? 'LICENSE-MIT' :
+  const license = name === '@tauri-apps/api' ? 'LICENSE_MIT' :
     ['pdf-lib', '@pdf-lib/standard-fonts'].includes(name) ? 'LICENSE.md' : name === 'tslib' ? 'LICENSE.txt' : 'LICENSE';
   await copyFile('node_modules/' + name + '/' + license, 'src/vendor/' + name.replace('/', '-') + '.txt');
 }
