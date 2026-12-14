@@ -20,6 +20,7 @@ import { lift, compile } from './helpers/lift.js';
 import { uuid, countWords } from '../src/js/lib/text.js';
 import { nowISO, blankScene, blankChapter, blankWorldMap, newNovel } from '../src/js/lib/model.js';
 import { t } from '../src/js/i18n/index.js';
+import { validDate, validTime } from '../src/js/lib/timeline.js';
 
 /* Node stand-ins for the two DOM-bound helpers migrateNovel reaches for. stripHtml is the
    production helper's behaviour minus the DOM (the real one parses with DOMParser, which
@@ -30,9 +31,9 @@ const testStripHtml = html => String(html || '').replace(/<[^>]*>/g, ' ');
 const testToast = () => {};
 
 const migrateNovel = compile(
-  ['uuid', 'countWords', 'nowISO', 'blankScene', 'blankChapter', 'blankWorldMap', 'newNovel', 'stripHtml', 'toast', 't'],
+  ['uuid', 'countWords', 'nowISO', 'blankScene', 'blankChapter', 'blankWorldMap', 'newNovel', 'stripHtml', 'toast', 't', 'validDate', 'validTime'],
   lift('novel-file.js', 'migrate-novel'), 'migrateNovel'
-)(uuid, countWords, nowISO, blankScene, blankChapter, blankWorldMap, newNovel, testStripHtml, testToast, t);
+)(uuid, countWords, nowISO, blankScene, blankChapter, blankWorldMap, newNovel, testStripHtml, testToast, t, validDate, validTime);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = v => typeof v === 'string' && UUID_RE.test(v);
 

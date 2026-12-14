@@ -10,7 +10,7 @@ export let palette;
 
 function apply(changes = {}) {
   const p = { ...loadPrefs(), ...changes };
-  const id = Object.hasOwn(themes, p.theme) ? p.theme : 'gold';
+  const id = Object.hasOwn(themes, p.theme) ? p.theme : 'graphite';
   const mode = ['light', 'dark', 'auto'].includes(p.mode) ? p.mode : 'dark';
   const tone = mode === 'auto' ? (systemLight.matches ? 'light' : 'dark') : mode;
   palette = themes[id][tone];

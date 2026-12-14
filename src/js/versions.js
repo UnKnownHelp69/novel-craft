@@ -84,7 +84,7 @@ function openVersions() {
     if (!changes.length) list.append(element('p', t('versions.same')), pane('versions.current', now));
     changes.forEach((diff, index) => {
       const pair = element('section', null, 'diff-pair');
-      pair.append(pane('versions.old', diff.old), pane('versions.current', now.slice(diff.from, diff.to)));
+      pair.append(pane('versions.current', now.slice(diff.from, diff.to)), pane('versions.old', diff.old));
       const button = action('restorePart' + index, 'versions.fragment', () =>
         apply([...now.slice(0, diff.from), ...diff.old, ...now.slice(diff.to)].join('')));
       list.append(pair, button);

@@ -85,6 +85,7 @@ Plain JSON, one novel per file:
       "id": "…", "order": 0, "title": "Scene 1", "synopsis": "", "target": 0,
       "content": "<p>…</p>", "markdownContent": "…",
       "wordCount": 0, "povCharacter": null, "location": null, "timeOfDay": "morning",
+      "storyDate": "1897-11-12", "storyTime": "09:15",
       "status": "draft", "notes": [], "createdAt": "…", "modifiedAt": "…"
     } ]
   } ],

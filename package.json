@@ -1,6 +1,6 @@
 {
   "name": "novelcraft",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "NovelCraft is a distraction-free desktop novel writing studio (Tauri + vanilla JS)",
   "type": "module",
   "scripts": {

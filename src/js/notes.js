@@ -290,19 +290,24 @@ export function ensureHighlightStyles() {
   let st = document.getElementById('noteHiliteStyles');
   if (!st) { st = document.createElement('style'); st.id = 'noteHiliteStyles'; document.head.appendChild(st); }
   st.textContent = getNoteTypes().map(ty =>
-    `::highlight(${cssHlName(ty.id)}){text-decoration:underline;text-decoration-color:${safeColor(ty.color, '#c9a96e')};text-decoration-thickness:2px;text-underline-offset:3px;background-color:${hexToRgba(ty.color, 0.1)};}`
+    `:is(#editor,#editor *)::highlight(${cssHlName(ty.id)}){text-decoration:underline;text-decoration-color:${safeColor(ty.color, '#c9a96e')};text-decoration-thickness:2px;text-underline-offset:3px;background-color:${hexToRgba(ty.color, 0.1)};}`
   ).join('\n');
 }
 function updateActiveHighlightStyle(color) {
   let st = document.getElementById('noteActiveStyle');
   if (!st) { st = document.createElement('style'); st.id = 'noteActiveStyle'; document.head.appendChild(st); }
-  st.textContent = color ? `::highlight(note-active){background-color:${hexToRgba(color, 0.22)};}` : '';
+  st.textContent = color ? `:is(#editor,#editor *)::highlight(note-active){background-color:${hexToRgba(color, 0.22)};}` : '';
 }
-function updateHighlights() {
+export function updateHighlights() {
   if (!('highlights' in CSS) || typeof Highlight === 'undefined') return;
   for (const key of CSS.highlights.keys()) if (key.startsWith('note-')) CSS.highlights.delete(key);
   const c = currentChapter();
-  if (mdMode || document.body.classList.contains('focus') || !noteDisplay.highlightAnno || !novel || !c) { updateActiveHighlightStyle(null); return; }
+  // WebKit can paint editor ranges over the first text in a modal dialog.
+  if (!novel || !c || !noteDisplay.highlightAnno || mdMode ||
+      document.body.classList.contains('focus') || document.querySelector('dialog.book-dialog[open]')) {
+    updateActiveHighlightStyle(null);
+    return;
+  }
   const byType = Object.create(null);
   let activeRange = null, activeColor = null;
   filteredNotes().forEach(nt => {

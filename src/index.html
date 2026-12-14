@@ -100,6 +100,9 @@
       <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
       <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
       <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
+      <button id="navTimeline" class="icon-btn" data-icon="calendar-days" data-i18n-title="timeline.title" data-i18n-aria-label="timeline.title"></button>
+      <button id="navAnalysis" class="icon-btn" data-icon="chart-column" data-i18n-title="analysis.title" data-i18n-aria-label="analysis.title"></button>
+      <button id="navReader" class="icon-btn" data-icon="book-open" data-i18n-title="reader.title" data-i18n-aria-label="reader.title"></button>
       <div class="spacer"></div>
       <button id="themeSwitch" class="icon-btn" data-icon="sun-moon" data-i18n-title="studio.switch" data-i18n-aria-label="studio.switch"></button>
       <button id="settingsButton" class="icon-btn" data-icon="settings" data-i18n-title="ui.settings.title" data-i18n-aria-label="ui.settings.title"></button>
@@ -204,6 +207,11 @@
         <span class="eyebrow" data-i18n="studio.where"></span>
         <button class="pick control" id="sideLoc" data-i18n-title="ui.sceneMeta.location"></button>
         <button class="pick control" id="sideTime" data-i18n-title="ui.sceneMeta.timeOfDay"></button>
+        <label class="eyebrow" for="storyDate" data-i18n="timeline.date"></label>
+        <div class="story-when">
+          <input type="date" id="storyDate" class="control" max="9999-12-31">
+          <input type="time" id="storyTime" class="control" data-i18n-aria-label="timeline.time" data-i18n-title="timeline.time">
+        </div>
         <label for="sceneTarget" class="eyebrow" data-i18n="studio.sceneTarget"></label>
         <div class="scene-goal">
           <label><b id="sceneWords"></b> <span data-i18n="studio.of"></span> <input type="number" id="sceneTarget" min="0" placeholder="0"> <span data-i18n="studio.words"></span></label>

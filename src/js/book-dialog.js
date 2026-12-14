@@ -1,5 +1,6 @@
 import { t } from './i18n/index.js';
 import { icon } from './icons.js';
+import { updateHighlights } from './notes.js';
 
 export function element(tag, text, cls) {
   const el = document.createElement(tag);
@@ -28,7 +29,12 @@ export function bookDialog(id, title) {
   footer.append(action(id + 'Cancel', 'common.cancel', close));
   dialog.append(header, body, footer);
   document.body.append(dialog);
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    updateHighlights();
+  }, { once: true });
+  dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.showModal();
+  updateHighlights();
   return { dialog, body, footer, close };
 }

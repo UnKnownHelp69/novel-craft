@@ -17,7 +17,8 @@ export function hashStr(s) { let h = 0; for (let i = 0; i < (s || '').length; i+
 /* A word starts and ends with a letter or digit (combining marks included); apostrophes and
    hyphens only count when they join letters (кто-то, rock'n'roll), so a hyphen typed as a
    dash (" - ") is not a word of its own. */
+export const wordPattern = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
 export const countWords = t => {
-  const m = String(t || '').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu);
+  const m = String(t || '').match(wordPattern);
   return m ? m.length : 0;
 };
