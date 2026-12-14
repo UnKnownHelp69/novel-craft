@@ -24,8 +24,58 @@ fn last_file_ptr(app: &tauri::AppHandle) -> PathBuf {
     config_dir(app).join("last_file.txt")
 }
 
-fn working_file(app: &tauri::AppHandle) -> PathBuf {
-    config_dir(app).join("working.novel")
+// Keep each running instance's recovery copy private. The OS releases its
+// lock after a crash. Prefer an abandoned snapshot over an empty slot.
+struct RecoverySlot {
+    path: PathBuf,
+    _lock: fs::File,
+}
+
+fn claim_recovery(dir: &Path) -> std::io::Result<RecoverySlot> {
+    let path_for = |n: u32| {
+        dir.join(if n == 0 {
+            "working.novel".into()
+        } else {
+            format!("working-{n}.novel")
+        })
+    };
+    let mut existing = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let name = entry?.file_name();
+        let name = name.to_string_lossy();
+        if name == "working.novel" {
+            existing.push(0);
+        } else if let Some(n) = name
+            .strip_prefix("working-")
+            .and_then(|s| s.strip_suffix(".novel"))
+            .and_then(|s| s.parse::<u32>().ok())
+        {
+            existing.push(n);
+        }
+    }
+    existing.sort_unstable();
+    for n in existing.into_iter().chain(0..u32::MAX) {
+        let path = path_for(n);
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path.with_extension("lock"))?;
+        match lock.try_lock() {
+            Ok(()) => return Ok(RecoverySlot { path, _lock: lock }),
+            Err(std::fs::TryLockError::WouldBlock) => continue,
+            Err(std::fs::TryLockError::Error(e)) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("no recovery slots available"))
+}
+
+fn working_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let slot = app.state::<Result<RecoverySlot, String>>();
+    slot.inner()
+        .as_ref()
+        .map(|slot| slot.path.clone())
+        .map_err(Clone::clone)
 }
 
 fn recent_path(app: &tauri::AppHandle) -> PathBuf {
@@ -243,23 +293,50 @@ fn read_text(
 /// itself is not fsynced, so a power loss right after the rename may bring back the old
 /// version, but never a partial one.
 fn atomic_write(target: &Path, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+    checked_write(target, contents, || Ok(()))
+}
+
+fn checked_write(
+    target: &Path,
+    contents: impl AsRef<[u8]>,
+    before_commit: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
     let dir = target.parent().unwrap_or_else(|| Path::new(""));
     let epoch = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     let temp_path = dir.join(format!(
-        ".~tmp_{}_{}.tmp",
+        ".~tmp_{}_{}_{}.tmp",
+        std::process::id(),
         epoch.as_secs(),
         epoch.subsec_nanos()
     ));
 
-    let written = fs::File::create(&temp_path).and_then(|mut f| {
+    let mut f = fs::File::create_new(&temp_path)?;
+    let written = (move || {
+        #[cfg(unix)]
+        if let Ok(meta) = fs::metadata(target) {
+            f.set_permissions(meta.permissions())?;
+        }
         f.write_all(contents.as_ref())?;
         f.sync_all()
-    });
-    if let Err(e) = written.and_then(|_| fs::rename(&temp_path, target)) {
+    })();
+    if let Err(e) = written
+        .and_then(|_| before_commit())
+        .and_then(|_| fs::rename(&temp_path, target))
+    {
         let _ = fs::remove_file(&temp_path);
         return Err(e);
+    }
+    Ok(())
+}
+
+fn check_export_target(path: &Path) -> Result<(), String> {
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("novel"))
+    {
+        return Err("cannot export over a manuscript".into());
     }
     Ok(())
 }
@@ -272,6 +349,7 @@ fn write_text(
     content: String,
 ) -> Result<(), String> {
     let path = check_path(&app, &granted, &path)?;
+    check_export_target(&path)?;
     atomic_write(&path, content).map_err(|e| e.to_string())
 }
 
@@ -291,20 +369,20 @@ fn set_last_file(
 }
 
 /// Crash-recovery snapshot of unsaved work (`localBackup` in src/js/autosave.js). Takes no path: it always
-/// writes the fixed `working.novel` in the config dir, so it needs no allowlist check.
+/// writes to the assigned recovery slot in the config dir, so it needs no allowlist check.
 #[tauri::command]
 fn autosave(app: tauri::AppHandle, content: String) -> Result<(), String> {
-    atomic_write(&working_file(&app), content).map_err(|e| e.to_string())
+    atomic_write(&working_file(&app)?, content).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn read_autosave(app: tauri::AppHandle) -> Result<String, String> {
-    fs::read_to_string(working_file(&app)).map_err(|e| e.to_string())
+    fs::read_to_string(working_file(&app)?).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn clear_autosave(app: tauri::AppHandle) -> Result<(), String> {
-    let p = working_file(&app);
+    let p = working_file(&app)?;
     if p.exists() {
         fs::remove_file(p).map_err(|e| e.to_string())
     } else {
@@ -321,6 +399,7 @@ fn write_binary(
     base64: String,
 ) -> Result<(), String> {
     let path = check_path(&app, &granted, &path)?;
+    check_export_target(&path)?;
     let bytes = b64_decode(&base64).ok_or_else(|| "invalid base64".to_string())?;
     atomic_write(&path, bytes).map_err(|e| e.to_string())
 }
@@ -464,11 +543,20 @@ fn backup_file(
     }
     let dir = backup_dir(root, file);
     fs::create_dir_all(&dir)?;
-    let mut times = backup_times(&dir);
+    let times = backup_times(&dir);
     if !force && times.iter().any(|&t| t <= now && now - t < interval) {
         return Ok(false);
     }
-    let current = fs::read(file)?;
+    backup_contents(&dir, file, now, times, &fs::read(file)?)
+}
+
+fn backup_contents(
+    dir: &Path,
+    file: &Path,
+    now: u64,
+    mut times: Vec<u64>,
+    current: &[u8],
+) -> std::io::Result<bool> {
     // Any copy, not just the newest: a restored old version that was saved again is kept already.
     let kept = times.iter().any(|t| {
         let f = dir.join(format!("{t}.novel"));
@@ -501,29 +589,131 @@ struct BackupInfo {
     size: u64,
 }
 
-/// Save a .novel file: back up the version on disk first (see above), then write atomically.
-/// A failed backup never blocks the save itself.
+fn digest(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn revision(path: &Path) -> std::io::Result<String> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(digest(&bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("missing".into()),
+        Err(e) => Err(e),
+    }
+}
+
+#[tauri::command]
+fn file_revision(
+    app: tauri::AppHandle,
+    granted: State<'_, GrantedPaths>,
+    path: String,
+) -> Result<String, String> {
+    let path = check_path(&app, &granted, &path)?;
+    revision(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn read_novel(
+    app: tauri::AppHandle,
+    granted: State<'_, GrantedPaths>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let content = read_text(app, granted, path)?;
+    // The fingerprint must describe the very bytes sent to the editor.
+    Ok(serde_json::json!({"revision":digest(content.as_bytes()), "content":content}))
+}
+
+// Lock a stable entry outside the synced directory. Renaming the novel replaces
+// its inode, so locking the manuscript itself would leave a race between windows.
+fn lock_book(root: &Path, path: &Path) -> std::io::Result<fs::File> {
+    let dir = backup_dir(root, path);
+    fs::create_dir_all(&dir)?;
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(".lock"))?;
+    file.lock()?;
+    Ok(file)
+}
+
+#[tauri::command]
+fn backup_snapshot(
+    app: tauri::AppHandle,
+    granted: State<'_, GrantedPaths>,
+    path: String,
+    content: String,
+) -> Result<bool, String> {
+    let path = check_path(&app, &granted, &path)?;
+    let root = backups_root(&app);
+    let _lock = lock_book(&root, &path).map_err(|e| e.to_string())?;
+    let dir = backup_dir(&root, &path);
+    backup_contents(
+        &dir,
+        &path,
+        now_secs(),
+        backup_times(&dir),
+        content.as_bytes(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn ensure_revision(path: &Path, expected: &str) -> std::io::Result<()> {
+    let actual = revision(path)?;
+    if actual != expected {
+        return Err(std::io::Error::other(format!("conflict:{actual}")));
+    }
+    Ok(())
+}
+
+fn save_checked(
+    root: &Path,
+    path: &Path,
+    content: &[u8],
+    expected: &str,
+    resolving: bool,
+) -> std::io::Result<String> {
+    let _lock = lock_book(root, path)?;
+    let next = digest(content);
+    ensure_revision(path, expected)?;
+    if expected == next {
+        return Ok(next);
+    }
+    // A user-approved overwrite must preserve exactly the version they accepted.
+    if resolving && expected != "missing" {
+        let bytes = fs::read(path)?;
+        let actual = digest(&bytes);
+        if actual != expected {
+            return Err(std::io::Error::other(format!("conflict:{actual}")));
+        }
+        let dir = backup_dir(root, path);
+        backup_contents(&dir, path, now_secs(), backup_times(&dir), &bytes)?;
+    } else if let Err(e) = backup_file(root, path, now_secs(), backup_interval(), false) {
+        eprintln!("backup of {} failed: {e}", path.display());
+    }
+    // Sync clients do not take our lock. Recheck after the potentially slow backup and fsync.
+    checked_write(path, content, || ensure_revision(path, expected))?;
+    Ok(next)
+}
+
 #[tauri::command]
 fn save_novel(
     app: tauri::AppHandle,
     granted: State<'_, GrantedPaths>,
     path: String,
     content: String,
-) -> Result<(), String> {
+    expected: Option<String>,
+    resolving: Option<bool>,
+) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    if fs::read(&path).is_ok_and(|old| old == content.as_bytes()) {
-        return Ok(()); // nothing changed (e.g. an autosave right after a save): no write, no backup
-    }
-    if let Err(e) = backup_file(
+    save_checked(
         &backups_root(&app),
         &path,
-        now_secs(),
-        backup_interval(),
-        false,
-    ) {
-        eprintln!("backup of {} failed: {e}", path.display());
-    }
-    atomic_write(&path, content).map_err(|e| e.to_string())
+        content.as_bytes(),
+        expected.as_deref().unwrap_or("missing"),
+        resolving.unwrap_or(false),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Back up the current on-disk version right now (ignoring the interval) — used before a
@@ -535,6 +725,7 @@ fn backup_now(
     path: String,
 ) -> Result<bool, String> {
     let path = check_path(&app, &granted, &path)?;
+    let _lock = lock_book(&backups_root(&app), &path).map_err(|e| e.to_string())?;
     backup_file(
         &backups_root(&app),
         &path,
@@ -839,6 +1030,7 @@ pub fn run() {
         .manage(PendingUpdate::default())
         .setup(|app| {
             let handle = app.handle();
+            app.manage(claim_recovery(&config_dir(handle)).map_err(|e| e.to_string()));
             // The native "Open Recent" submenu is built once, from the recent list as it is
             // now; its entries must stay openable even after newer files push them out of
             // recent.json. (Menu event payloads themselves are never trusted for this.)
@@ -873,6 +1065,9 @@ pub fn run() {
             pick_open,
             pick_save,
             read_text,
+            read_novel,
+            file_revision,
+            backup_snapshot,
             write_text,
             write_binary,
             save_novel,

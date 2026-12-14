@@ -3,7 +3,7 @@
 import { recordHistory, saveHistory } from './history.js';
 import { $ } from './dom.js';
 import { TEXT_BLOCK_TAGS } from './lib/html.js';
-import { dirty, isLoadingContent, novel, setDirty } from './state.js';
+import { diskConflict, dirty, isLoadingContent, novel, setDirty } from './state.js';
 import { locale, t } from './i18n/index.js';
 
 export let savedContent = {};         // sceneId -> normalizeHTML() snapshot at last save/load
@@ -16,7 +16,7 @@ export function markDirty(scene) {
   $('#savedTime').textContent = '';
   $('#statusSave').classList.remove('saved');
   const ind = $('#saveIndicator');
-  ind.textContent = t('status.unsaved');
+  ind.textContent = t(diskConflict ? 'conflict.paused' : 'status.unsaved');
   ind.classList.remove('saving');
 }
 let hasSavedFile = false;
@@ -74,10 +74,11 @@ export function refreshSaveIndicator(finished = false) {
   const ind = $('#saveIndicator');
   if (finished) ind.classList.remove('saving');
   ind.hidden = !novel;
-  const saved = !!novel && !dirty && hasSavedFile && !ind.classList.contains('saving');
+  const saved = !diskConflict && !!novel && !dirty && hasSavedFile && !ind.classList.contains('saving');
   $('#statusSave').classList.toggle('saved', saved);
   $('#savedTime').textContent = saved && savedAt ? savedAt.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : '';
-  ind.textContent = t(ind.classList.contains('saving') ? 'status.saving' : dirty ? 'status.unsaved' : hasSavedFile ? 'status.saved' : 'status.noFile');
+  $('#statusSave').classList.toggle('conflicted', !!diskConflict);
+  ind.textContent = t(diskConflict ? 'conflict.paused' : ind.classList.contains('saving') ? 'status.saving' : dirty ? 'status.unsaved' : hasSavedFile ? 'status.saved' : 'status.noFile');
 }
 export function setSaving() {
   const ind = $('#saveIndicator');

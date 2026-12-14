@@ -350,3 +350,70 @@ test('desktop workspace: themes and goal preference, scene picker and pin editor
   assert.strictEqual(result.pin, '#4a90d9');
   assert.strictEqual(result.placed, false);
 });
+
+test('desktop detects external edits on focus and save, protects both versions and pauses autosave', { skip }, async () => {
+  await startApp();
+  const path = CRAFTED;
+  const call = (code) => execAsync('const done = arguments[arguments.length - 1]; (' + code + ').then(done, e => done(String(e)));');
+  async function until(code) {
+    for (let i = 0; i < 80; i++) {
+      if (await exec('return !!(' + code + ')')) return;
+      await sleep(60);
+    }
+    assert.fail('Timed out waiting for ' + code);
+  }
+  writeFileSync(path, smallNovel('Base'));
+  assert.equal(await call('app.loadFromPath(' + JSON.stringify(path) + ')'), true);
+  for (const [cmd, payload] of [['write_text', { content: 'export' }], ['write_binary', { base64: 'aGk=' }]]) {
+    assert.equal((await invoke(cmd, { path, ...payload })).ok, false);
+  }
+  writeFileSync(path, smallNovel('Disk'));
+  await exec("window.dispatchEvent(new Event('focus'))");
+  await until("document.querySelector('dialog[open] #conflictReload')");
+  assert.equal(await exec('return !!document.querySelector("#conflictKeep")'), false);
+  await exec('document.getElementById("conflictReload").click()');
+  await until("app.novel.title === 'Disk' && !document.querySelector('dialog')");
+  await exec("app.novel.title = 'Local'; app.markDirty()");
+  writeFileSync(path, smallNovel('Remote'));
+  assert.equal(await call('app.doSave(false, true)'), false);
+  await exec('document.getElementById("conflictCancel").click()');
+  await until("!document.querySelector('dialog')");
+  assert.equal(await call('app.doSave(false, true)'), false);
+  assert.equal(readFileSync(path, 'utf8'), smallNovel('Remote'));
+  assert.equal(await exec('return !!app.diskConflict && app.dirty'), true);
+  assert.equal(await call('app.doSave()'), false);
+  writeFileSync(path, smallNovel('Changed again'));
+  await exec('document.getElementById("conflictKeep").click()');
+  await until("document.querySelector('dialog[open] #conflictKeep')");
+  assert.equal(readFileSync(path, 'utf8'), smallNovel('Changed again'));
+  await exec('document.querySelector("dialog[open] #conflictKeep").click()');
+  await until("!app.dirty && !app.diskConflict");
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).title, 'Local');
+  await exec("app.novel.title = 'Draft'; app.markDirty()");
+  writeFileSync(path, smallNovel('Cloud'));
+  assert.equal(await call('app.doSave()'), false);
+  await exec('document.querySelector("dialog[open] #conflictReload").click()');
+  await until("app.novel.title === 'Cloud' && !app.dirty");
+  const backups = [];
+  for (const { name } of (await invoke('list_backups', { path })).v) {
+    backups.push(JSON.parse((await invoke('read_backup', { path, name })).v).title);
+  }
+  assert.ok(backups.includes('Changed again') && backups.includes('Draft'), JSON.stringify(backups));
+  writeFileSync(path, 'null');
+  assert.equal(await call('app.loadFromPath(' + JSON.stringify(path) + ')'), false);
+  assert.equal(await exec('return app.novel.title'), 'Cloud');
+});
+
+test('a recovered snapshot cannot silently overwrite a newer disk revision', { skip }, async () => {
+  writeFileSync(CRAFTED, smallNovel('Updated on disk'));
+  writeFileSync(join(APP_CONFIG, 'working.novel'), JSON.stringify({
+    ts: Date.now(), path: CRAFTED, revision: 'previous', novel: JSON.parse(smallNovel('Recovered draft'))
+  }));
+  await startApp();
+  await exec('document.getElementById("modalOk").click()');
+  for (let i = 0; i < 50 && !await exec('return app.dirty'); i++) await sleep(60);
+  assert.equal(await exec('return app.novel?.title'), 'Recovered draft');
+  assert.equal(await execAsync('app.doSave(false, true).then(arguments[arguments.length - 1])'), false);
+  assert.equal(await exec('return !!document.querySelector("dialog[open] #conflictCopy")'), true);
+  assert.equal(readFileSync(CRAFTED, 'utf8'), smallNovel('Updated on disk'));
+});

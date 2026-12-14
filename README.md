@@ -105,6 +105,10 @@ language.
   be backed up, synced or put under version control like any other document.
 - While you have unsaved changes, NovelCraft **saves to that file on its own every 30 seconds**.
   `Ctrl+S` saves right away.
+- If another window or a sync service changes the file, the desktop app pauses autosave.
+  Reload the disk version, keep your edits or save a separate copy under a new name.
+  Cancel leaves autosave paused. Click the conflict indicator or press `Ctrl+S` to decide later.
+  When you replace a version, you can recover it from **File ▸ Restore from Backup…**.
 - If the computer crashes, the next launch **offers to restore** what you were writing.
 - Saving also keeps **earlier versions** of the file (up to one every 10 minutes, for 30 days).
   **File ▸ Restore from Backup…** brings one back — and that can be undone too.
@@ -139,7 +143,7 @@ Shortcuts work on any keyboard layout: on a Russian layout `Ctrl+S` is the same 
 
 ## Building it yourself
 
-You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 20.11 or newer, and the
+You need [Rust](https://rustup.rs) 1.89 or newer, [Node.js](https://nodejs.org) 20.11 or newer, and the
 [system packages Tauri needs](https://v2.tauri.app/start/prerequisites/). Then:
 
 ```bash

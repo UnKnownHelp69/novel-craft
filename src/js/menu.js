@@ -21,7 +21,7 @@ import { t } from './i18n/index.js';
 export function init() {
   if (hasTauri) {
     listen('menu', e => {
-      if (nativeDialogOpen) return;
+      if (nativeDialogOpen || document.querySelector('dialog[open]')) return;
       const p = e.payload;
       if (typeof p === 'string' && p.startsWith('recent:')) {
         const path = p.slice(7);

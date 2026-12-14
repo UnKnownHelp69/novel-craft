@@ -5,7 +5,7 @@
    can be undone. */
 import { hasTauri, invoke } from './bridge.js';
 import { $ } from './dom.js';
-import { currentFilePath, dirty, novel } from './state.js';
+import { currentFilePath, fileRevision, dirty, novel } from './state.js';
 import { forgetSavedHistory } from './history.js';
 import { markDirty } from './dirty.js';
 import { baseName, beginFileChange, setCurrentNovel } from './novel-file.js';
@@ -69,7 +69,7 @@ async function restoreBackup(b) {
       if (!mayReplace()) return;
       await invoke('backup_now', { path });   // the version on disk survives the restore
       if (!mayReplace()) return;
-      setCurrentNovel(data, path);
+      setCurrentNovel(data, path, true, null, fileRevision);
       forgetSavedHistory(); markDirty();
       toast(t('backups.restored', { date: at }));
     } catch (e) {

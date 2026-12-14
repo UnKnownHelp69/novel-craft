@@ -21,8 +21,15 @@ after the app identifier `com.novelcraft.desktop`:
 
 - **The novel itself** is the `.novel` file the user chose. While there are unsaved changes, the
   app **writes them to that file every 30 seconds** on its own; `Ctrl/Cmd+S` just does it now.
+- **File conflicts.** The app fingerprints the exact bytes it opens or saves with SHA-256.
+  On focus it checks the file again. During a save it locks a stable file in the local backup
+  directory, compares the revision, stages the write, then checks again just before rename.
+  Missing files require explicit recreation. A conflict pauses writes to the manuscript.
+  Keeping local edits forces a backup of the approved disk revision. Loading the disk version
+  with unsaved edits first stores a snapshot of the editor. Both operations stop on backup
+  failure. A new copy requires a free filename. Crash recovery carries the original revision.
 - **Crash recovery**: every 10 seconds while there are unsaved changes, a copy goes to
-  `working.novel` in the config dir. If one is left over at the next launch (after a crash, say),
+  `working.novel` in the config dir. Concurrent processes lock independent numbered copies. If one is left over at the next launch (after a crash, say),
   the app offers to restore it. If the file it came from can no longer be written (see *Security*
   below), it is restored as an unsaved novel and Save asks where to put it. The copy is deleted
   once the novel is saved, or when the user closes and chooses not to save.

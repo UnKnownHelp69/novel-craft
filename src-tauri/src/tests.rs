@@ -355,3 +355,68 @@ fn a_version_already_kept_is_not_copied_again() {
     assert!(!backup_file(&root, &novel, t0 + 2000, 600, false).unwrap());
     assert_eq!(backup_times(&backup_dir(&root, &novel)), vec![t0 + 700, t0]);
 }
+
+#[test]
+fn conflict_preserves_both_versions_and_checks_again_at_commit() {
+    let dir = scratch("conflict");
+    let file = dir.join("book.novel");
+    let save =
+        |bytes: &[u8], rev: &str, resolving| save_checked(&dir, &file, bytes, rev, resolving);
+    let initial = save(b"aaaa", "missing", false).unwrap();
+    let newer = save(b"bbbb", &initial, false).unwrap();
+    assert_eq!(
+        save(b"mine", &initial, false).unwrap_err().to_string(),
+        format!("conflict:{newer}")
+    );
+    assert!(save(b"mine", "missing", false).is_err());
+    let latest = save(b"mine", &newer, true).unwrap();
+    let backups = backup_dir(&dir, &file);
+    assert_eq!(backup_times(&backups).len(), 2);
+    assert!(backup_times(&backups)
+        .iter()
+        .any(|t| fs::read(backups.join(format!("{t}.novel"))).unwrap() == b"bbbb"));
+    let result = checked_write(&file, b"local", || {
+        fs::write(&file, b"external")?;
+        ensure_revision(&file, &latest)
+    });
+    assert!(result.is_err());
+    assert_eq!(fs::read(&file).unwrap(), b"external");
+    fs::remove_file(&file).unwrap();
+    assert_eq!(
+        save(b"mine", &latest, false).unwrap_err().to_string(),
+        "conflict:missing"
+    );
+    assert!(!file.exists());
+}
+
+#[test]
+fn simultaneous_writers_cannot_both_commit_the_same_revision() {
+    let dir = scratch("writers");
+    let file = dir.join("book.novel");
+    fs::write(&file, b"original").unwrap();
+    let save = |bytes: &[u8]| save_checked(&dir, &file, bytes, &digest(b"original"), false);
+    std::thread::scope(|s| {
+        let first = s.spawn(|| save(b"one"));
+        let second = s.spawn(|| save(b"two"));
+        assert_ne!(
+            first.join().unwrap().is_ok(),
+            second.join().unwrap().is_ok()
+        );
+    });
+}
+
+#[test]
+fn separate_instances_never_clear_each_others_recovery_files() {
+    let dir = scratch("recover");
+    let first = claim_recovery(&dir).unwrap();
+    let second = claim_recovery(&dir).unwrap();
+    assert_ne!(first.path, second.path);
+    fs::write(&second.path, b"still editing").unwrap();
+    drop(first);
+    let another = claim_recovery(&dir).unwrap();
+    assert_ne!(second.path, another.path);
+    drop(another);
+    drop(second);
+    let recovered = claim_recovery(&dir).unwrap();
+    assert_eq!(fs::read(recovered.path).unwrap(), b"still editing");
+}

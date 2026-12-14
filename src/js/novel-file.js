@@ -128,7 +128,9 @@ function migrateNovel(d) {
   prefs.daysOff = Array.from({ length: 7 }, (_, i) => i).filter(i => Array.isArray(prefs.daysOff) && prefs.daysOff.includes(i));
   prefs.history = Object.fromEntries(Object.entries(prefs.history || {}).filter(([day, count]) =>
     /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(count)));
-  if (!Array.isArray(n.settings.customNoteTypes)) n.settings.customNoteTypes = [];
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const records = values => Array.isArray(values) ? values.filter(record) : [];
+  n.settings.customNoteTypes = records(n.settings.customNoteTypes);
   if (!n.settings.noteTypeColors || typeof n.settings.noteTypeColors !== 'object') n.settings.noteTypeColors = {};
   n.settings.customNoteTypes.forEach(type => {
     if (!type.id) type.id = uuid();
@@ -140,7 +142,6 @@ function migrateNovel(d) {
   });
   const wm = { ...blankWorldMap(), ...(n.settings.worldMap || {}) };
   // Invalid points should not make a whole map (or the rest of the novel) unreadable.
-  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const point = value => Number.isFinite(value?.x) && Number.isFinite(value?.y);
   const fraction = v => Math.max(0, Math.min(1, v));
   wm.locations = Object.fromEntries(Object.entries(wm.locations || {}).filter(([, p]) => point(p))
@@ -166,7 +167,7 @@ function migrateNovel(d) {
     if (typeof r.bidirectional !== 'boolean') r.bidirectional = true;
   });
   n.settings.worldMap = wm;
-  if (!Array.isArray(n.settings.compilationPresets)) n.settings.compilationPresets = [];
+  n.settings.compilationPresets = records(n.settings.compilationPresets);
   // Presets may still name the retired 'word' numbering ("Chapter One"); its nearest equivalent is "Chapter 1".
   n.settings.compilationPresets.forEach(p => {
     if (p && p.settings && p.settings.numberChapters === 'word') p.settings.numberChapters = 'arabic';
@@ -202,7 +203,7 @@ function migrateNovel(d) {
     if (s.location === undefined) s.location = null;
     s.timeOfDay = s.timeOfDay || 'unknown';
     s.status = s.status || 'draft';
-    if (!Array.isArray(s.notes)) s.notes = [];
+    s.notes = records(s.notes);
     s.notes.forEach(normNote);
     s.createdAt = s.createdAt || nowISO();
     s.modifiedAt = s.modifiedAt || nowISO();
@@ -236,7 +237,7 @@ function migrateNovel(d) {
   });
   if (migratedToScenes) setTimeout(() => toast(t('file.migratedToScenes')), 400);
   ['characters', 'locations', 'races'].forEach(k => {
-    if (!Array.isArray(n[k])) n[k] = [];
+    n[k] = records(n[k]);
     n[k].forEach(e => {
       if (!e.id) e.id = uuid();
       e.name = nameText(e.name, '');
@@ -260,7 +261,7 @@ function migrateNovel(d) {
       r.strength = Number.isFinite(r.strength) ? Math.min(10, Math.max(1, Math.round(r.strength))) : 5;
       r.status = r.status || 'active';
     });
-    if (!ch.graphPosition || typeof ch.graphPosition.x !== 'number') ch.graphPosition = null;
+    if (!ch.graphPosition || !point(ch.graphPosition)) ch.graphPosition = null;
     if (ch.hiddenInGraph === undefined) ch.hiddenInGraph = false;
     if (ch.color !== undefined && !safeColor(ch.color, null)) delete ch.color;
   });
@@ -284,7 +285,7 @@ function sanitizeNovelHTML(n) {
 }
 
 /* Put a loaded novel object into the UI as the current file. */
-export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null) {
+export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   if (novel && dirty) clearBackup();
   hideCtx();
@@ -293,7 +294,7 @@ export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null) {
   if (mapOpen) closeMap();
   beginBrowserBook();
   setNovel(loaded);
-  setCurrentFilePath(path || null);
+  setCurrentFilePath(path || null, revision);
   // Compile state belongs to the previous novel (its order, title, author); openCompile()
   // rebuilds it for this one. Ctrl+O / the menu work while the dialog is up, so close it too.
   setComp(null);
@@ -305,14 +306,14 @@ export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null) {
 }
 
 /* Handle an old multi-novel (library) file by splitting it into separate files. */
-async function handleLibraryFile(data, path) {
+async function handleLibraryFile(data, path, revision) {
   const novels = (data.novels || []).map(d => sanitizeNovelHTML(migrateNovel(d)));
   if (!novels.length) { setCurrentNovel(newNovel(), null); return; }
   const active = novels.find(n => n.id === data.activeNovelId) || novels[0];
   const others = novels.filter(n => n !== active);
   
   if (!others.length) {
-    setCurrentNovel(active, path);
+    setCurrentNovel(active, path, true, null, revision);
     return;
   }
   
@@ -326,10 +327,10 @@ async function handleLibraryFile(data, path) {
           const p = await pickPath('pick_save', { defaultName: (n.title || 'novel') + '.novel' });
           if (p) { 
             try {
-              await invoke('save_novel', { path: p, content }); 
+              const revision = await invoke('save_novel', { path: p, content });
               await addRecent(p); 
-              if (n === active) {
-                setCurrentFilePath(p);
+              if (n === active && novel?.id === active.id && !currentFilePath) {
+                setCurrentFilePath(p, revision);
                 await invoke('set_last_file', { path: p });
                 updateFilePathIndicator();
               }
@@ -365,21 +366,38 @@ export function beginFileChange() {
   };
 }
 
+// A valid JSON scalar, empty object or damaged chapter list must never become
+// an editable blank manuscript attached to the original path.
+function parseBook(content) {
+  const data = JSON.parse(content);
+  const books = Array.isArray(data?.novels) ? data.novels : [data];
+  if (!books.length || books.some(book => !book || typeof book !== 'object' ||
+      Array.isArray(book) || (!('title' in book) && !('chapters' in book)) ||
+      ('chapters' in book && !Array.isArray(book.chapters)) ||
+      book.chapters?.some(c => !c || typeof c !== 'object' || Array.isArray(c) ||
+        ('scenes' in c && !Array.isArray(c.scenes))))) throw new Error('Invalid manuscript');
+  return data;
+}
+
 export async function loadFromPath(path) {
   const mayReplace = beginFileChange();
   try {
-    const content = await invoke('read_text', { path });
+    const { content, revision } = await invoke('read_novel', { path });
     if (!mayReplace()) return false;
-    const data = JSON.parse(content);
-    if (data && Array.isArray(data.novels)) await handleLibraryFile(data, path);
-    else setCurrentNovel(data, path, true, lastScene(path));
+    const data = parseBook(content);
+    if (data && Array.isArray(data.novels)) await handleLibraryFile(data, path, revision);
+    else setCurrentNovel(data, path, true, lastScene(path), revision);
     if (currentFilePath === path) rememberBook();
-    if (hasTauri) { await invoke('set_last_file', { path }); await addRecent(path); }
+    if (hasTauri) {
+      try { await invoke('set_last_file', { path }); await addRecent(path); }
+      catch (error) { console.error(error); }
+    }
     toast(t('file.opened', { name: baseName(path) }));
     return true;
   } catch (e) {
     console.error(e);
     toast(t('file.openFailed'));
+    return false;
   }
 }
 export function guardUnsaved(action, msg) {
@@ -391,7 +409,7 @@ export async function openBrowserFile(file) {
   try {
     const content = await file.text();
     if (!mayReplace()) return;
-    const data = JSON.parse(content);
+    const data = parseBook(content);
     if (data && Array.isArray(data.novels)) await handleLibraryFile(data, null);
     else {
       setCurrentNovel(data, null, true);
@@ -427,16 +445,16 @@ export function newNovelFile() {
       if (!path) return;               // cancelled -> keep current novel
       const mayReplace = beginFileChange();
       try {
-        await invoke('save_novel', { path, content: serializeNovel(n) });
+        const revision = await invoke('save_novel', { path, content: serializeNovel(n) });
         if (!mayReplace()) return;
-        setCurrentNovel(n, path);
+        setCurrentNovel(n, path, true, null, revision);
         rememberBook();
         await invoke('set_last_file', { path });
         await addRecent(path);
         toast(t('file.created', { name: baseName(path) }));
       } catch (error) {
         console.error(error);
-        toast(t('save.failed'));
+        toast(t(String(error).startsWith('conflict:') ? 'conflict.exists' : 'save.failed'));
       }
     } else {
       setCurrentNovel(n, null);        // browser: unsaved until first Save
