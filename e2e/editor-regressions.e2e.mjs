@@ -611,3 +611,55 @@ test('modified clicks select non-adjacent scenes or a range and Markdown leaves 
   assert.equal(await page.locator('.sequence-title').count(), 0);
   assert.equal(await page.inputValue('#mdEditor'), 'Arrival');
 });
+
+test('split references stay independent, can float and clean up on a new book', async t => {
+  const page = await openTestBook(t, deskBook);
+  await page.click('#referenceButton');
+  const panel = page.locator('#main > .reference');
+  await panel.locator('select').first().selectOption('chapter');
+  assert.match(await panel.locator('section').textContent(), /Waiting/);
+  await panel.locator('select').first().selectOption('character');
+  assert.match(await panel.locator('section').textContent(), /Born in Spain/);
+  await panel.locator('.ref-move').click();
+  const floating = page.locator('.reference.floating');
+  const before = await floating.boundingBox();
+  await page.mouse.move(before.x + 55, before.y + 21);
+  await page.mouse.down();
+  await page.mouse.move(before.x - 25, before.y + 40);
+  await page.mouse.up();
+  assert.ok((await floating.boundingBox()).x < before.x);
+  await page.click('#referenceButton');
+  await panel.locator('select').last().selectOption('c');
+  assert.match(await panel.locator('section').textContent(), /Return/);
+  assert.match(await floating.locator('section').textContent(), /Born in Spain/);
+  assert.equal(await page.locator('#editor').textContent(), 'Arrival');
+  await page.evaluate(async () => {
+    const { setCurrentNovel } = await import('./js/novel-file.js');
+    setCurrentNovel({ title: 'Next' }, null);
+  });
+  assert.equal(await page.locator('.reference').count(), 0);
+});
+
+test('a local reference PDF is rendered offline and pages can be switched under desktop CSP', async t => {
+  const page = await openTestBook(t, deskBook);
+  const { PDFDocument } = await import('../src/vendor/pdf.js');
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText('Reference');
+  doc.addPage().drawText('Page two');
+  await page.evaluate(() => {
+    window.violations = [];
+    document.addEventListener('securitypolicyviolation', e => window.violations.push(e.violatedDirective));
+  });
+  await page.click('#referenceButton');
+  await page.locator('.reference input').setInputFiles({
+    name: 'Research.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save())
+  });
+  await page.waitForSelector('.pdf-sheet canvas', { timeout: 8000 });
+  assert.ok(await page.locator('.pdf-sheet canvas').evaluate(canvas => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    return data.some((byte, i) => i % 4 === 0 && byte < 120 && data[i + 3] > 0);
+  }), 'the PDF page contains visible ink');
+  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('.ref-content nav')?.textContent.includes('2 / 2'));
+  assert.deepEqual(await page.evaluate(() => window.violations), []);
+});
