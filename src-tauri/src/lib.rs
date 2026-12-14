@@ -612,21 +612,29 @@ fn digest(bytes: &[u8]) -> String {
 }
 
 fn revision(path: &Path) -> std::io::Result<String> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(digest(&bytes)),
+    use sha2::{Digest, Sha256};
+    match fs::File::open(path) {
+        Ok(mut file) => {
+            let mut hash = Sha256::new();
+            std::io::copy(&mut file, &mut hash)?;
+            Ok(format!("{:x}", hash.finalize()))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("missing".into()),
         Err(e) => Err(e),
     }
 }
 
 #[tauri::command]
-fn file_revision(
+async fn file_revision(
     app: tauri::AppHandle,
     granted: State<'_, GrantedPaths>,
     path: String,
 ) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    revision(&path).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || revision(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -714,7 +722,7 @@ fn save_checked(
 }
 
 #[tauri::command]
-fn save_novel(
+async fn save_novel(
     app: tauri::AppHandle,
     granted: State<'_, GrantedPaths>,
     path: String,
@@ -723,13 +731,18 @@ fn save_novel(
     resolving: Option<bool>,
 ) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    save_checked(
-        &backups_root(&app),
-        &path,
-        content.as_bytes(),
-        expected.as_deref().unwrap_or("missing"),
-        resolving.unwrap_or(false),
-    )
+    let root = backups_root(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        save_checked(
+            &root,
+            &path,
+            content.as_bytes(),
+            expected.as_deref().unwrap_or("missing"),
+            resolving.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())
 }
 

@@ -87,7 +87,7 @@ export default {
   'versions.name': 'Version name (optional)',
   'versions.create': 'Save version',
   'versions.auto': 'Keep up to ten automatic versions per scene in this novel',
-  'versions.hint': 'Versions travel with your .novel file. The comparison shows changed passages.',
+  'versions.hint': 'Versions stay in the .novel file. Automatic versions share 8 MiB across the book. Named versions are kept until you delete them.',
   'versions.manual': 'Saved version',
   'versions.automatic': 'Before editing',
   'versions.restore': 'Restore scene text',
