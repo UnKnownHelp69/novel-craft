@@ -21,7 +21,7 @@ test('card previews fit whole lines, edit controls clear long titles and the dro
   await page.evaluate(() => document.fonts.ready);
   const card = page.locator('#corkGrid .cork-card[data-scene-id=a]');
   const text = card.locator('.card-summary');
-  for (const viewport of [{ width: 1100, height: 600 }, { width: 1400, height: 900 }]) {
+  for (const viewport of [{ width: 900, height: 500 }, { width: 1093, height: 614 }, { width: 1400, height: 900 }]) {
     await page.setViewportSize(viewport);
     const heading = await page.locator('.cork-toolbar h2').boundingBox();
     const add = await page.locator('#boardAdd').boundingBox();

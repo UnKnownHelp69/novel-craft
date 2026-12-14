@@ -52,7 +52,7 @@ function metadata() {
     const books = JSON.parse(localStorage.getItem('novelcraft:recent'));
     return Array.isArray(books) ? books.filter(b => b?.name) : [];
   }
-  catch { return []; }
+  catch (error) { console.warn(error); return []; }
 }
 
 function cacheMetadata(item) {

@@ -36,7 +36,7 @@ export function baseName(p) { return p ? p.replace(/\\/g, '/').split('/').pop() 
 export function updateWindowTitle() {
   const title = novel ? (novel.title || t('file.untitledNovel')) : t('file.noNovel');
   document.title = 'NovelCraft · ' + title;
-  if (hasTauri) { try { invoke('set_window_title', { title }); } catch (_) {} }
+  if (hasTauri) { invoke('set_window_title', { title }).catch(console.warn); }
 }
 export function updateFilePathIndicator() {
   const el = $('#filePathIndicator');
@@ -487,10 +487,10 @@ export function newNovelFile() {
 /* --- recent files --- */
 async function getRecent() {
   if (!hasTauri) return [];
-  try { return (await invoke('get_recent_files')) || []; } catch { return []; }
+  try { return (await invoke('get_recent_files')) || []; } catch (error) { console.warn(error); return []; }
 }
 export async function addRecent(path) {
-  if (hasTauri) { try { await invoke('add_recent_file', { path }); } catch (_) {} }
+  if (hasTauri) { try { await invoke('add_recent_file', { path }); } catch (error) { console.warn(error); } }
   await renderRecentMenu();
 }
 export async function renderRecentMenu() {
@@ -545,7 +545,7 @@ export function init() {
     if (!novel) return;
     nvTitle.contentEditable = 'true';
     nvTitle.focus();
-    document.execCommand('selectAll', false, null);
+    getSelection().selectAllChildren(nvTitle);
   });
   nvTitle.addEventListener('blur', commitNovelTitle);
   // A press on a breadcrumb part while the title is being edited must not commit it right then: the

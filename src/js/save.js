@@ -3,7 +3,7 @@ import { rememberBook } from './library.js';
 import { hasTauri, invoke, nativeDialogOpen, pickPath } from './bridge.js';
 import { currentFilePath, dirty, diskConflict, fileRevision, novel, setCurrentFilePath, setDiskConflict } from './state.js';
 import { refreshSaveIndicator, setSaved, setSaving, snapshotSaved } from './dirty.js';
-import { beginHistoryWrite, cancelHistoryWrite, currentRevision, historySession } from './history.js';
+import { matchesWrite, beginHistoryWrite, cancelHistoryWrite, currentRevision, historySession } from './history.js';
 import { renumber } from './tree.js';
 import {
   addRecent, baseName, flushNovel, loadFromPath, newNovelFile, openNovelFile, serializeNovel, updateFilePathIndicator
@@ -48,7 +48,7 @@ async function writeNovel(session, saveAs, automatic, accepted) {
       setCurrentFilePath(path, revision);
     } else downloadFile(defaultName, content);
     flushNovel();
-    const current = serializeNovel(novel) === content;
+    const current = matchesWrite(point);
     snapshotSaved(current && currentRevision() !== point ? undefined : point);
     setSaved(true, new Date(), current);
     if (current) {

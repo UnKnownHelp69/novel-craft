@@ -416,8 +416,12 @@ fn autosave(app: tauri::AppHandle, content: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn read_autosave(app: tauri::AppHandle) -> Result<String, String> {
-    fs::read_to_string(working_file(&app)?).map_err(|e| e.to_string())
+fn read_autosave(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    match fs::read_to_string(working_file(&app)?) {
+        Ok(content) => Ok(Some(content)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]
@@ -608,21 +612,29 @@ fn digest(bytes: &[u8]) -> String {
 }
 
 fn revision(path: &Path) -> std::io::Result<String> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(digest(&bytes)),
+    use sha2::{Digest, Sha256};
+    match fs::File::open(path) {
+        Ok(mut file) => {
+            let mut hash = Sha256::new();
+            std::io::copy(&mut file, &mut hash)?;
+            Ok(format!("{:x}", hash.finalize()))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("missing".into()),
         Err(e) => Err(e),
     }
 }
 
 #[tauri::command]
-fn file_revision(
+async fn file_revision(
     app: tauri::AppHandle,
     granted: State<'_, GrantedPaths>,
     path: String,
 ) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    revision(&path).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || revision(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -710,7 +722,7 @@ fn save_checked(
 }
 
 #[tauri::command]
-fn save_novel(
+async fn save_novel(
     app: tauri::AppHandle,
     granted: State<'_, GrantedPaths>,
     path: String,
@@ -719,13 +731,18 @@ fn save_novel(
     resolving: Option<bool>,
 ) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    save_checked(
-        &backups_root(&app),
-        &path,
-        content.as_bytes(),
-        expected.as_deref().unwrap_or("missing"),
-        resolving.unwrap_or(false),
-    )
+    let root = backups_root(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        save_checked(
+            &root,
+            &path,
+            content.as_bytes(),
+            expected.as_deref().unwrap_or("missing"),
+            resolving.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())
 }
 
@@ -817,8 +834,37 @@ fn is_maximized(window: tauri::Window) -> bool {
 }
 
 #[tauri::command]
-fn set_decorations(window: tauri::Window, on: bool) {
-    let _ = window.set_decorations(on);
+fn set_decorations(window: tauri::Window, on: bool) -> Result<(), String> {
+    fit_window(&window, on).map_err(|e| e.to_string())
+}
+
+// Restored window dimensions may have been saved on a larger monitor.
+// Work area, position and frame sizes here are all in physical pixels.
+fn fit_window(window: &tauri::Window, on: bool) -> tauri::Result<()> {
+    window.set_decorations(on)?;
+    if window.is_maximized()? || window.is_fullscreen()? {
+        return Ok(());
+    }
+    let Some(monitor) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let area = monitor.work_area();
+    let outer = window.outer_size()?;
+    let inner = window.inner_size()?;
+    if outer.width > area.size.width || outer.height > area.size.height {
+        let w = outer.width.min(area.size.width);
+        let h = outer.height.min(area.size.height);
+        let pos = window.outer_position()?;
+        window.set_size(tauri::PhysicalSize::new(
+            inner.width.saturating_sub(outer.width - w).max(1),
+            inner.height.saturating_sub(outer.height - h).max(1),
+        ))?;
+        window.set_position(tauri::PhysicalPosition::new(
+            pos.x.clamp(area.position.x, area.position.x + (area.size.width - w) as i32),
+            pos.y.clamp(area.position.y, area.position.y + (area.size.height - h) as i32),
+        ))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

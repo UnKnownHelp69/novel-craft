@@ -33,6 +33,13 @@ after the app identifier `com.novelcraft.desktop`:
   the app offers to restore it. If the file it came from can no longer be written (see *Security*
   below), it is restored as an unsaved novel and Save asks where to put it. The copy is deleted
   once the novel is saved, or when the user closes and chooses not to save.
+  Unchanged recovery snapshots skip repeat writes. A failed read protects the slot
+  from writes and deletion for the session and shows a warning. A missing slot is normal.
+- **Scene history** keeps ten automatic checkpoints per scene within a shared 8 MiB
+  UTF-8 budget for serialized automatic entries. A new checkpoint triggers eviction
+  in descending timestamp order, fitting the newest entries first. Named checkpoints
+  are exempt. Existing files are never trimmed just by opening them. Book saves still
+  replace one JSON file. SHA-256 revision checks stream from disk on a worker thread.
 - **Backups**: each time a save overwrites a `.novel`, the previous version is first copied to
   `backups/<hash of the file's path>/<unix seconds>.novel` in the local data dir — at most one
   copy per 10 minutes per file, none if an identical copy exists. The newest 20 are kept, plus the

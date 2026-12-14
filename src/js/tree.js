@@ -2,7 +2,7 @@
    the writing unit that the editor edits; it carries content, per-scene metadata, and margin
    notes. */
 import { $, $$, chapterList, editor, mdEditor } from './dom.js';
-import { countWords, esc, escAttr, uuid } from './lib/text.js';
+import { countWords, escAttr, uuid } from './lib/text.js';
 import { stripHtml } from './lib/html.js';
 import { blankChapter, blankScene } from './lib/model.js';
 import {
@@ -75,7 +75,7 @@ export function renumber() {
    pointer gesture still needs its row (between the two presses of a double-click on a chapter:
    see setChapterCollapsed). Also rewrites every `order` to match the array positions. */
 export function renderTree() {
-  chapterList.innerHTML = '';
+  chapterList.replaceChildren();
   if (!novel) return;
   renumber();
   const selected = findScene(currentSceneId);
@@ -86,14 +86,16 @@ export function renderTree() {
     chLi.className = 'tree-chapter' + (c.collapsed ? ' collapsed' : '') + (c.id === currentChapterId ? ' active' : '');
     chLi.dataset.chapterId = c.id;
     chLi.innerHTML =
-      `<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}" data-chapter-id="${escAttr(String(c.id))}">
+      `<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
          <button class="tc-caret" title="${escAttr(t('tree.expandCollapse'))}">${icon('chevron-down')}</button>
          <span class="tc-num">${ci + 1}.</span>
-         <span class="tc-title">${esc(c.title)}</span>
+         <span class="tc-title"></span>
          <span class="tc-words">${fmtNumber(c.wordCount)}</span>
          <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">${icon('plus')}</button>
        </div>
        <ul role="group" class="tc-scenes"></ul>`;
+    chLi.querySelector('.tc-row').dataset.chapterId = c.id;
+    chLi.querySelector('.tc-title').textContent = c.title;
     const sceneUl = chLi.querySelector('.tc-scenes');
     (c.scenes || []).forEach(s => {
       const st = statusMeta(s.status);   // the colour is a constant, never file data, so safe unescaped below
@@ -105,9 +107,10 @@ export function renderTree() {
       li.setAttribute('role', 'treeitem');
       li.setAttribute('aria-selected', s.id === currentSceneId);
       li.innerHTML =
-        `<span class="ts-title">${esc(s.title)}</span>
+        `<span class="ts-title"></span>
          <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
          <span class="ts-status" style="--sc:${st[2]}" title="${escAttr(t(st[1]))}"></span>`;
+      li.querySelector('.ts-title').textContent = s.title;
       sceneUl.appendChild(li);
     });
     chapterList.appendChild(chLi);

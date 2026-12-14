@@ -1,5 +1,5 @@
 import { $ } from './dom.js';
-import { checkpoint, hunks } from './lib/versions.js';
+import { trimAutomaticHistory, checkpoint, hunks } from './lib/versions.js';
 import { parseInert, sanitizeSceneHTML, textFromNode } from './lib/html.js';
 import { countWords, esc } from './lib/text.js';
 import { t, fmtDateTime } from './i18n/index.js';
@@ -47,7 +47,7 @@ function openVersions() {
   body.append(row, automatic, element('p', t('versions.hint'), 'prose-summary'), picker, list);
 
   function apply(html, markdownContent = '') {
-    checkpoint(scene, scene);
+    if (checkpoint(scene, scene)) trimAutomaticHistory(novel);
     const content = sanitizeSceneHTML(html);
     const root = parseInert(content);
     Object.assign(scene, { content, markdownContent, wordCount: countWords(textFromNode(root)), modifiedAt: new Date().toISOString() });

@@ -326,10 +326,12 @@ test('the app runs under the desktop CSP without violations', async () => {
   } finally { await close(); }
 });
 
-for (const lang of ['en', 'ru']) test(`at the minimum window width the save indicator stays visible (${lang})`, async () => {
+const [windowConfig] = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url))).app.windows;
+for (const width of [windowConfig.minWidth, Math.floor(1366 / 1.25)])
+for (const lang of ['en', 'ru']) test(`at ${width}px the save indicator stays visible (${lang})`, async () => {
   const { page, close } = await appPage();
   try {
-    await page.setViewportSize({ width: 1100, height: 600 });
+    await page.setViewportSize({ width, height: windowConfig.minHeight });
     const m = await page.evaluate(lang => {
       const sel = document.getElementById('uiLanguage');
       sel.value = lang; sel.dispatchEvent(new Event('change'));
@@ -661,5 +663,19 @@ test('failed save after undo retains the previous disk baseline', async () => {
     assert.equal(await page.evaluate(() => app.dirty), false);
     await page.keyboard.press('Control+y');
     assert.equal(await page.evaluate(() => app.dirty), true);
+  } finally { await close(); }
+});
+
+test('an unreadable recovery copy survives subsequent backup and clear operations', async () => {
+  const { page, close } = await appPage({ initScript: () => localStorage.setItem('novelcraft:autosave', '{broken') });
+  try {
+    await page.waitForSelector('#modalOverlay:not(.hidden)');
+    await page.click('#modalOk');
+    await page.evaluate(() => {
+      app.setCurrentNovel({ title: 'New' });
+      app.localBackup();
+      app.clearBackup();
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('novelcraft:autosave')), '{broken');
   } finally { await close(); }
 });

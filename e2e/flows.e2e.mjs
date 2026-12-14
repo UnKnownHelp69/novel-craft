@@ -2238,7 +2238,7 @@ flow('world map: cancelling a route or rejecting equal endpoints leaves the file
 });
 
 flow('world map: the list survives drawing mode, a hidden pin cannot be dragged, Esc drops a pending drag', async page => {
-  await page.setViewportSize({width:1100,height:600});
+  await page.setViewportSize({width:900,height:500});
   await openFixture(page, novelOf([ch('c','День',sc('a','Река'))], {
     locations: Array.from({length:10}, (_,i) => ({id:'l'+i,name:'Берег '+i,type:'city'}))
   }));

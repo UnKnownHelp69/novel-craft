@@ -18,18 +18,18 @@ export function loadPrefs() {
   try {
     const value = JSON.parse(localStorage.getItem(PREF_KEY));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  } catch { return {}; }
+  } catch (error) { console.warn(error); return {}; }
 }
 export function savePrefs(p) {
   try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); return true; }
-  catch { return false; }
+  catch (error) { console.warn(error); return false; }
 }
 
 /* The stored preference is the source of truth: startup re-applies it on every launch,
    whatever frame the window opened with. body.native-titlebar hides the custom controls. */
 export async function applyNativeTitlebar(on) {
   document.body.classList.toggle('native-titlebar', on);
-  if (hasTauri) { try { await invoke('set_decorations', { on }); } catch (_) {} }
+  if (hasTauri) { try { await invoke('set_decorations', { on }); } catch (error) { console.warn(error); } }
   const p = loadPrefs(); p.nativeTitlebar = on; savePrefs(p);
   $('#nativeTitlebar').checked = on;
 }
@@ -68,7 +68,7 @@ export function applyUiLanguage(pref, { rerender = true } = {}) {
     ...Object.entries(LOCALES).map(([code, l]) => new Option(l.name, code)));
   sel.value = LOCALES[pref] ? pref : 'auto';
   applyI18n(document);
-  if (hasTauri) invoke('set_menu_labels', { labels: nativeMenuLabels() }).catch(() => {});
+  if (hasTauri) invoke('set_menu_labels', { labels: nativeMenuLabels() }).catch(console.warn);
   if (!rerender) return;
   refreshSaveIndicator();
   updateFilePathIndicator();

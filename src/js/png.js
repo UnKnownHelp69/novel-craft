@@ -31,7 +31,7 @@ export async function savePng(canvas, title, suffix) {
         await writer.write(blob);
         await writer.close();
       } catch (e) {
-        await writer.abort().catch(() => {});
+        await writer.abort().catch(console.warn);
         throw e;
       }
     } else {

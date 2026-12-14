@@ -56,10 +56,11 @@ function resizable(panel, side) {
   const direction = side === 'Left' ? 1 : -1;
   const key = side.toLowerCase() + 'Width';
   const min = parseInt(getComputedStyle(panel).minWidth, 10);
+  const preferredMax = () => Math.max(min, parseFloat(getComputedStyle(panel).maxWidth));
   const max = () => {
-    if (getComputedStyle(panel).position === 'absolute') return Math.min(560, innerWidth - 60);
+    if (getComputedStyle(panel).position === 'absolute') return Math.min(preferredMax(), innerWidth - $('#rail').offsetWidth);
     const editor = $('#editorArea');
-    return Math.min(560, panel.offsetWidth + editor.offsetWidth - parseFloat(getComputedStyle(editor).minWidth));
+    return Math.min(preferredMax(), panel.offsetWidth + editor.offsetWidth - parseFloat(getComputedStyle(editor).minWidth));
   };
   const apply = width => {
     panel.style.width = width == null ? '' : Math.max(min, Math.min(max(), Math.round(width))) + 'px';
@@ -71,9 +72,10 @@ function resizable(panel, side) {
     savePrefs(prefs);
   };
   const saved = loadPrefs()[key];
-  if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(560, saved)) + 'px';
+  if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(preferredMax(), saved)) + 'px';
   grip.setAttribute('aria-valuemin', min);
   const measure = new ResizeObserver(() => {
+    $('#toggle' + side).setAttribute('aria-expanded', panel.offsetWidth > 0);
     if (!panel.offsetWidth) return;
     grip.setAttribute('aria-valuemax', Math.round(max()));
     grip.setAttribute('aria-valuenow', panel.offsetWidth);
@@ -83,7 +85,6 @@ function resizable(panel, side) {
   let drag;
   const finish = commit => {
     if (!drag) return;
-    clearTimeout(drag.collapse);
     if (!commit) panel.style.width = drag.original;
     else if (panel.style.width !== drag.original) persist();
     const id = drag.id;
@@ -102,17 +103,12 @@ function resizable(panel, side) {
   grip.onpointermove = e => {
     if (drag?.id !== e.pointerId) return;
     const requested = drag.width + direction * (e.clientX - drag.start);
-    const beyond = requested < min - 24;
-    apply(requested);
-    if (!beyond) {
-      clearTimeout(drag.collapse);
-      drag.collapse = null;
-    } else if (!drag.collapse) {
-      drag.collapse = setTimeout(() => {
-        finish(false); // restore the last comfortable width for the toolbar button
-        if (panel.offsetWidth) $('#toggle' + side).click();
-      }, 112.5);
-    }
+    // Collapse after dragging through a quarter of the minimum panel.
+    // A stationary pointer at the resize limit can never close the panel.
+    if (requested < min * 0.75) {
+      finish(false);
+      if (panel.offsetWidth) $('#toggle' + side).click();
+    } else apply(requested);
   };
   grip.onpointerup = e => { if (drag?.id === e.pointerId) finish(true); };
   grip.onlostpointercapture = grip.onpointercancel = () => finish(false);
@@ -150,7 +146,10 @@ export function init() {
     const btn = $('#toggle' + side);
     btn.onclick = () => {
       if (corkboardOpen) document.body.classList.toggle('board-' + side);
-      else panel.classList.toggle('collapsed');
+      else {
+        panel.classList.toggle('collapsed');
+        panel.toggleAttribute('data-user-closed', panel.classList.contains('collapsed'));
+      }
       btn.setAttribute('aria-expanded', panel.offsetWidth > 0);
     };
   }
