@@ -268,6 +268,26 @@ and IPC. It reports through a unique app identifier. The test binary replaces
 the bare release executable on the runner after previews are archived. Run this
 in disposable checkouts and rebuild normally before distributing executables.
 
+### Checking writing behavior
+
+The shared `e2e/writing-probe.mjs` loads 150 scenes of 1,000 words, checks spellcheck settings,
+simulates composition and a spelling replacement, and exercises automatic dashes and Russian quotes.
+It reports load time and median and 95th percentile latency for 31 edits including synchronous layout.
+A p95 of 150 ms or more fails the test. This is a regression budget on CI hardware. It excludes
+keyboard latency, paint, disk writes and the cost of images or a populated version history.
+The Chromium suite also drives an IME session through the browser input protocol.
+
+Before a release, check the following on each supported OS. Record OS, WebView version, input
+method and installed dictionaries alongside results. Synthetic events cannot verify these services.
+
+1. With a Japanese IME, enter 日本 inside a quotation. Confirm with Enter, then start a new
+   candidate and cancel it with Escape. Check for duplicate text, lost formatting or a closed panel.
+2. Select Russian as the book language, enable the OS spellchecker and use an installed Russian
+   dictionary. Correct a typo through the system menu if available. Undo, redo, save and reopen.
+   Record unavailable dictionary or WebView support separately.
+3. Enable smart typing, type two hyphens and quotes, then switch to Markdown and repeat.
+   Check that Markdown keeps the literal input.
+
 ## Releasing
 
 See [RELEASING.md](../RELEASING.md).

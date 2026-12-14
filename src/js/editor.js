@@ -193,6 +193,13 @@ function placeToolbar() {
   bar.style.left = Math.max(6, Math.min(innerWidth - bar.offsetWidth - 6, box.left + (box.width - bar.offsetWidth) / 2)) + 'px';
 }
 
+// Some WebViews clear isComposing on the key that confirms a candidate.
+// Keep the session local to its field and release it even on a lost focus.
+const composing = new WeakSet();
+export function composingInput(event) {
+  return event.isComposing || event.keyCode === 229 || composing.has(event.target);
+}
+
 export function init() {
   $('#formatBar').onmousedown = e => { if (!e.target.closest('select')) e.preventDefault(); };
   $('#fmtNote').onclick = () => openAddNote();
@@ -202,6 +209,9 @@ export function init() {
   $('.editor-scroll').addEventListener('scroll', placeToolbar);
   window.addEventListener('resize', placeToolbar);
   for (const field of [editor, mdEditor]) {
+    field.addEventListener('compositionstart', () => composing.add(field));
+    field.addEventListener('compositionend', () => composing.delete(field));
+    field.addEventListener('blur', () => composing.delete(field));
     field.addEventListener('beforeinput', rememberCaret);
     field.addEventListener('blur', finishTyping);
   }
@@ -227,7 +237,8 @@ export function init() {
     else recordHistory(s);
   });
   editor.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (composingInput(e)) return;
+    if (e.key === 'Enter') {
       finishTyping();
       rememberCaret();
       if (exitQuote(editor, e)) { finishTyping(); return; }

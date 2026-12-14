@@ -6,6 +6,7 @@
  * same Content-Security-Policy as the desktop build (read from tauri.conf.json).
  */
 import test from 'node:test';
+import { writingProbe } from './writing-probe.mjs';
 import assert from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { launchChromium, serveApp, writeTempNovel, openNovel, craftedNovel, exposeApp, APP_MODULES } from './support.mjs';
@@ -264,6 +265,34 @@ test('word counts ignore a hyphen typed as a dash', async () => {
     await openNovel(page, await writeTempNovel('wc.novel', n));
     assert.strictEqual(await page.textContent('#statChapWords'), '5');
     assert.strictEqual(await page.textContent('.ts-words'), '5');
+  } finally { await close(); }
+});
+
+test('composition, spellcheck and corrections in a 150k-word novel', async t => {
+  const { page, errors, close } = await appPage({ csp: true });
+  try {
+    t.diagnostic(JSON.stringify(await page.evaluate(writingProbe)));
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('Chromium commits an IME candidate exactly once and resumes smart typing', async () => {
+  const { page, errors, close } = await appPage({ csp: true });
+  try {
+    await page.evaluate(() => {
+      app.setCurrentNovel(app.newNovel('IME'), null);
+      document.getElementById('editor').focus();
+    });
+    const cdp = await page.context().newCDPSession(page);
+    for (const text of ['に', '日本']) {
+      await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+      assert.equal(await page.locator('#editor').textContent(), text);
+    }
+    await cdp.send('Input.insertText', { text: '日本' });
+    await page.keyboard.type('--');
+    assert.equal(await page.locator('#editor').textContent(), '日本—');
+    assert.match(await page.evaluate(() => app.currentScene().content), /日本—/);
+    assert.deepEqual(errors, []);
   } finally { await close(); }
 });
 
