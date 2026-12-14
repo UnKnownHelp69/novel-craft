@@ -3,6 +3,12 @@
    area of the app they belong to. {name} is a placeholder; an object is a plural entry with
    Intl.PluralRules forms (English uses one / other). */
 export default {
+  'desk.sequence': 'Edit multiple scenes',
+  'desk.open': 'Open together',
+  'desk.single': 'Single scene',
+  'desk.selected': 'Selected scenes: {n}',
+  'desk.choose': 'Choose a chapter or individual scenes. They will appear in manuscript order.',
+  'desk.clear': 'Clear selection',
   'theme.create': 'Create theme',
   'theme.edit': 'Edit theme',
   'theme.import': 'Import theme (.json)',
