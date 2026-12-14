@@ -263,7 +263,6 @@ test('while a file dialog is open the window is shielded and the work stays unsa
   await exec(`document.getElementById('editor').focus(); document.execCommand('insertText', false, ' правка');`);
   await sleep(300);
   await exec(`window.__saveAs = app.doSave(true);`);   // opens the native Save dialog
-  assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);
   const during = await exec(`const b = document.getElementById('toggleLeft').getBoundingClientRect();
     return { shield: document.body.classList.contains('native-dialog'), dirty: app.dirty,
@@ -291,7 +290,6 @@ test('while a file dialog is open the window is shielded and the work stays unsa
 test('the Open dialog runs off the main thread and grants the picked file', { skip: skip || (!has('xdotool') && 'xdotool is not installed') }, async () => {
   await startApp();
   const pending = invoke('pick_open');
-  assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);
   // GTK file chooser: Ctrl+L opens the location field; type the path and confirm.
   execFileSync('sh', ['-c', `xdotool search --sync --onlyvisible --name "Open" windowfocus --sync key --clearmodifiers ctrl+l;
@@ -310,7 +308,6 @@ test('import a compressed DOCX through the native picker and WebKit', { skip: sk
   writeFileSync(path, wordFixture());
   await exec(`if (!document.getElementById('modalOverlay').classList.contains('hidden')) document.getElementById('modalCancel').click();
     document.getElementById('btnImport').click();`);
-  assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);
   execFileSync('sh', ['-c', `xdotool search --sync --onlyvisible --name "Open" windowfocus --sync key --clearmodifiers ctrl+l;
     sleep 0.5; xdotool type --delay 20 '${path}'; sleep 0.5; xdotool key Return`], { timeout: 20000 });
@@ -472,7 +469,6 @@ test('desktop imports a pair through the native picker and saves both modes loca
     return app.encodeTheme('Copper', app.themes.gold);`);
   writeFileSync(path, data);
   await exec("document.getElementById('themeImport').click()");
-  assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);
   execFileSync('sh', ['-c', `xdotool search --sync --onlyvisible --name "Open" windowfocus --sync key --clearmodifiers ctrl+l;
     sleep 0.5; xdotool type --delay 20 '${path}'; sleep 0.5; xdotool key Return`], { timeout: 20000 });

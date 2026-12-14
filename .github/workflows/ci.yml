@@ -60,7 +60,7 @@ jobs:
 
       - name: Check Rust backend
         working-directory: src-tauri
-        run: cargo check
+        run: cargo check --locked
 
   # The real Tauri app (WebKitGTK + Rust backend) driven over WebDriver: checks what only
   # the desktop build has — the CSP, the IPC, and the backend's file-access allowlist.
@@ -106,7 +106,7 @@ jobs:
 
       - name: Run Rust unit tests
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --locked
 
       - name: Build debug app
         run: npx tauri build --debug --no-bundle
@@ -165,3 +165,9 @@ jobs:
             src-tauri/target/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
+
+      # The smoke build has a separate identifier and a test-only entry point.
+      # Never upload its executable or use it for the preview installers.
+      - name: Check editing and PDF in WebView2 or WKWebView
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        run: node e2e/native-smoke.mjs
