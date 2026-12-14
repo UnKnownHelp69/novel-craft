@@ -24,7 +24,7 @@ npm run icons      # regenerate src-tauri/icons from assets/app-icon.svg
 npm run fonts      # restage the offline editor fonts from the installed packages
 ```
 
-There is **no JS build step / bundler** — the frontend in `src/` is served as-is
+Postinstall bundles vendor modules with esbuild. App code in `src/` is served as-is
 (`frontendDist: "../src"`) as native ES modules. Edit and reload.
 
 Quick checks after changing code:
@@ -37,13 +37,13 @@ cd src-tauri && cargo check        # backend type-check (fast)
 ## Architecture
 
 ```
-src/                     Frontend (served directly, no bundler)
+src/                     Frontend (served directly)
   index.html             Static markup for the whole UI; loads js/main.js as a module
   styles.css             Theme + layout (CSS custom properties in :root)
   js/                    App logic, plain ES modules (one per area, see below)
   js/lib/                Pure logic: no DOM or app state at import time, imported by test/
   fonts/fonts.css        @font-face with system fallbacks
-  fonts/pdf/*.ttf        IBM Plex Mono (OFL) — raw TrueType, embedded into PDF exports
+  fonts/pdf/*.ttf        Noto Serif (OFL), subset for PDF exports
 test/                    node:test suites (no framework)
 e2e/                     browser + UI-flow (playwright-core) and desktop (tauri-driver) regression suites
 src-tauri/               Rust backend
@@ -87,12 +87,8 @@ the tests.
 
 ### Frontend ↔ backend bridge
 
-`withGlobalTauri: true` exposes `window.__TAURI__`; `js/bridge.js` reads it once:
-
-```js
-export const hasTauri = !!TAURI;
-export const invoke = hasTauri ? TAURI.core.invoke : async () => null;
-```
+The global API is disabled. `js/bridge.js` imports the Tauri modules from
+`vendor/tauri.js` and checks `isTauri()`. Keep native path validation in Rust.
 
 Every backend call is `invoke('command_name', { args })`. The app degrades
 gracefully in a plain browser (`hasTauri === false`) — file dialogs fall back to
@@ -155,7 +151,7 @@ under the pointer by then, unless that press turns into a drag.
 
 ## Conventions
 
-- Vanilla JS in native ES modules — no frameworks, no bundler, no npm packages in `src/`.
+- Use native ES modules for app code. Bundle third-party code through `scripts/bundle.mjs`.
   Helpers: `$`/`$$` (query), `esc` (HTML-escape), `uuid`, `toast`, `confirmModal`/`promptModal`.
 - Theme colors live as CSS custom properties in `:root` (`styles.css`); reuse them
   (`--bg`, `--panel`, `--editor-bg`, `--text`, `--accent`, …) rather than hardcoding.
