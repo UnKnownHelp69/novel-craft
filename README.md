@@ -54,7 +54,7 @@ Use the pencil to edit a custom theme. The folder and download buttons import an
 
 You can also change the interface language (English or Russian), interface font and panel spacing. With a book open, adjust column width, line spacing and paragraph spacing. These preferences stay on this computer.
 
-To hide a side panel, drag its divider towards the nearest edge and hold briefly past the minimum width. The matching button on the top bar brings it back.
+To hide a side panel, drag its divider past the minimum width towards the nearest window edge. It closes immediately once you cross the threshold. The matching button on the top bar brings it back.
 
 ## Plan and revise
 
@@ -96,7 +96,7 @@ To hide a side panel, drag its divider towards the nearest edge and hold briefly
 
 Once your book has a file, NovelCraft saves changes every 30 seconds. **Ctrl+S** saves immediately. Keep a separate copy of the `.novel` file when moving to another computer.
 
-- **Want an earlier paragraph?** Open **Scene → Scene history**. Compare the current text on the left with the saved version on the right. Restore just the passage you want, or name a version before rewriting.
+- **Want an earlier paragraph?** Open **Scene → Scene history**. Compare the current text on the left with the saved version on the right. Restore just the passage you want, or name a version before rewriting. Automatic versions share 8 MiB per book, with up to ten per scene. Named versions stay until you delete them.
 - **Need an older copy of the whole book?** Choose **Restore from Backup** on the start screen or in the file menu. After an unexpected shutdown, check the recovery prompt on the next launch.
 - **The file changed on disk?** Autosave pauses. If you’re unsure which version to keep, save your work as a separate copy before comparing the two.
 

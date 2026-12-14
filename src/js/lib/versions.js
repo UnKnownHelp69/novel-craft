@@ -1,6 +1,7 @@
 // Account for both HTML (including inline images) and Markdown, in UTF-8.
 // Snapshots are immutable. Reuse sizes across edits to avoid re-encoding a book.
 const sizes = new WeakMap();
+const oversized = new WeakMap();
 const encoder = new TextEncoder();
 const BOOK_LIMIT = 8 * 1024 * 1024;
 function bytes(item) {
@@ -9,7 +10,7 @@ function bytes(item) {
 }
 
 // Named restore points belong to the author and are never evicted.
-// Returns true if pruning reached outside the current scene (full undo snapshot).
+// Pruning may change other scenes, so take a full undo snapshot when it happens.
 export function trimAutomaticHistory(book, limit = BOOK_LIMIT) {
   const versions = [];
   for (const chapter of book.chapters) for (const scene of chapter.scenes) {
@@ -32,7 +33,14 @@ export function trimAutomaticHistory(book, limit = BOOK_LIMIT) {
 export function checkpoint(scene, source, name = '') {
   if (!name && (!source.content || scene.versions?.some(v => v.content === source.content))) return;
   const item = { name, at: new Date().toISOString(), content: source.content, markdownContent: source.markdownContent || '' };
-  if (!name && bytes(item) > BOOK_LIMIT) return;
+  if (!name) {
+    const skipped = oversized.get(source);
+    if (skipped?.content === item.content && skipped.markdownContent === item.markdownContent) return;
+    if (item.content.length + item.markdownContent.length > BOOK_LIMIT || bytes(item) > BOOK_LIMIT) {
+      oversized.set(source, item);
+      return;
+    }
+  }
   let auto = 0;
   scene.versions = [item, ...(scene.versions || [])].filter(v => v.name || ++auto <= 10);
   return true;

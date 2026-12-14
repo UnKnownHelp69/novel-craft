@@ -56,7 +56,7 @@ function resizable(panel, side) {
   const direction = side === 'Left' ? 1 : -1;
   const key = side.toLowerCase() + 'Width';
   const min = parseInt(getComputedStyle(panel).minWidth, 10);
-  const preferredMax = () => Math.max(min, innerWidth * 0.45);
+  const preferredMax = () => Math.max(min, parseFloat(getComputedStyle(panel).maxWidth));
   const max = () => {
     if (getComputedStyle(panel).position === 'absolute') return Math.min(preferredMax(), innerWidth - $('#rail').offsetWidth);
     const editor = $('#editorArea');
@@ -75,6 +75,7 @@ function resizable(panel, side) {
   if (Number.isFinite(saved)) panel.style.width = Math.max(min, Math.min(preferredMax(), saved)) + 'px';
   grip.setAttribute('aria-valuemin', min);
   const measure = new ResizeObserver(() => {
+    $('#toggle' + side).setAttribute('aria-expanded', panel.offsetWidth > 0);
     if (!panel.offsetWidth) return;
     grip.setAttribute('aria-valuemax', Math.round(max()));
     grip.setAttribute('aria-valuenow', panel.offsetWidth);

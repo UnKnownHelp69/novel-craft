@@ -536,3 +536,25 @@ test('manual collapse survives window breakpoints', async t => {
   await page.click('#toggleRight');
   assert.ok(await page.isVisible('#rightPanel'));
 });
+
+test('quote a partially formatted first line without separating its inline siblings', async t => {
+  const page = await openScene(t, 'Start <b>here</b> today<br>Next');
+  await page.evaluate(() => {
+    document.querySelector('#editor').focus();
+    getSelection().selectAllChildren(document.querySelector('#editor b'));
+  });
+  await page.click('#fmtQuote');
+  assert.equal(await page.textContent('#editor blockquote'), 'Start here today');
+  assert.equal(await page.textContent('#editor b'), 'here');
+  assert.equal(await page.textContent('#editor'), 'Start here todayNext');
+});
+
+test('board inspector opens independently of the collapsed manuscript inspector', async t => {
+  const page = await openScene(t, '<p>Writing</p>');
+  await page.click('#toggleRight');
+  await page.click('#btnCorkboard');
+  await page.click('#toggleRight');
+  assert.ok(await page.isVisible('#rightPanel'));
+  await page.click('#corkBack');
+  assert.ok(await page.isHidden('#rightPanel'));
+});

@@ -66,9 +66,11 @@ export function formatSelection(editor, tag, face) {
         // contenteditable may start a fresh scene with bare text.
         block = node;
         while (block.parentElement !== editor && !block.parentElement.matches('li,td,th,blockquote')) block = block.parentElement;
+        const isInline = n => n && !n.matches?.(blocks + ',blockquote,table,hr,ul,ol,br');
+        while (isInline(block.previousSibling)) block = block.previousSibling;
         const paragraph = document.createElement('p');
-        block.replaceWith(paragraph);
-        paragraph.append(block);
+        block.before(paragraph);
+        while (isInline(paragraph.nextSibling)) paragraph.append(paragraph.nextSibling);
         block = paragraph;
       }
       if (!changedBlocks.has(block)) {
@@ -78,6 +80,7 @@ export function formatSelection(editor, tag, face) {
           replacement.append(block);
           changedBlocks.add(block);
         } else {
+          if (block.hasAttribute('style')) replacement.style.cssText = block.style.cssText;
           replacement.append(...block.childNodes);
           changedBlocks.add(replacement);
         }
