@@ -30,8 +30,9 @@ system dependencies. Run `npm ci`, then `npm run dev` for the desktop app.
    refactors, dependency changes and new features when they can stand alone.
 2. Reproduce the issue and add a regression test. Keep older books readable.
    Treat pasted content and imported files as untrusted. Keep native file grants narrow.
-3. Run `npm test` and `npm run test:e2e`. For Rust changes run `cargo test --locked`
-   in `src-tauri`. The [test guide](docs/DEVELOPMENT.md#tests) covers desktop checks.
+3. Run `npm run check`, `npm test` and `npm run test:e2e`. For Rust changes run
+   `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`
+   and `cargo test --locked` in `src-tauri`. The [test guide](docs/DEVELOPMENT.md#tests) covers desktop checks.
 4. Describe user impact, reproduction steps and results, including platforms you
    could not check. Include before and after screenshots for visual changes.
    Leave version bumps and signing to the [release process](RELEASING.md).

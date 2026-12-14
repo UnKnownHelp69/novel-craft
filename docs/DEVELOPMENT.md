@@ -259,8 +259,8 @@ check the summary for skipped tests. The two native file-dialog tests additional
 `NOVELCRAFT_BIN` points the suite at another binary. It runs the app with temporary
 `XDG_CONFIG_HOME`/`XDG_DATA_HOME`, so your own recent files and backups are not touched.
 
-**CI** ([`ci.yml`](../.github/workflows/ci.yml)) runs on every pull request to `main`: syntax check,
-`npm test`, `npm run test:e2e` and `cargo check` first (the required *Quick check* job), then
+**CI** ([`ci.yml`](../.github/workflows/ci.yml)) runs on every pull request to `main`. It runs `npm run check`,
+`npm test`, `npm run test:e2e`, rustfmt and Clippy first (the required *Quick check* job), then
 `cargo test` plus the desktop suite, and a release build on all three platforms. On Windows and macOS,
 `node e2e/native-smoke.mjs` then runs a separate build in WebView2 or WKWebView.
 The test-only entry point exercises partial selection, formatting, Markdown, PDF

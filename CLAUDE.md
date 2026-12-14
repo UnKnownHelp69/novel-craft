@@ -30,8 +30,8 @@ Postinstall bundles vendor modules with esbuild. App code in `src/` is served as
 Quick checks after changing code:
 
 ```bash
-node --check src/js/tree.js        # frontend syntax, per module
-cd src-tauri && cargo check        # backend type-check (fast)
+npm run check                      # ESLint and TypeScript checkJs
+cd src-tauri && cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings
 ```
 
 ## Architecture
@@ -202,7 +202,7 @@ backend. Three layers keep a crafted file from running code:
 
 ## Verifying changes
 
-Prefer `node --check` + `npm test` + `cargo check` for fast feedback; run `npm run build`
+Prefer `npm run check`, `npm test` and Clippy for fast feedback; run `npm run build`
 to confirm the full bundle. The `test/` suite uses Node's built-in `node:test` (no
 framework, no dependency) and covers pure logic only: it imports `src/js/lib/` directly. The
 two functions it tests outside `lib/` (`migrateNovel`, `compileTXT`) sit between marker
