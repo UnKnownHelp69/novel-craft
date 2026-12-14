@@ -319,8 +319,8 @@ export function updateHighlights() {
     (byType[nt.typeId] = byType[nt.typeId] || []).push(r);
     if (nt.id === openNoteId) { activeRange = r; activeColor = getNoteType(nt.typeId).color; }
   });
-  Object.entries(byType).forEach(([tid, ranges]) => { try { CSS.highlights.set(cssHlName(tid), new Highlight(...ranges)); } catch (_) {} });
-  if (activeRange) { try { CSS.highlights.set('note-active', new Highlight(activeRange)); } catch (_) {} }
+  Object.entries(byType).forEach(([tid, ranges]) => { try { CSS.highlights.set(cssHlName(tid), new Highlight(...ranges)); } catch (error) { console.warn(error); } });
+  if (activeRange) { try { CSS.highlights.set('note-active', new Highlight(activeRange)); } catch (error) { console.warn(error); } }
   updateActiveHighlightStyle(activeColor);
 }
 
@@ -404,11 +404,12 @@ export function renderNoteCard() {
   positionOpenCard();
 }
 /* Beside the annotated text: right of it, flipped left when it would overflow. Without a range
-   (markdown mode, stale offsets) it falls back to a spot near the top of the editor. 48 = 40px top bar + gap. */
+   (markdown mode, stale offsets) it falls back to a spot near the top of the editor. */
 function positionOpenCard() {
   if (!noteCard || noteCard.classList.contains('hidden') || !openNoteId) return;
   const item = $('#noteList .note-lcard.current');
   if (item?.offsetWidth) {
+    noteCard.style.maxHeight = '';
     if (noteCard.parentNode !== item) item.append(noteCard);
     return;
   }
@@ -422,13 +423,15 @@ function positionOpenCard() {
     if (r) rect = r.getBoundingClientRect();
   }
   if (!rect) { const er = editor.getBoundingClientRect(); rect = { top: er.top + 60, bottom: er.top + 60, left: er.left + 40, right: er.right - 40 }; }
+  const topLimit = $('#topbar').getBoundingClientRect().bottom + 8;
+  noteCard.style.maxHeight = Math.max(0, innerHeight - topLimit - 10) + 'px';
   const w = noteCard.offsetWidth, h = noteCard.offsetHeight;
   let left = rect.right + 14;
   if (left + w > innerWidth - 10) left = rect.left - w - 14;
   if (left < 10) left = Math.max(10, innerWidth - w - 10);
   let top = rect.top - 6;
   if (top + h > innerHeight - 10) top = Math.max(10, innerHeight - h - 10);
-  if (top < 48) top = 48;
+  if (top < topLimit) top = topLimit;
   noteCard.style.left = left + 'px';
   noteCard.style.top = top + 'px';
 }

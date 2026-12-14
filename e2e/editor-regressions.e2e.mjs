@@ -190,7 +190,7 @@ test('one continuous selection can remove several separate quotes without touchi
   assert.equal(await page.textContent('#editor'), 'LeftandRightKeep');
 });
 
-test('hold beyond the left resize limit to collapse, restore by button, reveal the scene hint on hover', async t => {
+test('drag beyond the left resize limit to collapse, restore by button, reveal the scene hint on hover', async t => {
   const page = await openScene(t, '<p>Text</p>');
   const grip = page.locator('#leftPanel .panel-grip');
   const box = await grip.boundingBox();
@@ -200,13 +200,14 @@ test('hold beyond the left resize limit to collapse, restore by button, reveal t
   await page.mouse.move(x + 420, y, { steps: 4 });
   await page.waitForTimeout(500);
   assert.ok(await grip.isVisible(), 'enlarging the panel never collapses it');
-  await page.mouse.move(36, y);
-  await page.mouse.move(x, y);
+  const limit = await page.locator('#leftPanel').evaluate(el =>
+    el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).minWidth));
+  await page.mouse.move(limit - 30, y);
   await page.waitForTimeout(300);
-  assert.ok(await grip.isVisible(), 'returning before the timeout cancels collapse');
+  assert.ok(await grip.isVisible(), 'holding near the limit does not collapse');
   await page.mouse.move(36, y, { steps: 4 });
-  await grip.waitFor({ state: 'hidden', timeout: 2500 });
   await page.mouse.up();
+  assert.ok(await grip.isHidden(), 'no dwell time required');
   await page.mouse.move(x, y);
   assert.ok(await grip.isHidden());
   await page.click('#toggleLeft');
@@ -351,8 +352,8 @@ test('right inspector collapses toward the right edge and restores its previous 
   await page.waitForTimeout(300);
   assert.ok(await grip.isVisible());
   await page.mouse.move(page.viewportSize().width - 10, y);
-  await grip.waitFor({ state: 'hidden', timeout: 2200 });
   await page.mouse.up();
+  assert.ok(await grip.isHidden(), 'no dwell time required');
   await page.click('#toggleRight');
   assert.ok(Math.abs((await grip.boundingBox()).x - box.x) < 2);
 });
@@ -506,4 +507,54 @@ test('theme JSON import previews a copy and rejects invalid files without switch
   await page.click('#themeSave');
   assert.equal(await page.textContent('#themeChoices button[aria-pressed=true]'), '<b>Paper</b>');
   assert.equal(await page.locator('#themeChoices b').count(), 0);
+});
+
+test('remove only selected emphasis across nested text and preserve undo', async t => {
+  const page = await openScene(t, '<p><b>AB<i>CD</i>EF</b></p>');
+  await page.evaluate(() => {
+    const b = document.querySelector('#editor b');
+    document.querySelector('#editor').focus();
+    getSelection().setBaseAndExtent(b.firstChild, 1, b.lastChild, 1);
+  });
+  await page.click('#fmtBold');
+  assert.equal(await page.textContent('#editor'), 'ABCDEF');
+  assert.deepEqual(await page.locator('#editor b').allTextContents(), ['A', 'F']);
+  assert.equal(await page.textContent('#editor i'), 'CD');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.innerHTML('#editor'), '<p><b>AB<i>CD</i>EF</b></p>');
+});
+
+test('manual collapse survives window breakpoints', async t => {
+  const page = await openScene(t, '<p>Writing</p>');
+  await page.click('#toggleRight');
+  for (const width of [900, 1093]) {
+    await page.setViewportSize({ width, height: 500 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await page.isHidden('#rightPanel'));
+    assert.equal(await page.getAttribute('#toggleRight', 'aria-expanded'), 'false');
+  }
+  await page.click('#toggleRight');
+  assert.ok(await page.isVisible('#rightPanel'));
+});
+
+test('quote a partially formatted first line without separating its inline siblings', async t => {
+  const page = await openScene(t, 'Start <b>here</b> today<br>Next');
+  await page.evaluate(() => {
+    document.querySelector('#editor').focus();
+    getSelection().selectAllChildren(document.querySelector('#editor b'));
+  });
+  await page.click('#fmtQuote');
+  assert.equal(await page.textContent('#editor blockquote'), 'Start here today');
+  assert.equal(await page.textContent('#editor b'), 'here');
+  assert.equal(await page.textContent('#editor'), 'Start here todayNext');
+});
+
+test('board inspector opens independently of the collapsed manuscript inspector', async t => {
+  const page = await openScene(t, '<p>Writing</p>');
+  await page.click('#toggleRight');
+  await page.click('#btnCorkboard');
+  await page.click('#toggleRight');
+  assert.ok(await page.isVisible('#rightPanel'));
+  await page.click('#corkBack');
+  assert.ok(await page.isHidden('#rightPanel'));
 });
