@@ -11,7 +11,7 @@
     "serve": "node scripts/serve.mjs",
     "build": "tauri build",
     "tauri": "tauri",
-    "icons": "tauri icon assets/app-icon.png",
+    "icons": "node scripts/make-icon.mjs && tauri icon assets/app-icon.svg",
     "fonts": "node scripts/fetch-fonts.mjs",
     "postinstall": "npm run fonts"
   },

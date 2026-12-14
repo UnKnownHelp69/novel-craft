@@ -152,9 +152,9 @@ and Roboto Mono, their Unicode subsets and their licenses in `src/fonts/editor/`
 files ship in desktop builds and work offline. Run `npm run fonts` to regenerate them.
 The separate PDF fonts in `src/fonts/pdf/` are committed.
 
-**Icons.** `src-tauri/icons/` is generated from `assets/app-icon.png` by `npm run icons`, and
-`assets/app-icon.png` itself is drawn by `node scripts/make-icon.mjs`. Both outputs are committed;
-rerun them only when changing the icon.
+**Icons.** Edit the vector source in `assets/app-icon.svg`. Run `npm run icons` to regenerate
+the 1024 px preview in `assets/app-icon.png` and the platform icons in `src-tauri/icons/`.
+Commit the source and both outputs together.
 
 ## Development
 
