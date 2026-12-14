@@ -15,13 +15,16 @@
  */
 import test from 'node:test';
 import assert from 'node:assert';
-import { createPdfLayout, buildPdfPages, pdfLen } from '../src/js/lib/pdf.js';
+import { createPdfLayout, buildPdfPages } from '../src/js/lib/pdf.js';
 import { buildFlow, compTocEntries } from '../src/js/lib/compile-flow.js';
 
 /* The config exportCompPDF() computes for the app's defaults: A4, 12pt, normal margins,
    1.5 line spacing. Every number below is derived from these, so the assertions are about
    real geometry rather than invented values. */
+const pdfLen = str => [...str].length;
+// Synthetic fixed metrics for deterministic pagination boundary cases.
 const A4 = {
+  measure: (text, font, size) => pdfLen(text) * size * 0.6,
   pageW: 595, pageH: 842, margin: 64, fontSize: 12, lineHeight: 18,
   usableWidth: 595 - 64 * 2, charWidth: 12 * 0.6,
   maxChars: Math.max(8, Math.floor((595 - 64 * 2) / (12 * 0.6))),
@@ -31,7 +34,7 @@ const TOP = A4.pageH - A4.margin;                                   // 778
 /* A line is emitted only while a whole line height still clears the bottom margin. */
 const LINES_PER_PAGE = Math.floor((TOP - A4.margin) / A4.lineHeight);
 
-const layoutOf = over => createPdfLayout({ ...A4, ...over });
+const layoutOf = over => createPdfLayout({ ...A4, ...over, wrapWidth: over?.maxChars ? over.maxChars * A4.charWidth : undefined });
 const texts = page => page.map(l => l.text);
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} !== ${b}`);
 
@@ -129,9 +132,9 @@ test('wrap firstIndent shifts only the first line and counts against its limit',
   assert.strictEqual(pdfLen(page[0].text) + 5, 20);
 });
 
-test('wrap honours an explicit opts.maxChars over the layout default', () => {
+test('wrap honours an explicit opts.limit over the layout default', () => {
   const l = layoutOf();
-  l.wrap('one two three four five six seven eight', { maxChars: 12 });
+  l.wrap('one two three four five six seven eight', { limit: 12 * A4.charWidth });
   for (const t of texts(l.finish()[0])) assert.ok(pdfLen(t) <= 12, t);
 });
 

@@ -172,7 +172,7 @@ test('CSP blocks inline handlers but the app keeps working under it', { skip }, 
   assert.ok(st.violations.some(v => v.startsWith('script-src')), 'the blocked handler should be reported');
   assert.ok(st.rules > 0, 'injected <style> rules must still apply');
   assert.notStrictEqual(st.attr, '', 'style attributes must still apply');
-  const glyphs = await execAsync(`const done = arguments[arguments.length - 1]; app.loadPdfFont('F1').then(f => done(f.numGlyphs), e => done('ERR ' + e.message));`);
+  const glyphs = await execAsync(`const done = arguments[arguments.length - 1]; app.loadPdfFont('Regular').then(f => done(f.byteLength), e => done('ERR ' + e.message));`);
   assert.ok(typeof glyphs === 'number' && glyphs > 0, 'PDF font fetch (connect-src): ' + glyphs);
 });
 

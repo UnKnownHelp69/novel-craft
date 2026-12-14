@@ -16,9 +16,7 @@ import { downloadFile } from './export.js';
 import { comp } from './compile.js';
 import { buildFlow, compTocEntries, sepText, tocLabel } from './lib/compile-flow.js';
 import { makeZip } from './lib/zip.js';
-import {
-  buildPdfPages, createPdfLayout, parseTrueType, pdfGlyphHex, pdfToUnicodeCMap
-} from './lib/pdf.js';
+import { renderPdf } from './lib/pdf-render.js';
 import {
   buildEpubBookXhtml, buildEpubContainerXml, buildEpubNavXhtml, buildEpubNcxXml,
   buildEpubOpfXml
@@ -248,154 +246,34 @@ async function saveBinary(name, bytes, mime) {
 /* Raw TrueType files bundled for PDF embedding. Deliberately separate from the
    src/fonts/*.woff2 web fonts used by the editor UI: woff2 is compressed and cannot be
    dropped into a PDF, embedding needs the uncompressed TrueType tables. */
-const PDF_FONT_FILES = {
-  F1: 'fonts/pdf/IBMPlexMono-Regular.ttf',
-  F2: 'fonts/pdf/IBMPlexMono-Bold.ttf',
-  F3: 'fonts/pdf/IBMPlexMono-Italic.ttf'
-};
-const pdfFontCache = {};
-export async function loadPdfFont(res) {
-  if (pdfFontCache[res]) return pdfFontCache[res];
-  const url = PDF_FONT_FILES[res];
+const pdfFontCache = new Map();
+export async function loadPdfFont(style) {
+  if (pdfFontCache.has(style)) return pdfFontCache.get(style);
+  const url = 'fonts/pdf/NotoSerif-' + style + '.ttf';
   let r;
   try { r = await fetch(url); }
   catch (e) { throw new Error(t('compile.fontReadError', { url, error: e.message })); }
   if (!r.ok) throw new Error(t('compile.fontReadError', { url, error: 'HTTP ' + r.status }));
-  return (pdfFontCache[res] = parseTrueType(new Uint8Array(await r.arrayBuffer())));
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  pdfFontCache.set(style, bytes);
+  return bytes;
 }
-/* One char per byte (0-255), so the font file can be spliced into the PDF string and the
-   final `charCodeAt & 0xff` cast turns it back into the same bytes. */
-function bytesToBinary(bytes) {
-  let s = ''; const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  return s;
-}
+
 async function exportCompPDF() {
   const s = comp.settings;
-  const flow = compFlow();
-  // Points: Letter 8.5×11 in, A4 210×297 mm. Margins ≈ 15 / 23 / 32 mm.
-  const pageW = s.pageSize === 'Letter' ? 612 : 595;
-  const pageH = s.pageSize === 'Letter' ? 792 : 842;
-  const marg = ({ narrow: 42, normal: 64, wide: 90 })[s.margins] || 64;
-  const size = s.fontSize || 12;
-  const lh = size * (s.lineSpacing || 1.5);
-  const usableW = pageW - marg * 2;
-  const charW = size * 0.6;                       // IBM Plex Mono advance = 0.6em
-  const maxChars = Math.max(8, Math.floor(usableW / charW));
-  const F = { normal: 'F1', bold: 'F2', italic: 'F3' };   // font resource names, keys of PDF_FONT_FILES
-
-  const layout = createPdfLayout({
-    pageW, pageH, margin: marg, fontSize: size, lineHeight: lh,
-    usableWidth: usableW, charWidth: charW, maxChars, fonts: F
-  });
-  // The page builder stays free of app state, so the title fallback and language resolve here.
-  buildPdfPages(flow, { ...s, titleText: s.titleText || novel.title || 'Untitled', language: resolveLanguage(novel) }, layout, htmlToBlocks);
-  const pages = layout.finish();
-
-  // serialize — embed only the styles the document actually uses
-  const usedRes = new Set();
-  pages.forEach(pg => pg.forEach(l => (l.segs || [l]).forEach(sg => usedRes.add(sg.font))));
-  if (s.pageNumber && s.pageNumber !== 'none') usedRes.add(F.normal);
-  if (!usedRes.size) usedRes.add(F.normal);
-
-  let fonts;
+  const name = compFileName('pdf');
   try {
-    const list = [...usedRes];
-    const loaded = await Promise.all(list.map(loadPdfFont));
-    fonts = {};
-    list.forEach((res, i) => (fonts[res] = loaded[i]));
-  } catch (e) {
-    toast(t('compile.pdfFailed', { error: e.message }));
-    return;
-  }
-
-  /* The file is built as a JS string in which every char is one byte: font files go in via
-     bytesToBinary(), text only as ASCII hex glyph ids. That is what makes string lengths
-     valid /Length values and string offsets valid xref byte offsets. Objects that point at
-     later ones (catalog, page tree, ToUnicode) get their number reserved now and their body
-     filled in once the targets exist. Per font: FontFile2 stream -> FontDescriptor ->
-     CIDFontType2 descendant -> Type0 font, which is what the page resources reference. */
-  const objs = [];
-  const add = body => { objs.push(body); return objs.length; };   // returns 1-based obj number
-  const catalog = add('');            // 1 (filled later)
-  const pagesObj = add('');           // 2
-
-  const reports = {}, fontRefs = {};
-  Object.keys(fonts).forEach(res => {
-    const f = fonts[res];
-    const toUni = add('');            // reserved; filled once every page is encoded
-    reports[res] = { missing: new Set(), used: new Map(), toUni };
-    const raw = bytesToBinary(f.bytes);
-    // /Length1 is the decoded font length; with no filter it equals /Length.
-    const fileObj = add(`<< /Length ${raw.length} /Length1 ${raw.length} >>\nstream\n${raw}\nendstream`);
-    // Flag bits: 1 FixedPitch, 4 Symbolic (glyphs are addressed by id, outside any standard
-    // Latin charset), 64 Italic. StemV is required but unmeasured: a weight-based guess.
-    const flags = 4 | (f.fixedPitch ? 1 : 0) | (f.italicAngle ? 64 : 0);
-    const desc = add(`<< /Type /FontDescriptor /FontName /${f.psName} /Flags ${flags} ` +
-      `/FontBBox [${f.bbox.join(' ')}] /ItalicAngle ${f.italicAngle} /Ascent ${f.ascent} ` +
-      `/Descent ${f.descent} /CapHeight ${f.capHeight} /StemV ${f.weight >= 600 ? 140 : 80} ` +
-      `/FontFile2 ${fileObj} 0 R >>`);
-    // CID = glyph id (Identity encoding + /CIDToGIDMap /Identity); /DW, the default width,
-    // covers every glyph of a monospaced font, so no /W array is needed.
-    const cidFont = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${f.psName} ` +
-      `/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> ` +
-      `/FontDescriptor ${desc} 0 R /DW ${f.advance} /CIDToGIDMap /Identity >>`);
-    fontRefs[res] = add(`<< /Type /Font /Subtype /Type0 /BaseFont /${f.psName} ` +
-      `/Encoding /Identity-H /DescendantFonts [${cidFont} 0 R] /ToUnicode ${toUni} 0 R >>`);
-  });
-  const fontDict = `<< /Font << ${Object.keys(fontRefs).map(r => `/${r} ${fontRefs[r]} 0 R`).join(' ')} >> >>`;
-
-  const pageRefs = [];
-  pages.forEach((pg, pi) => {
-    let stream = 'BT\n';
-    pg.forEach(l => {
-      // Position once per line; each Tj advances the text position past the glyphs it drew,
-      // so a mixed-font line's later segments start exactly where the previous one ended.
-      stream += `1 0 0 1 ${l.x.toFixed(2)} ${l.y.toFixed(2)} Tm `;
-      (l.segs || [l]).forEach(sg => {
-        const res = fonts[sg.font] ? sg.font : F.normal;
-        stream += `/${res} ${l.fs} Tf <${pdfGlyphHex(sg.text, fonts[res], reports[res])}> Tj `;
-      });
-      stream += '\n';
-    });
-    if (s.pageNumber && s.pageNumber !== 'none') {
-      // drawn inside the bottom margin, below the last text line
-      const label = String((s.startPage || 1) + pi);
-      const pnx = s.pageNumber === 'right' ? (pageW - marg - label.length * (size * 0.6)) : (pageW / 2 - label.length * (size * 0.6) / 2);
-      stream += `/${F.normal} ${Math.max(9, size - 1)} Tf 1 0 0 1 ${pnx.toFixed(2)} ${(marg * 0.6).toFixed(2)} Tm ` +
-        `<${pdfGlyphHex(label, fonts[F.normal], reports[F.normal])}> Tj\n`;
+    const { bytes, missing } = await renderPdf(compFlow(), {
+      ...s, ...compTypography(s), titleText: s.titleText || novel.title || 'Untitled', language: resolveLanguage(novel)
+    }, htmlToBlocks, loadPdfFont);
+    await saveBinary(name, bytes, 'application/pdf');
+    if (missing.size) {
+      const list = [...missing].slice(0, 12).join(' ');
+      toast(t('compile.pdfMissingChars', { n: missing.size, list }));
     }
-    stream += 'ET';
-    const contentNum = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-    const pageNum = add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources ${fontDict} /Contents ${contentNum} 0 R >>`);
-    pageRefs.push(pageNum);
-  });
-  Object.keys(reports).forEach(res => {
-    const cm = pdfToUnicodeCMap(reports[res].used);
-    objs[reports[res].toUni - 1] = `<< /Length ${cm.length} >>\nstream\n${cm}\nendstream`;
-  });
-  objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
-  objs[pagesObj - 1] = `<< /Type /Pages /Kids [${pageRefs.map(n => n + ' 0 R').join(' ')}] /Count ${pageRefs.length} >>`;
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [];
-  objs.forEach((body, i) => { offsets[i] = pdf.length; pdf += `${i + 1} 0 obj\n${body}\nendobj\n`; });
-  const xrefStart = pdf.length;
-  // Every xref entry must be exactly 20 bytes, hence the space before each '\n'. Entry 0 is
-  // the mandatory free-list head.
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  offsets.forEach(off => { pdf += String(off).padStart(10, '0') + ' 00000 n \n'; });
-  pdf += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-
-  const bytes = Uint8Array.from(pdf, c => c.charCodeAt(0) & 0xff);
-  await saveBinary(compFileName('pdf'), bytes, 'application/pdf');
-
-  // Anything the font could not cover was drawn as .notdef — say so instead of hiding it.
-  const missing = new Set();
-  Object.keys(reports).forEach(res => reports[res].missing.forEach(ch => missing.add(ch)));
-  if (missing.size) {
-    const list = [...missing].slice(0, 12).join(' ');
-    toast(t('compile.pdfMissingChars', { n: missing.size, list }));
+  } catch (error) {
+    console.error(error);
+    toast(t('compile.pdfFailed', { error: error.message }));
   }
 }
 async function exportCompEPUB() {
