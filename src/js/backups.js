@@ -30,7 +30,7 @@ export async function openBackups() {
     ? t('backups.hint', { name })
     : t('backups.hintEmpty', { name });
   const host = $('#backupList');
-  host.innerHTML = '';
+  host.replaceChildren();
   list.forEach(b => {
     const at = new Date(b.created * 1000);
     const row = document.createElement('div');

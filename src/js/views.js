@@ -7,7 +7,7 @@ import { t, fmtDate, fmtNumber } from './i18n/index.js';
 import { icon } from './icons.js';
 import { currentChapter, statusMeta, timeLabel, updateSceneMeta } from './tree.js';
 import { markDirty } from './dirty.js';
-import { parseInert, sanitizeSceneHTML } from './lib/html.js';
+import { mountScene, parseInert } from './lib/html.js';
 import { textRuns } from './lib/search.js';
 import { chronology } from './lib/timeline.js';
 import { analyze } from './lib/analysis.js';
@@ -27,7 +27,7 @@ function tool(label, glyph, click) {
   button.title = t(label);
   button.setAttribute('aria-label', button.title);
   if (glyph.startsWith('A')) button.textContent = glyph;
-  else button.innerHTML = icon(glyph);
+  else button.replaceChildren(icon(glyph));
   button.onclick = click;
   return button;
 }
@@ -256,7 +256,7 @@ function reader({ dialog, body, footer, entries, jump }) {
     const { chapter, scene } = entries[index];
     chapterName.textContent = chapter.title;
     title.textContent = scene.title;
-    prose.innerHTML = sanitizeSceneHTML(scene.content);
+    mountScene(prose, scene.content);
     if (!prose.textContent.trim() && !prose.querySelector('img')) {
       prose.replaceChildren(element('p', t('reader.empty'), 'view-hint'));
     }

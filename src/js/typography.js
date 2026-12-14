@@ -8,7 +8,7 @@ import { parseInert, textFromNode } from './lib/html.js';
 import { countWords } from './lib/text.js';
 import { finishTyping, rememberCaret } from './history.js';
 import { markDirty } from './dirty.js';
-import { mdMode } from './editor.js';
+import { composingInput, mdMode } from './editor.js';
 import { manuscript } from './studio.js';
 import { reconcileNotes } from './notes.js';
 import { refreshUI, flushNovel } from './novel-file.js';
@@ -35,12 +35,12 @@ function replace(run, edit, live = false) {
 // The editor records the original keystroke first. A synthetic input records
 // the correction separately. Paste, IME composition and Markdown stay literal.
 function onInput(event) {
-  if (event.inputType !== 'insertText' || event.isComposing || mdMode ||
+  if (event.inputType !== 'insertText' || composingInput(event) || mdMode ||
       !novel || event.data?.length !== 1) return;
   const smart = novel.settings.smartType === true;
   if (!smart && event.data !== '-') return;
   const sel = getSelection(), node = sel.focusNode;
-  if (!sel.isCollapsed || node?.nodeType !== 3 || !editor.contains(node)) return;
+  if (!sel.isCollapsed || !(node instanceof Text) || !editor.contains(node)) return;
   // The browser turns its trailing NBSP back into a space as the next
   // word starts. Enforce Russian one-letter prepositions at that point.
   const prefix = node.data.slice(Math.max(0, sel.focusOffset - 4), sel.focusOffset);

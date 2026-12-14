@@ -43,7 +43,7 @@ export function normalizeHTML(html) {
       // be the only separator between two words and must trigger a save.
       const gap = el.previousSibling;
       if (TEXT_BLOCK_TAGS.has(el.nodeName) && gap?.nodeType === 3 &&
-          TEXT_BLOCK_TAGS.has(gap.previousSibling?.nodeName) && !gap.data.trim()) gap.remove();
+          TEXT_BLOCK_TAGS.has(gap.previousSibling?.nodeName) && !gap.textContent.trim()) gap.remove();
       // Re-add attributes in sorted order.
       const names = [...el.attributes].map(a => a.name).sort();
       const vals = {};

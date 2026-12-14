@@ -1,3 +1,4 @@
+import { paint, ui } from './ui.js';
 import { savePng } from './png.js';
 import { icon as svg } from './icons.js';
 import { palette } from './appearance.js';
@@ -6,7 +7,7 @@ import { renderEntities } from './entities.js';
 import { corkboardOpen, renderCorkboard } from './corkboard.js';
 /* World map, drawn on a canvas: location pins, drawing layers and travel routes. */
 import { $, $$ } from './dom.js';
-import { esc, escAttr, uuid } from './lib/text.js';
+import { uuid } from './lib/text.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { fillSelect } from './tree.js';
@@ -295,18 +296,17 @@ function uploadMapImage() {
 function renderMapLocList() {
   const host = $('#mapLocList');
   if (!host || !novel) return;
-  host.innerHTML = '';
+  host.replaceChildren();
   const wm = worldMap();
-  if (!novel.locations.length) { host.innerHTML = `<div class="map-empty">${esc(t('map.noLocations'))}</div>`; return; }
+  if (!novel.locations.length) { paint(host, ui`<div class="map-empty">${t('map.noLocations')}</div>`); return; }
   novel.locations.forEach(l => {
     const placed = Object.hasOwn(wm.locations, l.id);
     const row = document.createElement('div');
     row.className = 'map-loc-row' + (placed ? ' placed' : '');
     const name = l.name || t('map.unnamed');
-    row.innerHTML =
-      `<button class="mlr-location"><span class="mlr-dot"></span><span class="mlr-name">${esc(name)}</span></button>
-       ${placed ? `<button class="mlr-pin" title="${escAttr(t('map.onMap'))}">${svg('map-pin')}</button>`
-                : `<button class="mlr-place" title="${escAttr(t('map.placeOnMap'))}">${esc(t('map.place'))}</button>`}`;
+    paint(row, ui`<button class="mlr-location"><span class="mlr-dot"></span><span class="mlr-name">${name}</span></button>
+       ${placed ? ui`<button class="mlr-pin" title="${t('map.onMap')}">${svg('map-pin')}</button>`
+                : ui`<button class="mlr-place" title="${t('map.placeOnMap')}">${t('map.place')}</button>`}`);
     const location = $('.mlr-location', row);
     $('.mlr-dot', row).style.backgroundColor = locColor(l);
     location.title = t('map.editPinHint', { name });
@@ -322,7 +322,7 @@ function renderMapLocList() {
       else if (placed && e.detail === 1) locate();
     };
     row.ondblclick = e => {
-      if (!e.target.closest('.mlr-place')) editPin(l);
+      if (!(e.target instanceof Element && e.target.closest('.mlr-place'))) editPin(l);
     };
     if (placed) {
       $('.mlr-pin', row).onclick = locate;
@@ -417,8 +417,8 @@ function editPin(location) {
   const choose = value => {
     chosen = value;
     hex.value = color.value = value || typeColor(location);
-    byType.setAttribute('aria-pressed', !chosen);
-    for (const b of swatches.children) b.setAttribute('aria-pressed', b.value === chosen);
+    byType.setAttribute('aria-pressed', String(!chosen));
+    for (const b of swatches.children) b.setAttribute('aria-pressed', String(b.value === chosen));
   };
   name.value = location.name;
   swatches.replaceChildren();
@@ -460,17 +460,16 @@ function editPin(location) {
 function showLocDetails(l) {
   const el = $('#mapDetails');
   const desc = typeof l.description === 'string' ? l.description.trim() : '';
-  el.innerHTML =
-    `<div class="md-head"><span class="md-dot"></span>
-       <span class="md-name">${esc(l.name || t('map.unnamed'))}</span>
-       <button class="md-x" title="${escAttr(t('common.close'))}">${svg('x')}</button></div>
-     <div class="md-type">${esc(t(LOC_TYPE_LABEL[l.type] || 'map.typeLocation'))}</div>
-     ${desc ? `<div class="md-desc">${esc(desc.slice(0, 220))}${desc.length > 220 ? '…' : ''}</div>` : ''}
+  paint(el, ui`<div class="md-head"><span class="md-dot"></span>
+       <span class="md-name">${l.name || t('map.unnamed')}</span>
+       <button class="md-x" title="${t('common.close')}">${svg('x')}</button></div>
+     <div class="md-type">${t(LOC_TYPE_LABEL[l.type] || 'map.typeLocation')}</div>
+     ${desc ? ui`<div class="md-desc">${desc.slice(0, 220)}${desc.length > 220 ? '…' : ''}</div>` : ''}
      <div class="md-actions">
-       <button class="tbtn" id="mdEdit">${esc(t('map.editInLocations'))}</button>
-       <button class="tbtn" id="mdRoute">${esc(t('map.addRoute'))}</button>
-       <button class="tbtn nc-danger" id="mdRemove">${esc(t('map.removePin'))}</button>
-     </div>`;
+       <button class="tbtn" id="mdEdit">${t('map.editInLocations')}</button>
+       <button class="tbtn" id="mdRoute">${t('map.addRoute')}</button>
+       <button class="tbtn nc-danger" id="mdRemove">${t('map.removePin')}</button>
+     </div>`);
   // Prefer below the caption, then above the pin. A long description in
   // a short window can require a side placement instead.
   const p = mw2s(...Object.values(locWorld(l)));
@@ -509,7 +508,7 @@ function renderMapLayers() {
   const host = $('#mapLayerList');
   if (!host) return;
   const wm = worldMap();
-  host.innerHTML = '';
+  host.replaceChildren();
   const base = [
     ['background', svg('map'), 'map.layerBackground'], ['locations', svg('map-pin'), 'map.layerLocations'],
     ['routes', svg('route'), 'map.layerRoutes'], ['labels', svg('tag'), 'map.layerLabels']
@@ -517,10 +516,10 @@ function renderMapLayers() {
   base.forEach(([key, icon, label], index) => {
     const row = document.createElement('div');
     row.className = 'map-layer-row base';
-    row.innerHTML = `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${wm.baseLayers[key] ? svg('eye') : svg('eye-off')}</button><span class="ml-name">${icon} ${esc(t(label))}</span>`;
+    paint(row, ui`<button class="ml-eye" title="${t('map.toggle')}">${wm.baseLayers[key] ? svg('eye') : svg('eye-off')}</button><span class="ml-name">${icon} ${t(label)}</span>`);
     const eye = $('.ml-eye', row);
     eye.setAttribute('aria-label', t(label));
-    eye.setAttribute('aria-pressed', wm.baseLayers[key]);
+    eye.setAttribute('aria-pressed', String(wm.baseLayers[key]));
     eye.onclick = () => {
       wm.baseLayers[key] = !wm.baseLayers[key];
       if (key === 'locations' && !wm.baseLayers.locations) {
@@ -535,32 +534,35 @@ function renderMapLayers() {
   wm.layers.forEach(l => {
     const row = document.createElement('div');
     row.className = 'map-layer-row' + (l.id === mActiveLayerId ? ' active' : '');
-    row.innerHTML =
-      `<button class="ml-eye" title="${escAttr(t('map.toggle'))}">${l.visible ? svg('eye') : svg('eye-off')}</button>
-       <span class="ml-name" title="${escAttr(t('map.dblClickRename'))}">${esc(l.name)}</span>
-       <input type="range" class="ml-op" min="0" max="1" step="0.1" value="${l.opacity}" title="${escAttr(t('map.opacity'))}">
-       <button class="ml-draw" title="${escAttr(t('map.drawOnLayer'))}">${svg('pencil')}</button>
-       <button class="ml-del" title="${escAttr(t('map.deleteLayer'))}">${svg('trash-2')}</button>`;
-    row.querySelector('.ml-eye').onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
-    row.querySelector('.ml-op').oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
-    row.querySelector('.ml-name').ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
-    row.querySelector('.ml-draw').onclick = () => { mActiveLayerId = (mActiveLayerId === l.id ? '' : l.id); $('#mapActiveLayer').value = mActiveLayerId; updateDrawToolsVisibility(); renderMapLayers(); };
-    row.querySelector('.ml-del').onclick = () => confirmModal(t('map.deleteLayer'), t('map.deleteLayerBody', { name: l.name }), () => {
+    paint(row, ui`<button class="ml-eye" title="${t('map.toggle')}">${l.visible ? svg('eye') : svg('eye-off')}</button>
+       <span class="ml-name" title="${t('map.dblClickRename')}">${l.name}</span>
+       <input type="range" class="ml-op" min="0" max="1" step="0.1" value="${l.opacity}" title="${t('map.opacity')}">
+       <button class="ml-draw" title="${t('map.drawOnLayer')}">${svg('pencil')}</button>
+       <button class="ml-del" title="${t('map.deleteLayer')}">${svg('trash-2')}</button>`);
+    $('.ml-eye', row).onclick = () => { l.visible = !l.visible; markDirty(); renderMapLayers(); mapDraw(); };
+    $('.ml-op', row).oninput = e => { l.opacity = +e.target.value; markDirty(); mapDraw(); };
+    $('.ml-name', row).ondblclick = () => promptModal(t('map.renameLayer'), t('map.layerNamePrompt'), l.name, v => { if (v) { l.name = v; markDirty(); renderMapLayers(); renderMapLayerSelect(); } });
+    $('.ml-draw', row).onclick = () => { mActiveLayerId = (mActiveLayerId === l.id ? '' : l.id); $('#mapActiveLayer').value = mActiveLayerId; updateDrawToolsVisibility(); renderMapLayers(); };
+    $('.ml-del', row).onclick = () => confirmModal(t('map.deleteLayer'), t('map.deleteLayerBody', { name: l.name }), () => {
       wm.layers = wm.layers.filter(x => x.id !== l.id);
       if (mActiveLayerId === l.id) mActiveLayerId = '';
       markDirty(); renderMapLayers(); renderMapLayerSelect(); updateDrawToolsVisibility(); mapDraw();
     });
     host.appendChild(row);
   });
-  if (!wm.layers.length) host.insertAdjacentHTML('beforeend', `<div class="map-empty">${esc(t('map.noCustomLayers'))}</div>`);
+  if (!wm.layers.length) {
+    const empty = document.createElement('div');
+    empty.className = 'map-empty';
+    empty.textContent = t('map.noCustomLayers');
+    host.append(empty);
+  }
 }
 function renderMapLayerSelect() {
   const sel = $('#mapActiveLayer');
   if (!sel) return;
   const wm = worldMap();
   sel.parentElement.hidden = !wm.layers.length;
-  sel.innerHTML = `<option value="">${esc(t('map.noActiveLayer'))}</option>` +
-    wm.layers.map(l => `<option value="${escAttr(String(l.id))}">${esc(l.name)}</option>`).join('');
+  paint(sel, ui`<option value="">${t('map.noActiveLayer')}</option>${wm.layers.map(l => ui`<option value="${String(l.id)}">${l.name}</option>`)}`);
   sel.value = mActiveLayerId;
 }
 function addMapLayer() {
@@ -696,7 +698,7 @@ function initMapEvents() {
     const m = mapMouse(e);
     const pin = pinAt(m.x, m.y);
     e.preventDefault();
-    ctx.innerHTML = '';
+    ctx.replaceChildren();
     if (pin) {
       ctx.appendChild(ctxItem(t('map.editInLocations'), () => { closeMap(); openLocationInPanel(pin.id); }));
       ctx.appendChild(ctxItem(t('map.addRouteFromHere'), () => startRouteFrom(pin.id)));
@@ -710,7 +712,7 @@ function initMapEvents() {
       else {
         const sub = document.createElement('div');
         sub.className = 'ctx-sub';
-        sub.innerHTML = `<button class="ctx-sub-head">${esc(t('map.placeLocation'))} ▸</button>`;
+        paint(sub, ui`<button class="ctx-sub-head">${t('map.placeLocation')} ▸</button>`);
         const list = document.createElement('div'); list.className = 'ctx-sub-menu';
         unplaced.forEach(l => list.appendChild(ctxItem(l.name || t('map.unnamed'), () => placeLocation(l.id, rel))));
         sub.appendChild(list); ctx.appendChild(sub);
@@ -862,34 +864,33 @@ function openRouteEditor(rt, isNew = false) {
   const locOpts = placed.map(l => [l.id, l.name || t('map.unnamed')]);
   $('#routeTitle').textContent = t('map.routeDetails');
   const form = $('#routeForm');
-  form.innerHTML =
-    `<label class="field-label">${esc(t('map.routeName'))}</label>
-     <input type="text" id="rfName" class="control" placeholder="${escAttr(t('map.routeNamePlaceholder'))}" />
+  paint(form, ui`<label class="field-label">${t('map.routeName')}</label>
+     <input type="text" id="rfName" class="control" placeholder="${t('map.routeNamePlaceholder')}" />
      <div class="rf-row">
-       <div class="rf-col"><label class="field-label">${esc(t('map.routeFrom'))}</label><select id="rfFrom" class="control"></select></div>
-       <div class="rf-col"><label class="field-label">${esc(t('map.routeTo'))}</label><select id="rfTo" class="control"></select></div>
+       <div class="rf-col"><label class="field-label">${t('map.routeFrom')}</label><select id="rfFrom" class="control"></select></div>
+       <div class="rf-col"><label class="field-label">${t('map.routeTo')}</label><select id="rfTo" class="control"></select></div>
      </div>
      <div class="rf-row">
-       <div class="rf-col"><label class="field-label">${esc(t('map.travelTime'))}</label><input type="text" id="rfTime" class="control" placeholder="${escAttr(t('map.travelTimePlaceholder'))}" /></div>
-       <div class="rf-col"><label class="field-label">${esc(t('map.distance'))}</label><input type="text" id="rfDist" class="control" placeholder="${escAttr(t('map.distancePlaceholder'))}" /></div>
+       <div class="rf-col"><label class="field-label">${t('map.travelTime')}</label><input type="text" id="rfTime" class="control" placeholder="${t('map.travelTimePlaceholder')}" /></div>
+       <div class="rf-col"><label class="field-label">${t('map.distance')}</label><input type="text" id="rfDist" class="control" placeholder="${t('map.distancePlaceholder')}" /></div>
      </div>
-     <label class="field-label">${esc(t('map.terrain'))}</label>
-     <input type="text" id="rfTerrain" class="control" placeholder="${escAttr(t('map.terrainPlaceholder'))}" />
-     <label class="field-label">${esc(t('map.usedBy'))}</label>
+     <label class="field-label">${t('map.terrain')}</label>
+     <input type="text" id="rfTerrain" class="control" placeholder="${t('map.terrainPlaceholder')}" />
+     <label class="field-label">${t('map.usedBy')}</label>
      <div id="rfChars" class="rf-chars"></div>
-     <label class="field-label">${esc(t('map.notes'))}</label>
+     <label class="field-label">${t('map.notes')}</label>
      <textarea id="rfNotes" class="control" rows="2"></textarea>
      <div class="rf-row">
-       <div class="rf-col"><label class="field-label">${esc(t('map.lineColor'))}</label><input type="color" id="rfColor" class="nt-color" /></div>
-       <div class="rf-col"><label class="field-label">${esc(t('map.direction'))}</label>
-         <label class="toggle-row"><input type="checkbox" id="rfBidir" /> <span>${esc(t('map.bidirectional'))}</span></label>
+       <div class="rf-col"><label class="field-label">${t('map.lineColor')}</label><input type="color" id="rfColor" class="nt-color" /></div>
+       <div class="rf-col"><label class="field-label">${t('map.direction')}</label>
+         <label class="toggle-row"><input type="checkbox" id="rfBidir" /> <span>${t('map.bidirectional')}</span></label>
        </div>
      </div>
      <div class="modal-actions">
-       <button class="tbtn nc-danger" id="rfDelete">${esc(t('map.deleteRoute'))}</button>
-       <button class="tbtn subtle" id="rfCancel">${esc(t('common.close'))}</button>
-       <button class="tbtn accent" id="rfSave">${esc(t('common.save'))}</button>
-     </div>`;
+       <button class="tbtn nc-danger" id="rfDelete">${t('map.deleteRoute')}</button>
+       <button class="tbtn subtle" id="rfCancel">${t('common.close')}</button>
+       <button class="tbtn accent" id="rfSave">${t('common.save')}</button>
+     </div>`);
   fillSelect($('#rfFrom'), locOpts, rt.fromLocationId);
   fillSelect($('#rfTo'), locOpts, rt.toLocationId);
   $('#rfName').value = rt.name || '';
@@ -900,7 +901,7 @@ function openRouteEditor(rt, isNew = false) {
   $('#rfColor').value = rt.color || '#c9a96e';
   $('#rfBidir').checked = rt.bidirectional !== false;
   const chost = $('#rfChars');
-  if (!novel.characters.length) chost.innerHTML = `<span class="map-empty">${esc(t('map.noCharacters'))}</span>`;
+  if (!novel.characters.length) paint(chost, ui`<span class="map-empty">${t('map.noCharacters')}</span>`);
   else novel.characters.forEach(c => {
     const chip = document.createElement('button');
     chip.className = 'rf-char' + (routeCharSel.has(c.id) ? ' on' : '');

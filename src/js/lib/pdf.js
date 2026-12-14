@@ -24,7 +24,7 @@ export function normalizeForPdf(str) {
    startPage()/finish() instead of reaching into that state themselves. A line written in
    more than one font (a paragraph's bold/italic runs, via wrapRuns()) also carries its
    same-font segments as .segs. */
-export function createPdfLayout({ pageW, pageH, margin, fontSize, lineHeight, usableWidth, measure, fonts, wrapWidth = usableWidth }) {
+export function createPdfLayout({ pageH, margin, fontSize, lineHeight, usableWidth, measure, fonts, wrapWidth = usableWidth }) {
   const width = (text, font = fonts.normal, size = fontSize) => measure(text, font, size);
   const space = width(' ');
   const pages = []; let cur = []; let y = pageH - margin;

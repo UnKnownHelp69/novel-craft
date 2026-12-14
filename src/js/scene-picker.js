@@ -9,7 +9,9 @@ let anchor = null;
 let active = null;
 
 function label(element, [, name, glyph, color]) {
-  element.innerHTML = glyph ? icon(glyph) : '<i class="status-dot"></i>';
+  const marker = glyph ? icon(glyph) : document.createElement('i');
+  if (!glyph) marker.className = 'status-dot';
+  element.replaceChildren(marker);
   if (color) element.style.setProperty('--sc', color);
   const text = document.createElement('span');
   text.textContent = name;
@@ -24,7 +26,7 @@ export function setPicker(button, choices, value) {
   button.setAttribute('aria-controls', menu.id);
   button.setAttribute('aria-label', button.title + ' · ' + selected[1]);
   label(button, selected);
-  if (button.classList.contains('pick')) button.insertAdjacentHTML('beforeend', icon('chevron-down'));
+  if (button.classList.contains('pick')) button.append(icon('chevron-down'));
   button.onclick = () => anchor === button ? closePicker(true) : open(button, choices);
   button.onkeydown = e => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
@@ -74,9 +76,9 @@ function open(button, choices) {
     const option = document.createElement('div');
     option.id = 'sceneChoice-' + index;
     option.setAttribute('role', 'option');
-    option.setAttribute('aria-selected', id === button.value);
+    option.setAttribute('aria-selected', String(id === button.value));
     label(option, choice);
-    if (id === button.value) option.insertAdjacentHTML('beforeend', icon('check'));
+    if (id === button.value) option.append(icon('check'));
     option.onclick = () => {
       closePicker(true);
       if (button.value === id) return;

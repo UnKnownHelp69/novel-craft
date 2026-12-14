@@ -1,9 +1,10 @@
+import { paint, ui } from './ui.js';
 import { icon as svg } from './icons.js';
 /* Margin notes: anchoring them to the text, the add-note popup, margin dots, highlights, the
    expanded card, the notes panel and note types. */
 import { hasTauri, invoke, pickPath } from './bridge.js';
 import { $, editor } from './dom.js';
-import { esc, escAttr, uuid } from './lib/text.js';
+import { uuid } from './lib/text.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { currentChapter, currentScene } from './tree.js';
@@ -147,7 +148,7 @@ function getSelectionInEditor() {
 /* ---- date + dropdown helpers ---- */
 export function fmtNoteDate(iso) {
   const d = new Date(iso);
-  if (isNaN(d)) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const diff = (Date.now() - d.getTime()) / 1000;
   if (diff < 60) return t('notes.justNow');
   if (diff < 3600) return t('notes.minAgo', { n: Math.floor(diff / 60) });
@@ -156,7 +157,7 @@ export function fmtNoteDate(iso) {
   return fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function buildTypeOptions(select, selectedId) {
-  select.innerHTML = '';
+  select.replaceChildren();
   getNoteTypes().forEach(ty => {
     const o = document.createElement('option');
     o.value = ty.id;
@@ -238,7 +239,7 @@ export function filteredNotes() {
    they need re-layout only when lines reflow (edits, resize), not on scroll. */
 function renderMargin() {
   if (!marginNotes) return;
-  marginNotes.innerHTML = '';
+  marginNotes.replaceChildren();
   if (mdMode || document.body.classList.contains('focus') || !noteDisplay.showMargin || !novel) { marginNotes.classList.add('hidden'); return; }
   marginNotes.classList.remove('hidden');
   const wrap = $('#editorWrap');
@@ -269,9 +270,9 @@ function showDotTooltip(dot, nt) {
   const ty = getNoteType(nt.typeId);
   dotTip = document.createElement('div');
   dotTip.className = 'note-tip';
-  dotTip.innerHTML = `<b style="color:${safeColor(ty.color, '#c9a96e')}">${esc(ty.icon || '')} ${esc(ty.name)}</b>` +
-    `<div class="nt-content">${esc((nt.content || t('notes.noText')).slice(0, 50))}</div>` +
-    `<div class="nt-date">${fmtNoteDate(nt.createdAt)}</div>`;
+  paint(dotTip, ui`<b style="color:${safeColor(ty.color, '#c9a96e')}">${ty.icon || ''} ${ty.name}</b>
+    <div class="nt-content">${(nt.content || t('notes.noText')).slice(0, 50)}</div>
+    <div class="nt-date">${fmtNoteDate(nt.createdAt)}</div>`);
   document.body.appendChild(dotTip);
   const r = dot.getBoundingClientRect();
   dotTip.style.top = r.top + 'px';
@@ -364,14 +365,13 @@ export function renderNoteCard() {
   noteCard.classList.remove('hidden');
   noteCard.classList.toggle('resolved', !!nt.resolved);
   if (noteEditing) {
-    noteCard.innerHTML =
-      `<div class="nc-arrow"></div>
+    paint(noteCard, ui`<div class="nc-arrow"></div>
        <div class="nc-head"><select id="ncType" class="control"></select></div>
        <textarea id="ncEditBody" class="control nc-editbody" rows="4"></textarea>
        <div class="nc-actions">
-         <button id="ncCancelEdit" class="tbtn subtle">${esc(t('common.cancel'))}</button>
-         <button id="ncSaveEdit" class="tbtn accent">${esc(t('common.save'))}</button>
-       </div>`;
+         <button id="ncCancelEdit" class="tbtn subtle">${t('common.cancel')}</button>
+         <button id="ncSaveEdit" class="tbtn accent">${t('common.save')}</button>
+       </div>`);
     buildTypeOptions($('#ncType'), nt.typeId);
     $('#ncEditBody').value = nt.content || '';
     $('#ncSaveEdit').onclick = () => {
@@ -383,20 +383,19 @@ export function renderNoteCard() {
     $('#ncCancelEdit').onclick = () => { noteEditing = false; renderNoteCard(); };
     setTimeout(() => $('#ncEditBody')?.focus(), 20);
   } else {
-    noteCard.innerHTML =
-      `<div class="nc-arrow"></div>
+    paint(noteCard, ui`<div class="nc-arrow"></div>
        <div class="nc-head">
-         <span class="note-badge" style="--nc:${safeColor(ty.color, '#c9a96e')}">${esc(ty.icon || '')} ${esc(ty.name)}</span>
-         ${nt.positionLost ? `<span class="nc-warn" title="${escAttr(t('notes.positionInaccurate'))}">${svg('triangle-alert')}</span>` : ''}
+         <span class="note-badge" style="--nc:${safeColor(ty.color, '#c9a96e')}">${ty.icon || ''} ${ty.name}</span>
+         ${nt.positionLost ? ui`<span class="nc-warn" title="${t('notes.positionInaccurate')}">${svg('triangle-alert')}</span>` : ''}
        </div>
-       <div class="nc-quote">“${esc(nt.selectedText || '')}”</div>
-       <div class="nc-body">${(esc(nt.content || '').replace(/\n/g, '<br>')) || `<span class="nc-empty">${esc(t('notes.noText'))}</span>`}</div>
-       <div class="nc-time">${fmtNoteDate(nt.createdAt)}${nt.resolved ? ' · ' + esc(t('notes.resolvedMark')) : ''}</div>
+       <div class="nc-quote">“${nt.selectedText || ''}”</div>
+       <div class="nc-body" style="white-space:pre-wrap">${nt.content || ui`<span class="nc-empty">${t('notes.noText')}</span>`}</div>
+       <div class="nc-time">${fmtNoteDate(nt.createdAt)}${nt.resolved ? ' · ' + t('notes.resolvedMark') : ''}</div>
        <div class="nc-actions">
-         <button id="ncResolve" class="tbtn">${esc(nt.resolved ? t('notes.unresolve') : t('notes.resolve'))}</button>
-         <button id="ncEdit" class="tbtn">${svg('pencil')} ${esc(t('common.edit'))}</button>
-         <button id="ncDelete" class="tbtn nc-danger">${svg('trash-2')} ${esc(t('common.delete'))}</button>
-       </div>`;
+         <button id="ncResolve" class="tbtn">${nt.resolved ? t('notes.unresolve') : t('notes.resolve')}</button>
+         <button id="ncEdit" class="tbtn">${svg('pencil')} ${t('common.edit')}</button>
+         <button id="ncDelete" class="tbtn nc-danger">${svg('trash-2')} ${t('common.delete')}</button>
+       </div>`);
     $('#ncResolve').onclick = () => toggleResolve(nt.id);
     $('#ncEdit').onclick = () => { noteEditing = true; renderNoteCard(); };
     $('#ncDelete').onclick = () => deleteNote(nt.id);
@@ -459,7 +458,7 @@ function deleteNote(id) {
 function renderFilterPills() {
   const host = $('#noteFilters');
   if (!host) return;
-  host.innerHTML = '';
+  host.replaceChildren();
   const notes = chapterNotes();
   const all = document.createElement('button');
   all.className = 'filter-pill all' + (noteTypeFilter.size === 0 ? ' active' : '');
@@ -472,7 +471,7 @@ function renderFilterPills() {
     const b = document.createElement('button');
     b.className = 'filter-pill' + (noteTypeFilter.has(ty.id) ? ' active' : '');
     b.style.setProperty('--pc', ty.color);
-    b.innerHTML = `${esc(ty.icon || '')} ${esc(ty.name)} (${count})`;
+    paint(b, ui`${ty.icon || ''} ${ty.name} (${count})`);
     b.onclick = () => { if (noteTypeFilter.has(ty.id)) noteTypeFilter.delete(ty.id); else noteTypeFilter.add(ty.id); renderNotes(); };
     host.appendChild(b);
   });
@@ -481,11 +480,11 @@ function renderNotesPanel() {
   if (noteCard && noteCard.parentNode !== document.body) document.body.append(noteCard);
   const host = $('#noteList');
   if (!host) return;
-  host.innerHTML = '';
+  host.replaceChildren();
   if (!novel) return;
   const notes = filteredNotes();
   if (!notes.length) {
-    host.innerHTML = `<div class="note-empty"><div class="ne-icon">${svg('message-square-text')}</div><p>${esc(t('notes.empty'))}</p></div>`;
+    paint(host, ui`<div class="note-empty"><div class="ne-icon">${svg('message-square-text')}</div><p>${t('notes.empty')}</p></div>`);
     return;
   }
   notes.forEach(nt => {
@@ -493,18 +492,17 @@ function renderNotesPanel() {
     const card = document.createElement('div');
     card.className = 'note-lcard' + (nt.resolved ? ' resolved' : '') + (nt.id === openNoteId ? ' current' : '');
     card.style.setProperty('--nc', ty.color);
-    card.innerHTML =
-      `<div class="nl-strip"></div>
+    paint(card, ui`<div class="nl-strip"></div>
        <div class="nl-main">
          <div class="nl-top">
-           <span class="nl-type">${esc(ty.icon || '')} ${esc(ty.name)}</span>
-           ${nt.positionLost ? `<span class="nl-warn" title="${escAttr(t('notes.positionInaccurate'))}">${svg('triangle-alert')}</span>` : ''}
-           ${nt.resolved ? '<span class="nl-check">✓</span>' : ''}
+           <span class="nl-type">${ty.icon || ''} ${ty.name}</span>
+           ${nt.positionLost ? ui`<span class="nl-warn" title="${t('notes.positionInaccurate')}">${svg('triangle-alert')}</span>` : ''}
+           ${nt.resolved ? ui`<span class="nl-check">✓</span>` : ''}
          </div>
-         <div class="nl-quote">“${esc((nt.selectedText || '').slice(0, 40))}${(nt.selectedText || '').length > 40 ? '…' : ''}”</div>
-         <div class="nl-body">${esc(nt.id === openNoteId || nt.content.length <= 80 ? nt.content : nt.content.slice(0, 80) + '…')}</div>
+         <div class="nl-quote">“${(nt.selectedText || '').slice(0, 40)}${(nt.selectedText || '').length > 40 ? '…' : ''}”</div>
+         <div class="nl-body">${nt.id === openNoteId || nt.content.length <= 80 ? nt.content : nt.content.slice(0, 80) + '…'}</div>
          <div class="nl-time">${fmtNoteDate(nt.createdAt)}</div>
-       </div>`;
+       </div>`);
     card.tabIndex = 0;
     card.onclick = e => { if (!e.composedPath().includes(noteCard)) openNoteCard(nt.id); };
     card.onkeydown = e => { if (e.target === card && e.key === 'Enter') openNoteCard(nt.id); };
@@ -551,22 +549,21 @@ function deleteCustomType(ty) {
 export function renderNoteTypeSettings() {
   const host = $('#noteTypeList');
   if (!host) return;
-  host.innerHTML = '';
-  if (!novel) { host.innerHTML = `<div class="empty-msg">${esc(t('notes.openNovel'))}</div>`; return; }
+  host.replaceChildren();
+  if (!novel) { paint(host, ui`<div class="empty-msg">${t('notes.openNovel')}</div>`); return; }
   getNoteTypes().forEach(ty => {
     const row = document.createElement('div');
     row.className = 'nt-row';
-    row.innerHTML =
-      `<input type="color" class="nt-color" value="${safeColor(ty.color, '#c9a96e')}" title="${escAttr(t('notes.color'))}">
-       <span class="nt-icon">${esc(ty.icon || '•')}</span>
-       <span class="nt-name">${esc(ty.name)}</span>
+    paint(row, ui`<input type="color" class="nt-color" value="${safeColor(ty.color, '#c9a96e')}" title="${t('notes.color')}">
+       <span class="nt-icon">${ty.icon || '•'}</span>
+       <span class="nt-name">${ty.name}</span>
        ${ty.isDefault
-        ? `<span class="nt-lock" title="${escAttr(t('notes.defaultTypeLock'))}">${svg('lock')}</span>`
-        : `<button class="nt-btn nt-edit" title="${escAttr(t('common.edit'))}">${svg('pencil')}</button><button class="nt-btn nt-del" title="${escAttr(t('common.delete'))}">${svg('trash-2')}</button>`}`;
-    row.querySelector('.nt-color').onchange = e => setNoteTypeColor(ty, e.target.value);
+        ? ui`<span class="nt-lock" title="${t('notes.defaultTypeLock')}">${svg('lock')}</span>`
+        : ui`<button class="nt-btn nt-edit" title="${t('common.edit')}">${svg('pencil')}</button><button class="nt-btn nt-del" title="${t('common.delete')}">${svg('trash-2')}</button>`}`);
+    $('.nt-color', row).onchange = e => setNoteTypeColor(ty, e.target.value);
     if (!ty.isDefault) {
-      row.querySelector('.nt-edit').onclick = () => showCustomTypeForm(ty, row);
-      row.querySelector('.nt-del').onclick = () => deleteCustomType(ty);
+      $('.nt-edit', row).onclick = () => showCustomTypeForm(ty, row);
+      $('.nt-del', row).onclick = () => deleteCustomType(ty);
     }
     host.appendChild(row);
   });
@@ -577,23 +574,22 @@ function showCustomTypeForm(existing, anchorRow) {
   const form = document.createElement('div');
   form.className = 'nt-form';
   const color = safeColor(existing ? existing.color : '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0'), '#c9a96e');
-  form.innerHTML =
-    `<input type="text" class="control ntf-name" placeholder="${escAttr(t('notes.typeNamePh'))}" value="${existing ? escAttr(existing.name) : ''}">
+  paint(form, ui`<input type="text" class="control ntf-name" placeholder="${t('notes.typeNamePh')}" value="${existing ? existing.name : ''}">
      <div class="ntf-row">
-       <input type="color" class="ntf-color" value="${color}" title="${escAttr(t('notes.color'))}">
-       <input type="text" class="control ntf-icon" maxlength="2" placeholder="${escAttr(t('notes.typeIconPh'))}" value="${existing ? escAttr(existing.icon || '') : ''}">
+       <input type="color" class="ntf-color" value="${color}" title="${t('notes.color')}">
+       <input type="text" class="control ntf-icon" maxlength="2" placeholder="${t('notes.typeIconPh')}" value="${existing ? existing.icon || '' : ''}">
      </div>
      <div class="ntf-actions">
-       <button class="tbtn subtle ntf-cancel">${esc(t('common.cancel'))}</button>
-       <button class="tbtn accent ntf-save">${esc(t('common.save'))}</button>
-     </div>`;
+       <button class="tbtn subtle ntf-cancel">${t('common.cancel')}</button>
+       <button class="tbtn accent ntf-save">${t('common.save')}</button>
+     </div>`);
   const cleanup = () => { renderNoteTypeSettings(); };
-  form.querySelector('.ntf-cancel').onclick = cleanup;
-  form.querySelector('.ntf-save').onclick = () => {
-    const name = form.querySelector('.ntf-name').value.trim();
+  $('.ntf-cancel', form).onclick = cleanup;
+  $('.ntf-save', form).onclick = () => {
+    const name = $('.ntf-name', form).value.trim();
     if (!name) { toast(t('notes.enterName')); return; }
-    const col = form.querySelector('.ntf-color').value;
-    const icon = form.querySelector('.ntf-icon').value.trim();
+    const col = $('.ntf-color', form).value;
+    const icon = $('.ntf-icon', form).value.trim();
     if (existing) {
       const ct = novel.settings.customNoteTypes.find(x => x.id === existing.id);
       if (ct) { ct.name = name; ct.color = col; ct.icon = icon; }
@@ -608,7 +604,7 @@ function showCustomTypeForm(existing, anchorRow) {
   };
   if (anchorRow && anchorRow.nextSibling) host.insertBefore(form, anchorRow.nextSibling);
   else host.appendChild(form);
-  form.querySelector('.ntf-name').focus();
+  $('.ntf-name', form).focus();
 }
 const btnAddNoteType = $('#btnAddNoteType');
 
@@ -704,8 +700,8 @@ export function init() {
      modals are excluded so the Delete confirmation does not close the card under it. */
   document.addEventListener('mousedown', e => {
     if (!openNoteId) return;
-    if (e.target.closest('#noteCard') || e.target.closest('.note-dot') ||
-        e.target.closest('.note-lcard') || e.target.closest('.modal-overlay')) return;
+    if ((e.target instanceof Element && e.target.closest('#noteCard')) || (e.target instanceof Element && e.target.closest('.note-dot')) ||
+        (e.target instanceof Element && e.target.closest('.note-lcard')) || (e.target instanceof Element && e.target.closest('.modal-overlay'))) return;
     closeNoteCard();
   });
   if (noteResolvedSel) noteResolvedSel.addEventListener('change', e => { noteResolvedFilter = e.target.value; renderNotes(); });

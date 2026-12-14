@@ -23,7 +23,7 @@ function lines(quote, range) {
     // formatBlock can also produce a bare quote with no inner paragraph.
     const parent = quote.contains(ancestor) ? ancestor : null;
     if (!row || parent !== container) {
-      row = { first: node, parent };
+      row = { first: node, parent, last: node, selected: false, break: null };
       container = parent;
       rows.push(row);
     }
@@ -108,7 +108,7 @@ export function removeSelectedQuotes(editor) {
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   let offset = 0;
   for (let n; (n = walker.nextNode());) {
-    const next = offset + n.length;
+    const next = offset + n.textContent.length;
     if (offset <= start && start < next) restored.setStart(n, start - offset);
     if (end <= next) {
       restored.setEnd(n, end - offset);
@@ -129,7 +129,7 @@ export function exitQuote(editor, event) {
   const selection = getSelection();
   if (!selection.rangeCount) return false;
   const range = selection.getRangeAt(0);
-  const parent = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  const parent = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
   let quote = parent.closest('blockquote');
   while (quote?.parentElement.closest('blockquote')) quote = quote.parentElement.closest('blockquote');
   if (!quote || !editor.contains(quote) || !quote.contains(range.endContainer)) return false;
@@ -140,7 +140,7 @@ export function exitQuote(editor, event) {
   const tail = range.extractContents();
   const paragraph = document.createElement('p');
   let first = tail.firstChild;
-  while (first?.matches?.('div,p,h1,h2,h3,h4,h5,h6,blockquote')) {
+  while (first instanceof Element && first.matches('div,p,h1,h2,h3,h4,h5,h6,blockquote')) {
     if (!first.childNodes.length) { first.remove(); break; }
     first = first.firstChild;
   }

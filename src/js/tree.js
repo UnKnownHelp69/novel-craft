@@ -1,9 +1,12 @@
+import { updateTreeTransfer, finishTreeTransfer, cancelTransfer, closePaneButton, syncGrid } from './grid.js';
+import { paint, ui } from './ui.js';
+import { syncSequence } from './sequence.js';
 /* The scene/chapter tree in the left panel. A chapter is a container of scenes. A scene is
    the writing unit that the editor edits; it carries content, per-scene metadata, and margin
    notes. */
 import { $, $$, chapterList, editor, mdEditor } from './dom.js';
-import { countWords, escAttr, uuid } from './lib/text.js';
-import { stripHtml } from './lib/html.js';
+import { countWords, uuid } from './lib/text.js';
+import { mountScene, stripHtml } from './lib/html.js';
 import { blankChapter, blankScene } from './lib/model.js';
 import {
   currentChapterId, currentSceneId, dirty, isLoadingContent, novel, setCurrentChapterId,
@@ -75,6 +78,7 @@ export function renumber() {
    pointer gesture still needs its row (between the two presses of a double-click on a chapter:
    see setChapterCollapsed). Also rewrites every `order` to match the array positions. */
 export function renderTree() {
+  syncSequence();
   chapterList.replaceChildren();
   if (!novel) return;
   renumber();
@@ -85,18 +89,17 @@ export function renderTree() {
     const chLi = document.createElement('li');
     chLi.className = 'tree-chapter' + (c.collapsed ? ' collapsed' : '') + (c.id === currentChapterId ? ' active' : '');
     chLi.dataset.chapterId = c.id;
-    chLi.innerHTML =
-      `<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
-         <button class="tc-caret" title="${escAttr(t('tree.expandCollapse'))}">${icon('chevron-down')}</button>
+    paint(chLi, ui`<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
+         <button class="tc-caret" title="${t('tree.expandCollapse')}">${icon('chevron-down')}</button>
          <span class="tc-num">${ci + 1}.</span>
          <span class="tc-title"></span>
          <span class="tc-words">${fmtNumber(c.wordCount)}</span>
-         <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">${icon('plus')}</button>
+         <button class="tc-add" title="${t('tree.addSceneToChapter')}">${icon('plus')}</button>
        </div>
-       <ul role="group" class="tc-scenes"></ul>`;
-    chLi.querySelector('.tc-row').dataset.chapterId = c.id;
-    chLi.querySelector('.tc-title').textContent = c.title;
-    const sceneUl = chLi.querySelector('.tc-scenes');
+       <ul role="group" class="tc-scenes"></ul>`);
+    $('.tc-row', chLi).dataset.chapterId = c.id;
+    $('.tc-title', chLi).textContent = c.title;
+    const sceneUl = $('.tc-scenes', chLi);
     (c.scenes || []).forEach(s => {
       const st = statusMeta(s.status);   // the colour is a constant, never file data, so safe unescaped below
       const li = document.createElement('li');
@@ -105,16 +108,16 @@ export function renderTree() {
       li.dataset.chapterId = c.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'treeitem');
-      li.setAttribute('aria-selected', s.id === currentSceneId);
-      li.innerHTML =
-        `<span class="ts-title"></span>
+      li.setAttribute('aria-selected', String(s.id === currentSceneId));
+      paint(li, ui`<span class="ts-title"></span>
          <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
-         <span class="ts-status" style="--sc:${st[2]}" title="${escAttr(t(st[1]))}"></span>`;
+         <span class="ts-status" style="--sc:${st[2]}" title="${t(st[1])}"></span>`);
       li.querySelector('.ts-title').textContent = s.title;
       sceneUl.appendChild(li);
     });
     chapterList.appendChild(chLi);
   });
+  syncGrid();
 }
 
 /* ---- selection / editor sync ---- */
@@ -146,9 +149,9 @@ export function loadSceneIntoEditor() {
   const wasLoading = isLoadingContent;   // restored, not cleared: refreshUI() holds the flag across its whole pass
   setLoadingContent(true);
   const s = currentScene();
-  if (!s) { editor.innerHTML = ''; mdEditor.value = ''; }
+  if (!s) { editor.replaceChildren(); mdEditor.value = ''; }
   else if (mdMode) mdEditor.value = sourceForScene(s);
-  else { editor.innerHTML = s.content || ''; reconcileNotes(s); }
+  else { mountScene(editor, s.content); reconcileNotes(s); }
   $('.editor-scroll').scrollTop = 0;
   mdEditor.scrollTop = 0;
   updateBreadcrumb();
@@ -346,7 +349,7 @@ export function setAllCollapsed(v) { if (!novel) return; novel.chapters.forEach(
 export function updateBreadcrumb() {
   const bc = $('#breadcrumb');
   if (!bc) return;
-  bc.innerHTML = '';
+  bc.replaceChildren();
   const c = currentChapter(), s = currentScene();
   if (!novel || !c) return;
   const sep = () => { const x = document.createElement('span'); x.className = 'bc-sep'; x.textContent = '›'; return x; };
@@ -363,19 +366,22 @@ export function updateBreadcrumb() {
   bc.appendChild(part(novel.title || t('model.untitledNovel'), 'bc-novel', () => { if (novel) nvTitle.dispatchEvent(new MouseEvent('dblclick')); }));
   bc.appendChild(sep());
   const label = t('model.chapterN', { n: novel.chapters.indexOf(c) + 1 });
+  const chapterLabel = document.createElement('span');
+  chapterLabel.className = 'chapter-label';
   if (c.title !== label) {
     const prefix = document.createElement('span');
     prefix.textContent = label + ' · ';
-    bc.append(prefix);
+    chapterLabel.append(prefix);
   }
-  bc.appendChild(part(c.title, 'bc-chapter', () => selectChapter(c.id)));
+  chapterLabel.append(part(c.title, 'bc-chapter', () => selectChapter(c.id)));
+  bc.append(chapterLabel, closePaneButton());
   if (s) { bc.appendChild(sep()); bc.appendChild(part(s.title, 'bc-scene', () => renameScene(s.id))); }
 }
 
 /* ---- scene metadata bar ---- */
 export function fillSelect(sel, opts, val) {
   if (!sel) return;
-  sel.innerHTML = '';
+  sel.replaceChildren();
   opts.forEach(([v, t]) => {
     const o = document.createElement('option');
     o.value = v; o.textContent = t;
@@ -416,7 +422,7 @@ export function updateSceneMeta() {
     const b = document.createElement('button');
     b.style.setProperty('--sc', color);
     b.textContent = t(key);
-    b.setAttribute('aria-pressed', id === statusMeta(s.status)[0]);
+    b.setAttribute('aria-pressed', String(id === statusMeta(s.status)[0]));
     b.onclick = () => {
       $('#metaStatus').value = id;
       $('#metaStatus').dispatchEvent(new Event('change'));
@@ -615,6 +621,7 @@ export function init() {
     e.preventDefault();
     clearTreeDrop();
     treeDrag.target = null;
+    if (updateTreeTransfer(treeDrag, e)) return;
     // Hit-testing is by Y only (the tree is one column). A scene drops before/after the scene row
     // under it, or at the end of a chapter whose header row is under it; a chapter drops
     // before/after another chapter's whole block (header and scenes).
@@ -639,7 +646,7 @@ export function init() {
       }
     }
   });
-  document.addEventListener('mouseup', () => {
+  document.addEventListener('mouseup', e => {
     const d = treeDrag;
     treeDrag = null;
     if (d) { clearTreeDrop(); d.el.classList.remove('dragging'); }
@@ -653,7 +660,7 @@ export function init() {
     }
     if (!d) return;
     if (!d.started) {                                   // under the drag threshold -> click
-      if (d.type === 'scene') { if (d.id !== currentSceneId) selectScene(d.id); }
+      if (d.type === 'scene') { if (d.id !== currentSceneId || $('#writingSurface').hidden) selectScene(d.id); }
       else {
         const c = findChapter(d.id);
         // remembers the state before this toggle, for a double-click to restore
@@ -661,10 +668,19 @@ export function init() {
       }
       return;
     }
-    if (!d.target) return;
+    if (finishTreeTransfer(d, e) || !d.target) return;
     if (d.type === 'scene') applySceneDrop(d.id, d.target);
     else applyChapterDrop(d.id, d.target);
   });
+  const cancelDrag = () => {
+    if (!treeDrag) return;
+    treeDrag.el.classList.remove('dragging');
+    treeDrag = chapterRename = null;
+    clearTreeDrop();
+    cancelTransfer();
+  };
+  window.addEventListener('blur', cancelDrag);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cancelDrag(); });
   /* "+" add-chapter button */
   $('#btnAddChapter').addEventListener('click', addChapter);
   bindSceneMeta();

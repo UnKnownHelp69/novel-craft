@@ -31,9 +31,9 @@ export function inlineMd(s) {
   s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   s = s.replace(/\*(.+?)\*/g, '<i>$1</i>');
   
-  s = s.replace(/\x01/g, '\\');
-  s = s.replace(/\x02/g, '*');
-  s = s.replace(/\x03/g, '#');
+  s = s.replaceAll('\x01', '\\');
+  s = s.replaceAll('\x02', '*');
+  s = s.replaceAll('\x03', '#');
   return s;
 }
 /* Rich blocks use Markdown's raw-HTML representation. Keep each on one source line,
@@ -58,8 +58,8 @@ export function htmlToMd(html) {
   const blocks = [];
   let paragraph;
   for (const node of [...root.childNodes]) {
-    if (TEXT_BLOCK_TAGS.has(node.nodeName) || /^(HR|PRE|CENTER)$/.test(node.nodeName)) {
-      blocks.push(node);
+    if (node.nodeType === 1 && (TEXT_BLOCK_TAGS.has(node.nodeName) || /^(HR|PRE|CENTER)$/.test(node.nodeName))) {
+      blocks.push(/** @type {Element} */ (node));
       paragraph = null;
     } else {
       if (!paragraph) {

@@ -22,7 +22,7 @@ export function copyPair(source) {
 
 export function validName(name) {
   return typeof name === 'string' && name.trim().length > 0 && name.length <= 40 &&
-    !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name);
+    !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name);
 }
 
 export function encodeTheme(name, family) {

@@ -1,6 +1,6 @@
 import { $ } from './dom.js';
 import { trimAutomaticHistory, checkpoint, hunks } from './lib/versions.js';
-import { parseInert, sanitizeSceneHTML, textFromNode } from './lib/html.js';
+import { mountScene, parseInert, sanitizeSceneHTML, textFromNode } from './lib/html.js';
 import { countWords, esc } from './lib/text.js';
 import { t, fmtDateTime } from './i18n/index.js';
 import { currentScene, saveCurrentScene } from './tree.js';
@@ -13,7 +13,7 @@ import { manuscript } from './studio.js';
 import { action, bookDialog, element } from './book-dialog.js';
 
 function blocks(html) {
-  return Array.from(parseInert(html).childNodes, node => node.outerHTML ?? esc(node.textContent));
+  return Array.from(parseInert(html).childNodes, node => node.nodeType === 1 ? /** @type {Element} */ (node).outerHTML : esc(node.textContent));
 }
 function openVersions() {
   const scene = currentScene();
@@ -77,7 +77,7 @@ function openVersions() {
       const area = element('div');
       area.append(element('h4', t(label), 'eyebrow'));
       const content = element('div', null, 'version-text');
-      content.innerHTML = sanitizeSceneHTML(parts.join(''));
+      mountScene(content, parts.join(''));
       area.append(content);
       return area;
     }

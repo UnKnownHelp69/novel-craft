@@ -15,7 +15,7 @@ function preview() {
   const box = element('div', null, 'theme-preview');
   box.setAttribute('aria-hidden', 'true');
   const top = element('div');
-  top.innerHTML = icon('feather');
+  top.replaceChildren(icon('feather'));
   top.append(element('b', 'NovelCraft'), element('span', t('studio.commands')), element('strong', t('ui.topbar.compile')));
   const side = element('div');
   side.append(element('small', t('studio.manuscript')), element('b', t('studio.chapter')), element('span', t('studio.scene')));

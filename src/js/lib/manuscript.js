@@ -104,7 +104,9 @@ export async function readManuscript(name, bytes) {
 
 export function splitManuscript(blocks, rule, offset = 0) {
   const chapters = [];
-  let chapter, scene, parts = [];
+  /** @type {ReturnType<typeof blankChapter>} */
+  let chapter;
+  let scene, parts = [];
   function startChapter(title) {
     chapter = blankChapter(offset + chapters.length);
     chapter.scenes = [];

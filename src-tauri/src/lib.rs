@@ -860,8 +860,14 @@ fn fit_window(window: &tauri::Window, on: bool) -> tauri::Result<()> {
             inner.height.saturating_sub(outer.height - h).max(1),
         ))?;
         window.set_position(tauri::PhysicalPosition::new(
-            pos.x.clamp(area.position.x, area.position.x + (area.size.width - w) as i32),
-            pos.y.clamp(area.position.y, area.position.y + (area.size.height - h) as i32),
+            pos.x.clamp(
+                area.position.x,
+                area.position.x + (area.size.width - w) as i32,
+            ),
+            pos.y.clamp(
+                area.position.y,
+                area.position.y + (area.size.height - h) as i32,
+            ),
         ))?;
     }
     Ok(())

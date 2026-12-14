@@ -1,9 +1,10 @@
+import { paint, ui } from './ui.js';
 import { savePng } from './png.js';
 import { palette } from './appearance.js';
 import { inspect } from './studio.js';
 /* Character relationship graph, drawn on a canvas. */
 import { $, $$ } from './dom.js';
-import { esc, escAttr, hashStr, uuid } from './lib/text.js';
+import { hashStr, uuid } from './lib/text.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { fillSelect } from './tree.js';
@@ -309,7 +310,7 @@ function initGraphEvents() {
     const m = graphMouse(e); const node = nodeAt(m.x, m.y);
     if (!node) return;
     e.preventDefault();
-    ctx.innerHTML = '';
+    ctx.replaceChildren();
     ctx.appendChild(ctxItem(t('graph.editCharacter'), () => openCharPanel(node)));
     ctx.appendChild(ctxItem(t('graph.addRelationship'), () => openRelPanel(null, node.id)));
     ctx.appendChild(ctxItem(t('graph.hideFromGraph'), () => { node.hiddenInGraph = true; markDirty(); drawGraph(); }));
@@ -333,31 +334,30 @@ function openRelPanel(rel, aId, bId) {
   const charOpts = novel.characters.map(c => [c.id, c.name || t('graph.unnamed')]);
   const dots = n => '●'.repeat(n) + '○'.repeat(10 - n);
   panel.classList.remove('hidden');
-  panel.innerHTML =
-    `<div class="gp-head">${esc(t(rel ? 'graph.editRelationship' : 'graph.addRelationship'))}<button class="gp-x" id="gpClose">✕</button></div>
-     <label class="field-label">${esc(t('graph.characterA'))}</label>
-     <select id="relA" class="control" ${rel ? 'disabled' : ''}></select>
-     <label class="field-label">${esc(t('graph.characterB'))}</label>
-     <select id="relB" class="control" ${rel ? 'disabled' : ''}></select>
-     <label class="field-label">${esc(t('graph.relType'))}</label>
+  paint(panel, ui`<div class="gp-head">${t(rel ? 'graph.editRelationship' : 'graph.addRelationship')}<button class="gp-x" id="gpClose">✕</button></div>
+     <label class="field-label">${t('graph.characterA')}</label>
+     <select id="relA" class="control" ?disabled=${!!rel}></select>
+     <label class="field-label">${t('graph.characterB')}</label>
+     <select id="relB" class="control" ?disabled=${!!rel}></select>
+     <label class="field-label">${t('graph.relType')}</label>
      <select id="relType" class="control"></select>
-     <label class="field-label">${esc(t('graph.subtype'))}</label>
-     <input type="text" id="relSubtype" class="control" placeholder="${escAttr(t('graph.subtypePlaceholder'))}" />
-     <label class="field-label">${esc(t('graph.description'))}</label>
+     <label class="field-label">${t('graph.subtype')}</label>
+     <input type="text" id="relSubtype" class="control" placeholder="${t('graph.subtypePlaceholder')}" />
+     <label class="field-label">${t('graph.description')}</label>
      <textarea id="relDesc" class="control" rows="2"></textarea>
-     <label class="field-label">${esc(t('graph.strength'))} <span id="relStrengthDots">${dots(strength)}</span></label>
+     <label class="field-label">${t('graph.strength')} <span id="relStrengthDots">${dots(strength)}</span></label>
      <input type="range" id="relStrength" class="slider" min="1" max="10" value="${strength}" />
-     <label class="field-label">${esc(t('graph.status'))}</label>
+     <label class="field-label">${t('graph.status')}</label>
      <select id="relStatus" class="control"></select>
-     <label class="field-label">${esc(t('graph.firstAppears'))}</label>
-     <input type="text" id="relStart" class="control" placeholder="${escAttr(t('graph.firstAppearsPlaceholder'))}" />
-     <label class="field-label">${esc(t('graph.notes'))}</label>
+     <label class="field-label">${t('graph.firstAppears')}</label>
+     <input type="text" id="relStart" class="control" placeholder="${t('graph.firstAppearsPlaceholder')}" />
+     <label class="field-label">${t('graph.notes')}</label>
      <textarea id="relNotes" class="control" rows="2"></textarea>
      <div class="gp-actions">
-       ${rel ? `<button class="tbtn nc-danger" id="relDelete">${esc(t('common.delete'))}</button>` : ''}
-       <button class="tbtn subtle" id="relCancel">${esc(t('common.cancel'))}</button>
-       <button class="tbtn accent" id="relSave">${esc(t('common.save'))}</button>
-     </div>`;
+       ${rel ? ui`<button class="tbtn nc-danger" id="relDelete">${t('common.delete')}</button>` : ''}
+       <button class="tbtn subtle" id="relCancel">${t('common.cancel')}</button>
+       <button class="tbtn accent" id="relSave">${t('common.save')}</button>
+     </div>`);
   fillSelect($('#relA'), charOpts, a ? a.id : (aId || (charOpts[0] && charOpts[0][0])));
   fillSelect($('#relB'), charOpts, b ? b.id : (bId || (charOpts[1] && charOpts[1][0])));
   fillSelect($('#relType'), REL_TYPES.map(r => [r[0], t(r[1])]), rel ? rel.type : 'friend');
@@ -419,22 +419,22 @@ export function openCharPanel(ch) {
   panel.classList.remove('hidden');
   const rels = (ch.relationships || []).map(r => {
     const tgt = novel.characters.find(c => c.id === r.targetCharacterId);
-    return `<li><span class="gp-reldot" style="background:${relColor(r.type)}"></span>${esc(r.subtype || relTypeName(r.type))} → ${esc(tgt ? (tgt.name || t('graph.unnamed')) : '?')}</li>`;
-  }).join('') || `<li class="gp-empty">${esc(t('graph.noRelationships'))}</li>`;
-  panel.innerHTML =
-    `<div class="gp-head">${esc(t('graph.character'))}<button class="gp-x" id="gpClose">✕</button></div>
-     <label class="field-label">${esc(t('graph.name'))}</label>
-     <input type="text" id="gcName" class="control" value="${escAttr(ch.name || '')}" />
-     <label class="field-label">${esc(t('graph.role'))}</label>
+    return ui`<li><span class="gp-reldot" style="background:${relColor(r.type)}"></span>${r.subtype || relTypeName(r.type)} → ${tgt ? (tgt.name || t('graph.unnamed')) : '?'}</li>`;
+  });
+  if (!rels.length) rels.push(ui`<li class="gp-empty">${t('graph.noRelationships')}</li>`);
+  paint(panel, ui`<div class="gp-head">${t('graph.character')}<button class="gp-x" id="gpClose">✕</button></div>
+     <label class="field-label">${t('graph.name')}</label>
+     <input type="text" id="gcName" class="control" value="${ch.name || ''}" />
+     <label class="field-label">${t('graph.role')}</label>
      <select id="gcRole" class="control"></select>
-     <label class="field-label">${esc(t('graph.nodeColour'))}</label>
+     <label class="field-label">${t('graph.nodeColour')}</label>
      <input type="color" id="gcColor" class="nt-color" value="${safeColor(ch.color, palette.accent)}" />
-     <div class="gp-rels"><div class="field-label">${esc(t('graph.relationships'))}</div><ul>${rels}</ul></div>
+     <div class="gp-rels"><div class="field-label">${t('graph.relationships')}</div><ul>${rels}</ul></div>
      <div class="gp-actions">
-       <button class="tbtn" id="gcAddRel">${esc(t('graph.addRelationship'))}</button>
-       <button class="tbtn subtle" id="gcProfile">${esc(t('graph.viewProfile'))}</button>
-       <button class="tbtn accent" id="gcSave">${esc(t('common.save'))}</button>
-     </div>`;
+       <button class="tbtn" id="gcAddRel">${t('graph.addRelationship')}</button>
+       <button class="tbtn subtle" id="gcProfile">${t('graph.viewProfile')}</button>
+       <button class="tbtn accent" id="gcSave">${t('common.save')}</button>
+     </div>`);
   fillSelect($('#gcRole'), [['main', t('graph.roleMain')], ['supporting', t('graph.roleSupporting')], ['minor', t('graph.roleMinor')]], ch.role || 'main');
   $('#gpClose').onclick = () => panel.classList.add('hidden');
   $('#gcColor').oninput = e => { ch.color = e.target.value; markDirty(); drawGraph(); };
@@ -528,7 +528,7 @@ function animateTo(targets) {
 
 export function renderLegend() {
   const body = $('#legendBody');
-  body.innerHTML = REL_TYPES.map(r => `<div class="lg-row"><span class="lg-line" style="background:${r[2]}"></span>${esc(t(r[1]))}</div>`).join('');
+  paint(body, REL_TYPES.map(r => ui`<div class="lg-row"><span class="lg-line" style="background:${r[2]}"></span>${t(r[1])}</div>`));
 }
 
 function exportGraphPng() {

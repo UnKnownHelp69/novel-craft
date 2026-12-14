@@ -1,4 +1,5 @@
 // Copied only into the isolated smoke build, after normal startup finishes.
+import { writingProbe } from './writing-probe.js';
 import { invoke } from './bridge.js';
 import { newNovel } from './lib/model.js';
 import { setCurrentNovel } from './novel-file.js';
@@ -34,6 +35,7 @@ try {
   check(editor.textContent === 'ПервыйВторой', 'Markdown round trip');
   const { bytes, missing } = await renderBookPdf([{ type: 'scene', html: '<p>Привет</p>' }], {});
   check(bytes.length > 1000 && !missing.size, 'Cyrillic PDF');
+  report.writing = writingProbe({ newNovel, setCurrentNovel, currentScene });
   report.passed = true;
 } catch (error) {
   report.error = String(error) + ' ' + error.stack;

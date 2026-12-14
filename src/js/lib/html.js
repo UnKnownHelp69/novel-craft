@@ -136,3 +136,13 @@ export function sanitizeSceneHTML(html) {
   sanitizeChildren(root);
   return root.innerHTML;
 }
+
+// Move cleaned nodes directly to the document. Serialising and reparsing the
+// result would give the HTML parser another chance to reinterpret the markup.
+export function mountScene(host, html) {
+  const root = parseInert(html);
+  sanitizeChildren(root);
+  const fragment = document.createDocumentFragment();
+  while (root.firstChild) fragment.append(root.firstChild);
+  host.replaceChildren(fragment);
+}

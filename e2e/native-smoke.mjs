@@ -19,6 +19,7 @@ if (!code.includes('startup().then(autoCheckForUpdates);')) throw Error('Startup
 await writeFile(main, code.replace('startup().then(autoCheckForUpdates);',
   "startup().then(() => import('./native-check.js'));"));
 await cp('e2e/native-check.js', join(root, 'ui/js/native-check.js'));
+await cp('e2e/writing-probe.mjs', join(root, 'ui/js/writing-probe.js'));
 const config = join(root, 'config.json');
 await writeFile(config, JSON.stringify({ identifier: id, build: { frontendDist: dir + '/ui' } }));
 execFileSync(process.execPath, ['node_modules/@tauri-apps/cli/tauri.js', 'build', '--no-bundle', '--config', config],

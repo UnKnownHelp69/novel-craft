@@ -2,7 +2,7 @@ import { goalMetrics, inUnit } from './lib/volume.js';
 import { loadPrefs, savePrefs } from './settings.js';
 import { renderProgress } from './statistics.js';
 import { scheduleNotesRender } from './notes.js';
-import { $, $$, editor, mdEditor } from './dom.js';
+import { $, editor, mdEditor } from './dom.js';
 import { stripHtml } from './lib/html.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
@@ -27,7 +27,7 @@ export function updateCounters() {
   $('#statTotalWords').textContent = $('#detailTotal').textContent = fmtNumber(total);
   $('#statChars').textContent = chars;
   $('#statCharsNs').textContent = Array.from(txt.replace(/\s/g, '')).length;
-  const metrics = novel ? goalMetrics(novel, total) : { count: 0, goal: 80000 };
+  const metrics = novel ? goalMetrics(novel, total) : { count: 0, goal: 80000, unit: 'words' };
   if (novel) renderProgress(metrics);
   const pct = Math.min(100, Math.round((metrics.count / metrics.goal) * 100));
   $('#progressBar').style.width = pct + '%';
@@ -46,7 +46,7 @@ export function setFocus(on) {
   exit.classList.toggle('hidden', !on);
   exit.classList.remove('peek');
   if (on && !corkboardOpen) (mdMode ? mdEditor : editor).focus();
-  else if (on && document.activeElement && document.activeElement.closest('#topbar, #leftPanel, #rightPanel')) document.activeElement.blur();
+  else if (on && document.activeElement instanceof HTMLElement && document.activeElement.closest('#topbar, #leftPanel, #rightPanel')) document.activeElement.blur();
 }
 
 // The saved width is a preference. Flexbox can still shrink either panel

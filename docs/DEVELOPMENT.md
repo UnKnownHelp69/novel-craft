@@ -8,6 +8,20 @@ Architecture notes and the invariants contributors must not break are in
 NovelCraft is a desktop app built with **Tauri v2** (Rust backend) and plain HTML/CSS/JS in
 native ES modules. Postinstall bundles offline vendor modules with esbuild. One `.novel` file holds one novel.
 
+## Checking a change
+
+After `npm ci`, run `npm run check` and `npm test`. ESLint covers the frontend, scripts and tests.
+TypeScript checks JavaScript in `src/js` and the PDF worker without emitting code.
+The vendor declarations in `types/vendor` describe the offline bundles. Keep those exports in sync
+with `scripts/bundle.mjs`. For Rust, run `cargo fmt --all --check` and
+`cargo clippy --locked --all-targets -- -D warnings` in `src-tauri`.
+
+For UI changes, use DOM properties for plain text and static `ui` templates for lists and controls.
+The renderer binds values as text or attributes. Only template objects made by the renderer may
+supply nested markup. Keep event handlers in JavaScript and validate URL and style values before
+binding. The editor parses rich text separately through the scene allowlist. Run `npm run test:e2e`
+to check both rendering with the desktop CSP and handling of untrusted project data without it.
+
 ## Where data lives
 
 The desktop app keeps everything outside the `.novel` file in two per-user directories named
@@ -245,14 +259,34 @@ check the summary for skipped tests. The two native file-dialog tests additional
 `NOVELCRAFT_BIN` points the suite at another binary. It runs the app with temporary
 `XDG_CONFIG_HOME`/`XDG_DATA_HOME`, so your own recent files and backups are not touched.
 
-**CI** ([`ci.yml`](../.github/workflows/ci.yml)) runs on every pull request to `main`: syntax check,
-`npm test`, `npm run test:e2e` and `cargo check` first (the required *Quick check* job), then
+**CI** ([`ci.yml`](../.github/workflows/ci.yml)) runs on every pull request to `main`. It runs `npm run check`,
+`npm test`, `npm run test:e2e`, rustfmt and Clippy first (the required *Quick check* job), then
 `cargo test` plus the desktop suite, and a release build on all three platforms. On Windows and macOS,
 `node e2e/native-smoke.mjs` then runs a separate build in WebView2 or WKWebView.
 The test-only entry point exercises partial selection, formatting, Markdown, PDF
 and IPC. It reports through a unique app identifier. The test binary replaces
 the bare release executable on the runner after previews are archived. Run this
 in disposable checkouts and rebuild normally before distributing executables.
+
+### Checking writing behavior
+
+The shared `e2e/writing-probe.mjs` loads 150 scenes of 1,000 words, checks spellcheck settings,
+simulates composition and a spelling replacement, and exercises automatic dashes and Russian quotes.
+It reports load time and median and 95th percentile latency for 31 edits including synchronous layout.
+A p95 of 150 ms or more fails the test. This is a regression budget on CI hardware. It excludes
+keyboard latency, paint, disk writes and the cost of images or a populated version history.
+The Chromium suite also drives an IME session through the browser input protocol.
+
+Before a release, check the following on each supported OS. Record OS, WebView version, input
+method and installed dictionaries alongside results. Synthetic events cannot verify these services.
+
+1. With a Japanese IME, enter 日本 inside a quotation. Confirm with Enter, then start a new
+   candidate and cancel it with Escape. Check for duplicate text, lost formatting or a closed panel.
+2. Select Russian as the book language, enable the OS spellchecker and use an installed Russian
+   dictionary. Correct a typo through the system menu if available. Undo, redo, save and reopen.
+   Record unavailable dictionary or WebView support separately.
+3. Enable smart typing, type two hyphens and quotes, then switch to Markdown and repeat.
+   Check that Markdown keeps the literal input.
 
 ## Releasing
 

@@ -24,7 +24,7 @@ export function bookDialog(id, title) {
   const close = () => dialog.close();
   const x = action(id + 'Close', 'common.close', close, 'icon-btn');
   x.setAttribute('aria-label', x.textContent);
-  x.innerHTML = icon('x');
+  x.replaceChildren(icon('x'));
   header.append(h, x);
   footer.append(action(id + 'Cancel', 'common.cancel', close));
   dialog.append(header, body, footer);

@@ -1,6 +1,7 @@
+import { paint, ui } from './ui.js';
 /* Characters, locations and races: the lists in the left panel and their inline editors. */
 import { $ } from './dom.js';
-import { esc, uuid } from './lib/text.js';
+import { uuid } from './lib/text.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { updateSceneMeta } from './tree.js';
@@ -59,14 +60,14 @@ export const ENTITY_DEFS = {
 export function renderEntities(kind) {
   const def = ENTITY_DEFS[kind];
   const host = $(def.listEl);
-  host.innerHTML = '';
+  host.replaceChildren();
   if (!novel) return;
   novel[kind].forEach(item => {
     const wrap = document.createElement('div');
     wrap.className = 'entity';
     const head = document.createElement('button');
     head.className = 'entity-head';
-    head.innerHTML = `<span class="ename">${esc(item.name || t('entities.unnamed'))}</span><span class="erole">${esc(def.subtitle(item))}</span>`;
+    paint(head, ui`<span class="ename">${item.name || t('entities.unnamed')}</span><span class="erole">${def.subtitle(item)}</span>`);
     head.addEventListener('click', () => wrap.classList.toggle('open'));
     const body = document.createElement('div');
     body.className = 'entity-body';

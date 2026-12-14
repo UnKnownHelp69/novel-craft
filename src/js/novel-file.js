@@ -51,6 +51,7 @@ export function flushNovel() { if (novel) saveCurrentScene(); }   // editor -> c
    isLoadingContent is held for the whole pass, so nothing it fills in marks the novel dirty. */
 export function refreshUI(sceneId = null) {
   const has = !!novel;
+  if (!has) document.dispatchEvent(new Event('bookchange'));
   document.body.classList.toggle('no-novel', !has);
   setLoadingContent(true);
   editor.setAttribute('contenteditable', has ? 'true' : 'false');
@@ -125,6 +126,17 @@ function migrateNovel(d) {
   n.title = nameText(d.title, 'Untitled Novel');
   n.settings = { ...base.settings, ...(d.settings || {}) };
   const prefs = n.settings;
+  if ('materials' in prefs) {
+    const ids = new Set();
+    prefs.materials = (Array.isArray(prefs.materials) ? prefs.materials : []).filter(item => {
+      if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+          typeof item.name !== 'string' || typeof item.data !== 'string') return false;
+      ids.add(item.id);
+      if (item.type === 'md') return true;
+      if (item.type === 'pdf') return item.data.startsWith('data:application/pdf;base64,');
+      return item.type === 'image' && /^data:image\/(png|jpeg|gif|webp|avif);base64,/.test(item.data);
+    });
+  }
   if (!Number.isSafeInteger(prefs.wordGoal) || prefs.wordGoal <= 0) prefs.wordGoal = 80000;
   if (typeof prefs.language !== 'string') prefs.language = null;
   if (!['words', 'chars', 'sheets'].includes(prefs.goalUnit)) delete prefs.goalUnit;
@@ -307,13 +319,14 @@ function sanitizeNovelHTML(n) {
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   // An OS file-open event can arrive while a view still refers to the previous book.
-  for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) dialog.close();
+  for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) if (dialog instanceof HTMLDialogElement) dialog.close();
   if (novel && dirty) clearBackup();
   hideCtx();
   if (corkboardOpen) closeCorkboard();
   if (graphOpen) closeGraph();
   if (mapOpen) closeMap();
   beginBrowserBook();
+  document.dispatchEvent(new Event('bookchange'));
   setNovel(loaded);
   setCurrentFilePath(path || null, revision);
   // Compile state belongs to the previous novel (its order, title, author); openCompile()
@@ -340,6 +353,7 @@ async function handleLibraryFile(data, path, revision) {
   
   setCurrentNovel(active, null);   // open as unsaved so we don't silently overwrite the library file
   
+  const session = historySession;
   confirmModal(t('file.libraryTitle'), t('file.libraryBody', { n: novels.length }),
     async () => {
       for (const n of novels) {
@@ -350,7 +364,7 @@ async function handleLibraryFile(data, path, revision) {
             try {
               const revision = await invoke('save_novel', { path: p, content });
               await addRecent(p); 
-              if (n === active && novel?.id === active.id && !currentFilePath) {
+              if (n === active && novel && historySession === session && !currentFilePath) {
                 setCurrentFilePath(p, revision);
                 await invoke('set_last_file', { path: p });
                 updateFilePathIndicator();
@@ -497,7 +511,7 @@ export async function renderRecentMenu() {
   const menu = $('#recentMenu');
   const list = await getRecent();
   await renderLibrary(list);
-  menu.innerHTML = '';
+  menu.replaceChildren();
   if (!list.length) {
     const b = document.createElement('button');
     b.className = 'rm-empty';
@@ -508,7 +522,7 @@ export async function renderRecentMenu() {
   }
   list.slice(0, 5).forEach(p => {
     const b = document.createElement('button');
-    b.innerHTML = icon('book-text');
+    b.replaceChildren(icon('book-text'));
     b.append(baseName(p));
     b.title = p;
     b.addEventListener('click', () => {

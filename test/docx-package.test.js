@@ -18,8 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { readZip } from './helpers/zip-reader.js';
 import {
-  buildDocxBodyXml, buildDocxDocumentXml, buildDocxContentTypesXml, buildDocxRelsXml,
-  docxP, docxPageBreak
+  buildDocxBodyXml, buildDocxDocumentXml, buildDocxContentTypesXml, buildDocxRelsXml
 } from '../src/js/lib/docx.js';
 import { buildFlow, compTocEntries, sepText } from '../src/js/lib/compile-flow.js';
 import { makeZip } from '../src/js/lib/zip.js';

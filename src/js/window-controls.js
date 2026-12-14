@@ -26,7 +26,7 @@ export async function refreshMaxIcon() {
   if (!btn) return;
   let max = false;
   if (hasTauri) { try { max = await invoke('is_maximized'); } catch (error) { console.warn(error); } }
-  btn.innerHTML = max ? '&#10064;' : '&#9723;';   // ❐ restore  /  ◻ maximize
+  btn.textContent = max ? '❐' : '□';   // ❐ restore  /  □ maximize
   btn.title = max ? t('window.restore') : t('window.maximize');
 }
 

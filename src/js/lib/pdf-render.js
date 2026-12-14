@@ -32,7 +32,7 @@ export async function renderPdf(flow, settings, blocks, loadFont) {
   const margin = ({ narrow: 42, normal: 64, wide: 90 })[settings.margins] || 64;
   const fontSize = settings.fontSize || 12;
   const layout = createPdfLayout({
-    pageW, pageH, margin, fontSize, lineHeight: fontSize * (settings.lineSpacing || 1.5),
+    pageH, margin, fontSize, lineHeight: fontSize * (settings.lineSpacing || 1.5),
     usableWidth: pageW - margin * 2, measure, fonts
   });
   buildPdfPages(flow, settings, layout, blocks);

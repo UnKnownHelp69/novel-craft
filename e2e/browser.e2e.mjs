@@ -6,6 +6,7 @@
  * same Content-Security-Policy as the desktop build (read from tauri.conf.json).
  */
 import test from 'node:test';
+import { writingProbe } from './writing-probe.mjs';
 import assert from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { launchChromium, serveApp, writeTempNovel, openNovel, craftedNovel, exposeApp, APP_MODULES } from './support.mjs';
@@ -35,6 +36,23 @@ const plainNovel = (content, extra = {}) => ({
   chapters: [{ id: 'c1', title: 'Глава 1', scenes: [{ id: 's1', title: 'Сцена 1', content, notes: [] }] }],
   characters: [{ id: 'a', name: 'Анна' }, { id: 'b', name: 'Борис' }], locations: [{ id: 'l', name: 'Город' }], races: [],
   ...extra
+});
+
+test('UI binds plain data even if a nested JSON value resembles a template', async () => {
+  const { page, close } = await appPage();
+  try {
+    const result = await page.evaluate(async () => {
+      const { paint, ui } = await import('./js/ui.js');
+      const host = document.createElement('div');
+      const label = '"><i>Chapter & 1</i>';
+      const fake = { _$litType$: 1, strings: ['<b>data</b>'], values: [] };
+      paint(host, ui`<span title=${label}>${label}${[fake, ui`<em>ok</em>`]}</span>`);
+      return host.children.length === 1 && host.firstElementChild.title === label &&
+        host.textContent === label + JSON.stringify(fake) + 'ok' &&
+        host.querySelectorAll('*').length === 2 && !!host.querySelector('em');
+    });
+    assert.ok(result);
+  } finally { await close(); }
 });
 
 test('a crafted .novel cannot run script anywhere its data is rendered', async () => {
@@ -250,6 +268,34 @@ test('word counts ignore a hyphen typed as a dash', async () => {
   } finally { await close(); }
 });
 
+test('composition, spellcheck and corrections in a 150k-word novel', async t => {
+  const { page, errors, close } = await appPage({ csp: true });
+  try {
+    t.diagnostic(JSON.stringify(await page.evaluate(writingProbe)));
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('Chromium commits an IME candidate exactly once and resumes smart typing', async () => {
+  const { page, errors, close } = await appPage({ csp: true });
+  try {
+    await page.evaluate(() => {
+      app.setCurrentNovel(app.newNovel('IME'), null);
+      document.getElementById('editor').focus();
+    });
+    const cdp = await page.context().newCDPSession(page);
+    for (const text of ['に', '日本']) {
+      await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+      assert.equal(await page.locator('#editor').textContent(), text);
+    }
+    await cdp.send('Input.insertText', { text: '日本' });
+    await page.keyboard.type('--');
+    assert.equal(await page.locator('#editor').textContent(), '日本—');
+    assert.match(await page.evaluate(() => app.currentScene().content), /日本—/);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('typing stays responsive in a 30,000-word scene', async () => {
   const { page, close } = await appPage();
   try {
@@ -327,6 +373,32 @@ test('the app runs under the desktop CSP without violations', async () => {
 });
 
 const [windowConfig] = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url))).app.windows;
+test('long project titles leave the toolbar usable at minimum desktop size', async () => {
+  const { page, close } = await appPage({ csp: true });
+  try {
+    await page.setViewportSize({ width: windowConfig.minWidth, height: windowConfig.minHeight });
+    const results = await page.evaluate(async () => {
+      const language = document.getElementById('uiLanguage');
+      language.value = 'ru';
+      language.dispatchEvent(new Event('change'));
+      document.getElementById('winControls').style.display = 'flex';
+      const title = 'Рассказы о прошлом и будущем, где мы мечтаем до рассвета и ждём письма';
+      app.setCurrentNovel(app.newNovel(title), '/novels/' + title + '.novel');
+      document.documentElement.dataset.density = 'roomy';
+      await document.fonts.ready;
+      const button = document.getElementById('btnCompile');
+      const rect = id => document.getElementById(id).getBoundingClientRect();
+      return [
+        rect('commandButton').right <= rect('btnCompile').left,
+        rect('btnCompile').right <= rect('winControls').left,
+        rect('winControls').right <= innerWidth,
+        button.clientWidth > 0 && button.scrollWidth <= button.clientWidth + 1
+      ];
+    });
+    assert.deepEqual(results, [true, true, true, true]);
+  } finally { await close(); }
+});
+
 for (const width of [windowConfig.minWidth, Math.floor(1366 / 1.25)])
 for (const lang of ['en', 'ru']) test(`at ${width}px the save indicator stays visible (${lang})`, async () => {
   const { page, close } = await appPage();
@@ -544,15 +616,15 @@ test('a delayed save keeps newer recovery data and cannot switch another novel�
       app.setCurrentNovel({ title: 'First' }, '/first.novel');
       window.saving = app.doSave();
     });
-    await page.waitForFunction(() => writes.length === 1);
+    await page.waitForFunction(() => window.writes.length === 1);
     await page.locator('#editor').fill('newer');
-    assert.equal(await page.evaluate(() => { writes.shift()(); return window.saving; }), false);
-    assert.match(await page.evaluate(() => recovery.at(-1).novel.chapters[0].scenes[0].content), /newer/);
+    assert.equal(await page.evaluate(() => { window.writes.shift()(); return window.saving; }), false);
+    assert.match(await page.evaluate(() => window.recovery.at(-1).novel.chapters[0].scenes[0].content), /newer/);
     await page.evaluate(() => { window.saving = app.doSave(); });
-    await page.waitForFunction(() => writes.length === 1);
+    await page.waitForFunction(() => window.writes.length === 1);
     await page.evaluate(() => {
       app.setCurrentNovel({ title: 'Second' }, '/second.novel');
-      writes.shift()();
+      window.writes.shift()();
       return window.saving;
     });
     assert.equal(await page.evaluate(() => app.currentFilePath), '/second.novel');
@@ -568,9 +640,9 @@ function delayedFilePage() {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(cmd, args) {
-        if (cmd === 'read_novel') return new Promise(resolve => reads[args.path] = content => resolve({ content, revision: 'original' }));
-        if (cmd === 'read_backup') return new Promise(resolve => reads[args.path] = resolve);
-        if (cmd === 'save_novel') return new Promise((resolve, reject) => writes.push({ content: args.content, resolve, reject }));
+        if (cmd === 'read_novel') return new Promise(resolve => window.reads[args.path] = content => resolve({ content, revision: 'original' }));
+        if (cmd === 'read_backup') return new Promise(resolve => window.reads[args.path] = resolve);
+        if (cmd === 'save_novel') return new Promise((resolve, reject) => window.writes.push({ content: args.content, resolve, reject }));
         if (cmd === 'list_backups') return [{ name: 'copy', created: 1, size: 40 }];
         if (cmd === 'autosave') window.recovery = JSON.parse(args.content).novel;
         if (cmd === 'clear_autosave') window.recovery = null;
@@ -586,10 +658,10 @@ test('undo during an autosave keeps the editor dirty until redo returns to the w
     await page.evaluate(n => app.setCurrentNovel(n, '/a.novel'), plainNovel('Initial'));
     await page.fill('#editor', 'Saved edit');
     await page.evaluate(() => { window.saving = app.doSave(false, true); });
-    await page.waitForFunction(() => writes.length === 1);
+    await page.waitForFunction(() => window.writes.length === 1);
     await page.keyboard.press('Control+z');
     assert.equal(await page.evaluate(() => app.dirty), true, 'do not close without asking while a write is pending');
-    await page.evaluate(() => { writes[0].resolve(); return saving; });
+    await page.evaluate(() => { window.writes[0].resolve(); return window.saving; });
     assert.equal(await page.textContent('#editor'), 'Initial');
     assert.equal(await page.evaluate(() => app.dirty), true);
     assert.equal(await page.evaluate(() => window.recovery.chapters[0].scenes[0].content), 'Initial');
@@ -609,12 +681,12 @@ test('only the latest request may open a book, and cannot discard edits made whi
       window.first = app.loadFromPath('/first');
       window.second = app.loadFromPath('/second');
     });
-    await page.evaluate(() => { reads['/second']('{"title":"Second"}'); return second; });
-    await page.evaluate(() => { reads['/first']('{"title":"First"}'); return first; });
+    await page.evaluate(() => { window.reads['/second']('{"title":"Second"}'); return window.second; });
+    await page.evaluate(() => { window.reads['/first']('{"title":"First"}'); return window.first; });
     assert.equal(await page.evaluate(() => app.novel.title), 'Second');
     await page.evaluate(() => { window.third = app.loadFromPath('/third'); });
     await page.fill('#editor', 'Just typed');
-    await page.evaluate(() => { reads['/third']('{"title":"Third"}'); return third; });
+    await page.evaluate(() => { window.reads['/third']('{"title":"Third"}'); return window.third; });
     assert.equal(await page.textContent('#editor'), 'Just typed');
     assert.equal(await page.evaluate(() => app.currentFilePath), '/second');
     assert.equal(await page.evaluate(() => app.dirty), true);
@@ -628,7 +700,7 @@ test('an unfinished backup restore cannot take over a different book', async () 
     await page.click('#backupList button');
     await page.evaluate(n => {
       app.setCurrentNovel({ title: 'Second' }, '/b');
-      reads['/a'](JSON.stringify(n));
+      window.reads['/a'](JSON.stringify(n));
     }, plainNovel('backup'));
     assert.equal(await page.evaluate(() => app.currentFilePath), '/b');
     assert.equal(await page.evaluate(() => app.novel.title), 'Second');
@@ -656,9 +728,9 @@ test('failed save after undo retains the previous disk baseline', async () => {
     await page.evaluate(n => app.setCurrentNovel(n, '/a.novel'), plainNovel('Old'));
     await page.fill('#editor', 'New');
     await page.evaluate(() => { window.saving = app.doSave(); });
-    await page.waitForFunction(() => writes.length === 1);
+    await page.waitForFunction(() => window.writes.length === 1);
     await page.keyboard.press('Control+z');
-    await page.evaluate(() => { writes[0].reject('disk full'); return saving; });
+    await page.evaluate(() => { window.writes[0].reject('disk full'); return window.saving; });
     assert.equal(await page.textContent('#editor'), 'Old');
     assert.equal(await page.evaluate(() => app.dirty), false);
     await page.keyboard.press('Control+y');

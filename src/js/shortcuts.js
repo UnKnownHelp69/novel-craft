@@ -4,7 +4,7 @@ import { navigateScene } from './studio.js';
 /* Global keyboard shortcuts. */
 import { handlesHistory, stepHistory } from './history.js';
 import { $ } from './dom.js';
-import { updateToolbarState } from './editor.js';
+import { composingInput, updateToolbarState } from './editor.js';
 import { focusMode, setFocus } from './panels.js';
 import { doOpen, doSave } from './save.js';
 import {
@@ -45,7 +45,7 @@ export function init() {
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
     const key = shortcutKey(e);
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || composingInput(e)) return;
     if (mod && !e.shiftKey && !e.altKey && !$('.modal-overlay:not(.hidden)') && !graphOpen && !mapOpen && !compOpen) {
       if (key === 'k') { e.preventDefault(); openPalette(); return; }
       if (key === 'n') { e.preventDefault(); $('#esNew').click(); return; }

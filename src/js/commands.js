@@ -22,6 +22,7 @@ let finding = false, shortcuts = false, active = 0;
 const click = id => () => $('#' + id).click();
 
 function actions() {
+  /** @type {[string, string, (() => void)?][]} */
   const items = [
     ['ui.tree.newNovel', 'Ctrl N', click('esNew')],
     ['ui.tree.openNovel', 'Ctrl O', click('esOpen')],
@@ -37,6 +38,9 @@ function actions() {
     ['timeline.title', '', click('navTimeline')],
     ['analysis.title', '', click('navAnalysis')],
     ['reader.title', '', click('navReader')],
+    ['desk.sequence', '', click('sequenceButton')],
+    ['desk.reference', '', click('referenceButton')],
+    ['desk.material', '', click('navMaterials')],
     ['type.title', '', click('fixTypography')],
     ['ui.topbar.compile', '', click('btnCompile')],
     ['studio.manuscript', '', () => { manuscript(); $('#corkBack').click(); }],
@@ -153,7 +157,7 @@ function render() {
     if (!hit && !name.toLocaleLowerCase().includes(term)) return;
     if (results.childElementCount >= 100) return;
     const b = document.createElement('button');
-    b.innerHTML = icon(glyph) + '<span></span><kbd></kbd>';
+    b.replaceChildren(icon(glyph), document.createElement('span'), document.createElement('kbd'));
     $('span', b).textContent = name;
     $('kbd', b).textContent = key;
     b.disabled = shortcuts;
@@ -165,7 +169,7 @@ function render() {
       const prefs = loadPrefs();
       prefs.commands = [label, ...(prefs.commands || []).filter(k => k !== label)].slice(0, 6);
       savePrefs(prefs);
-      action();
+      action?.();
     });
   }
   if (novel && !finding && !shortcuts) {

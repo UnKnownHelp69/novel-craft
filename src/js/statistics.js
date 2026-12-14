@@ -84,11 +84,11 @@ export function init() {
     for (let i = 1; i <= 7; i++) {
       const b = document.createElement('button');
       b.textContent = fmtDate(new Date(2024, 0, i), { weekday: 'short' });
-      b.setAttribute('aria-pressed', !!settings.daysOff?.includes(i % 7));
+      b.setAttribute('aria-pressed', String(!!settings.daysOff?.includes(i % 7)));
       b.onclick = () => {
         const off = new Set(novel.settings.daysOff);
         if (!off.delete(i % 7)) off.add(i % 7);
-        b.setAttribute('aria-pressed', off.has(i % 7));
+        b.setAttribute('aria-pressed', String(off.has(i % 7)));
         novel.settings.daysOff = [...off];
         markDirty();
         updateCounters();

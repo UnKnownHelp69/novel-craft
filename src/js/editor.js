@@ -7,7 +7,7 @@ import { recordWords } from './lib/progress.js';
 import { finishTyping, recordHistory, rememberCaret } from './history.js';
 import { $, chapterList, editor, mdEditor } from './dom.js';
 import { countWords, escAttr } from './lib/text.js';
-import { parseInert, sanitizeSceneHTML, stripHtml, textFromNode, TEXT_BLOCK_TAGS } from './lib/html.js';
+import { mountScene, parseInert, sanitizeSceneHTML, stripHtml, textFromNode, TEXT_BLOCK_TAGS } from './lib/html.js';
 import { nowISO } from './lib/model.js';
 import { isLoadingContent, novel, setLoadingContent } from './state.js';
 import { markDirty, normalizeHTML, savedContent, savedMd } from './dirty.js';
@@ -66,7 +66,7 @@ export function updateToolbarState() {
   if (mdMode) return;
   // paragraph style from current block
   const anchor = getSelection().anchorNode;
-  const element = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+  const element = anchor instanceof Element ? anchor : anchor?.parentElement;
   $('#fmtBold').classList.toggle('active', !!element?.closest?.('b,strong'));
   $('#fmtItalic').classList.toggle('active', !!element?.closest?.('i,em'));
   const quoted = !!element?.closest?.('blockquote');
@@ -80,8 +80,8 @@ export function updateToolbarState() {
 function currentBlockTag() {
   const s = window.getSelection();
   if (!s.rangeCount) return 'P';
-  let n = s.getRangeAt(0).startContainer;
-  n = n.nodeType === 3 ? n.parentElement : n;
+  const node = s.getRangeAt(0).startContainer;
+  let n = node instanceof Element ? node : node.parentElement;
   while (n && n !== editor) {
     if (/^(H1|H2|H3|P)$/.test(n.tagName)) return n.tagName;
     n = n.parentElement;
@@ -94,6 +94,7 @@ export function toggleMarkdownMode() {
   finishTyping();
   setLoadingContent(true);   // switching views is not an edit
   if (!mdMode) {
+    document.dispatchEvent(new Event('singleeditor'));
     // visual -> markdown
     s.content = editor.innerHTML;
     mdEditor.value = sourceForScene(s);
@@ -108,7 +109,7 @@ export function toggleMarkdownMode() {
       s.content = sceneSourceToHtml(mdEditor.value);
     }
     s.markdownContent = mdEditor.value;
-    editor.innerHTML = s.content || '';
+    mountScene(editor, s.content);
     mdEditor.classList.add('hidden');
     editor.classList.remove('hidden');
     $('#btnMarkdownMode').classList.remove('active');
@@ -137,7 +138,7 @@ function updateTypewriter() {
   const caret = document.createRange();
   caret.setStart(sel.focusNode, sel.focusOffset);
   caret.collapse(true);
-  const element = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
+  const element = sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode.parentElement;
   const block = element.closest('p,li,blockquote,pre,h1,h2,h3,h4,h5,h6,div');
   if (CSS.highlights && block && editor.contains(block)) {
     const before = document.createRange(), after = document.createRange();
@@ -172,7 +173,7 @@ export function applyFontSize(px) {
   if (novel) novel.settings.fontSize = px;
 }
 export function applyDocFont(font) {
-  document.documentElement.style.setProperty('--doc-font', font);
+  document.documentElement.style.setProperty('--doc-font', font === 'Georgia, serif' ? 'Georgia, Lora, serif' : font);
   $('#docFontSelect').value = font;
   if (novel) novel.settings.defaultFont = font;
 }
@@ -193,6 +194,13 @@ function placeToolbar() {
   bar.style.left = Math.max(6, Math.min(innerWidth - bar.offsetWidth - 6, box.left + (box.width - bar.offsetWidth) / 2)) + 'px';
 }
 
+// Some WebViews clear isComposing on the key that confirms a candidate.
+// Keep the session local to its field and release it even on a lost focus.
+const composing = new WeakSet();
+export function composingInput(event) {
+  return event.isComposing || event.keyCode === 229 || composing.has(event.target);
+}
+
 export function init() {
   $('#formatBar').onmousedown = e => { if (!e.target.closest('select')) e.preventDefault(); };
   $('#fmtNote').onclick = () => openAddNote();
@@ -202,6 +210,9 @@ export function init() {
   $('.editor-scroll').addEventListener('scroll', placeToolbar);
   window.addEventListener('resize', placeToolbar);
   for (const field of [editor, mdEditor]) {
+    field.addEventListener('compositionstart', () => composing.add(field));
+    field.addEventListener('compositionend', () => composing.delete(field));
+    field.addEventListener('blur', () => composing.delete(field));
     field.addEventListener('beforeinput', rememberCaret);
     field.addEventListener('blur', finishTyping);
   }
@@ -227,7 +238,8 @@ export function init() {
     else recordHistory(s);
   });
   editor.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (composingInput(e)) return;
+    if (e.key === 'Enter') {
       finishTyping();
       rememberCaret();
       if (exitQuote(editor, e)) { finishTyping(); return; }

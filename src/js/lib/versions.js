@@ -11,6 +11,7 @@ function bytes(item) {
 
 // Named restore points belong to the author and are never evicted.
 // Pruning may change other scenes, so take a full undo snapshot when it happens.
+/** @param {import('./model.js').Novel} book */
 export function trimAutomaticHistory(book, limit = BOOK_LIMIT) {
   const versions = [];
   for (const chapter of book.chapters) for (const scene of chapter.scenes) {
@@ -30,6 +31,8 @@ export function trimAutomaticHistory(book, limit = BOOK_LIMIT) {
 
 // Keep versions outside the editor's undo stack, in the scene itself. Never
 // copy a scene's own versions into a snapshot.
+/** @param {import('./model.js').Scene} scene
+ * @param {Pick<import('./model.js').Scene, 'content' | 'markdownContent'>} source */
 export function checkpoint(scene, source, name = '') {
   if (!name && (!source.content || scene.versions?.some(v => v.content === source.content))) return;
   const item = { name, at: new Date().toISOString(), content: source.content, markdownContent: source.markdownContent || '' };

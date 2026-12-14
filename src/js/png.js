@@ -12,7 +12,7 @@ function pngUrl(canvas) {
 
 export async function savePng(canvas, title, suffix) {
   if (!canvas || !canvas.width || !canvas.height) return;
-  const name = (title || 'novel').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_') + '-' + suffix + '.png';
+  const name = (title || 'novel').replace(/[\\/:*?"<>|\p{Cc}]+/gu, '_') + '-' + suffix + '.png';
   try {
     if (hasTauri) {
       const path = await pickPath('pick_save', { defaultName: name });
