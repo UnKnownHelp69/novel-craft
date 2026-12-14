@@ -54,6 +54,7 @@ export function newNovel(title) {
  * }} Scene
  * @typedef {Omit<ReturnType<typeof blankChapter>, 'scenes'> & {scenes: Scene[]}} Chapter
  * @typedef {Omit<ReturnType<typeof newNovel>['settings'], 'language'> & {
+ *   materials?: {id:string, name:string, type:string, data:string}[],
  *   language: string | null, autoVersions?: boolean, smartType?: boolean,
  *   goalUnit?: 'words' | 'chars' | 'sheets', characterGoal?: number,
  *   history?: Record<string, number>, daysOff?: number[], deadline?: string, dailyTarget?: number

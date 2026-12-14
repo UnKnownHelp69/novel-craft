@@ -467,12 +467,15 @@ test('desktop opens a chapter alongside a local PDF in the packaged WebView', { 
       const el = id => document.getElementById(id);
       if (!el('modalOverlay').classList.contains('hidden')) el('modalCancel').click();
       const book = app.newNovel('Desk');
+      book.characters = [{ id: 'm', name: 'Maria' }];
       book.chapters[0].scenes.push(app.blankScene(1));
       app.setCurrentNovel(book, null);
       el('sequenceButton').click();
       document.querySelector('.sequence-chapter input').click();
       el('sequenceOpen').click();
       el('referenceButton').click();
+      document.querySelector('#splitMenu [data-kind=character]').click();
+      el('splitApply').click();
       const { bytes } = await app.renderBookPdf([{ type: 'scene', html: '<p>Тест</p>' }], {});
       const host = document.querySelector('.ref-content');
       const release = app.previewPdf(new File([bytes], 'Local.pdf'), host);

@@ -1,5 +1,5 @@
 // Render a single page at a time. Never add a PDF URL, annotations or document
-// scripts to the DOM. File bytes only live in the reference window.
+// scripts to the DOM. The caller owns the source file and disposes the viewer.
 import { t } from './i18n/index.js';
 import { element } from './book-dialog.js';
 

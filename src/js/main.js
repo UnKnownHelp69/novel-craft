@@ -1,3 +1,4 @@
+import { init as initGrid } from './grid.js';
 import { init as initReferences } from './references.js';
 import { init as initSequence } from './sequence.js';
 import { init as initViews } from './views.js';
@@ -106,5 +107,6 @@ initCommands();
 initViews();
 initSequence();
 initReferences();
+initGrid();
 // The update check waits for startup, so its toast never competes with the recovery prompt.
 startup().then(autoCheckForUpdates);

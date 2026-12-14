@@ -126,6 +126,17 @@ function migrateNovel(d) {
   n.title = nameText(d.title, 'Untitled Novel');
   n.settings = { ...base.settings, ...(d.settings || {}) };
   const prefs = n.settings;
+  if ('materials' in prefs) {
+    const ids = new Set();
+    prefs.materials = (Array.isArray(prefs.materials) ? prefs.materials : []).filter(item => {
+      if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+          typeof item.name !== 'string' || typeof item.data !== 'string') return false;
+      ids.add(item.id);
+      if (item.type === 'md') return true;
+      if (item.type === 'pdf') return item.data.startsWith('data:application/pdf;base64,');
+      return item.type === 'image' && /^data:image\/(png|jpeg|gif|webp|avif);base64,/.test(item.data);
+    });
+  }
   if (!Number.isSafeInteger(prefs.wordGoal) || prefs.wordGoal <= 0) prefs.wordGoal = 80000;
   if (typeof prefs.language !== 'string') prefs.language = null;
   if (!['words', 'chars', 'sheets'].includes(prefs.goalUnit)) delete prefs.goalUnit;

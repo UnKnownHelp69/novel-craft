@@ -63,6 +63,9 @@ function choose() {
   refresh();
 }
 
+export function selectedScenes() { return [...selection]; }
+export function selectGroup(ids) { selection = new Set(ids); }
+
 function scenes() {
   return novel.chapters.flatMap(c => c.scenes.filter(s => selection.has(s.id)));
 }
@@ -80,9 +83,9 @@ function caretAt(point) {
   if (node && editor.contains(node)) return { node, offset: position?.offset ?? hit.startOffset };
 }
 
-function activate(id, point = null, end = false) {
+export function activate(id, point = null, end = false, savedY = null) {
   const scroll = $('.editor-scroll');
-  const y = scroll.scrollTop;
+  const y = savedY ?? scroll.scrollTop;
   selectScene(id);
   scroll.scrollTop = y;
   editor.focus({ preventScroll: true });

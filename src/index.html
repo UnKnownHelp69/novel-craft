@@ -64,6 +64,7 @@
     <div class="topbar-right">
       <button id="btnCompile" class="primary" data-icon="book-up" data-i18n-title="ui.topbar.compileTitle"><span data-i18n="ui.topbar.compile"></span></button>
       <button id="btnFocus" class="icon-btn" data-icon="maximize-2" data-i18n-title="ui.topbar.focusTitle" data-i18n-aria-label="ui.topbar.focusTitle"></button>
+      <button id="referenceButton" class="icon-btn" data-icon="split" aria-haspopup="dialog" aria-expanded="false" aria-controls="splitMenu" data-i18n-title="desk.reference" data-i18n-aria-label="desk.reference"></button>
       <button id="toggleLeft" class="icon-btn" data-icon="panel-left" data-i18n-title="ui.topbar.togglePanels" data-i18n-aria-label="ui.topbar.togglePanels"></button>
       <button id="toggleRight" class="icon-btn" data-icon="panel-right" data-i18n-title="ui.topbar.toggleTools" data-i18n-aria-label="ui.topbar.toggleTools"></button>
       <div class="win-controls" id="winControls">
@@ -101,6 +102,7 @@
       <button id="navPeople" class="icon-btn" data-icon="users" data-i18n-title="ui.chars.title" data-i18n-aria-label="ui.chars.title"></button>
       <button id="btnCorkboard" class="icon-btn" data-icon="layout-grid" data-i18n-title="studio.board" data-i18n-aria-label="studio.board"></button>
       <button id="navMap" class="icon-btn" data-icon="map" data-i18n-title="ui.map.title" data-i18n-aria-label="ui.map.title"></button>
+      <button id="navMaterials" class="icon-btn" data-icon="materials" data-i18n-title="desk.material" data-i18n-aria-label="desk.material" aria-pressed="false"></button>
       <button id="navTimeline" class="icon-btn" data-icon="calendar-days" data-i18n-title="timeline.title" data-i18n-aria-label="timeline.title"></button>
       <button id="navAnalysis" class="icon-btn" data-icon="chart-column" data-i18n-title="analysis.title" data-i18n-aria-label="analysis.title"></button>
       <button id="navReader" class="icon-btn" data-icon="book-open" data-i18n-title="reader.title" data-i18n-aria-label="reader.title"></button>
@@ -111,6 +113,14 @@
     <aside id="leftPanel" class="side-panel">
       <div class="panel-grip" role="separator" aria-orientation="vertical" aria-controls="leftPanel" tabindex="0"
            data-i18n-title="studio.resize" data-i18n-aria-label="studio.leftWidth"></div>
+      <section id="materialsSection" hidden>
+        <div class="panel-head"><span class="eyebrow" data-i18n="desk.material"></span>
+          <button id="materialAdd" class="icon-btn" data-icon="plus" data-i18n-title="grid.upload" data-i18n-aria-label="grid.upload"></button>
+        </div>
+        <input type="file" id="materialFiles" hidden multiple accept=".md,.markdown,.png,.jpg,.jpeg,.webp,.gif,.avif,.pdf">
+        <div id="materialList"></div>
+        <button id="materialDrop" data-icon="file-plus-2"><span data-i18n="grid.upload"></span><small>PDF · Markdown · JPG · PNG</small></button>
+      </section>
       <div id="chaptersSection">
         <div class="panel-head">
           <span class="eyebrow" data-i18n="studio.manuscript"></span>
@@ -126,9 +136,11 @@
       </button>
     </aside>
     <main id="editorArea">
+      <div id="paneGrid">
+      <div id="writingSurface">
       <div id="sequenceBar" hidden>
         <button id="sequenceEdit" data-icon="layers"></button>
-        <button id="sequenceClose" class="icon-btn" data-icon="x" data-i18n-title="desk.single" data-i18n-aria-label="desk.single"></button>
+        <button id="sequenceClose" class="icon-btn" data-icon="file-text" data-i18n-title="desk.single" data-i18n-aria-label="desk.single"></button>
       </div>
       <div class="editor-scroll">
         <div id="editorWrap">
@@ -148,6 +160,8 @@
           <div id="marginNotes" class="margin-notes"></div>
         </div>
       </div>
+      </div>
+      </div>
       <button id="exitFocus" class="exit-focus hidden" data-icon="minimize-2"><span data-i18n="ui.editor.exitFocus"></span></button>
       <footer id="statusBar">
         <button id="statsButton">
@@ -158,7 +172,6 @@
         </button>
         <span id="focusCount"></span>
         <div class="spacer"></div>
-        <button class="fmt-btn" id="referenceButton" data-icon="panel-right" data-i18n-title="desk.reference" data-i18n-aria-label="desk.reference"></button>
         <button class="fmt-btn" id="btnMarkdownMode" title="Toggle Markdown source" data-i18n-title="ui.fmt.markdown" data-icon="code-xml"></button>
         <span id="editorLanguage"></span>
         <button id="statusSave" data-i18n-title="ui.topbar.saveTitle"><span id="saveIndicator" role="status"></span><time id="savedTime"></time></button>
@@ -680,6 +693,7 @@
   </div>
 
   <!-- Toasts -->
+  <div id="splitMenu" role="dialog" data-i18n-aria-label="desk.reference" hidden></div>
   <div aria-live="polite" id="toastHost" class="toast-host"></div>
 
   <!-- The CSP (tauri.conf.json) forbids inline scripts and on*= attributes: all event wiring

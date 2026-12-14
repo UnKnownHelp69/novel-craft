@@ -1,3 +1,4 @@
+import { updateTreeTransfer, finishTreeTransfer, cancelTransfer, closePaneButton, syncGrid } from './grid.js';
 import { paint, ui } from './ui.js';
 import { syncSequence } from './sequence.js';
 /* The scene/chapter tree in the left panel. A chapter is a container of scenes. A scene is
@@ -116,6 +117,7 @@ export function renderTree() {
     });
     chapterList.appendChild(chLi);
   });
+  syncGrid();
 }
 
 /* ---- selection / editor sync ---- */
@@ -364,12 +366,15 @@ export function updateBreadcrumb() {
   bc.appendChild(part(novel.title || t('model.untitledNovel'), 'bc-novel', () => { if (novel) nvTitle.dispatchEvent(new MouseEvent('dblclick')); }));
   bc.appendChild(sep());
   const label = t('model.chapterN', { n: novel.chapters.indexOf(c) + 1 });
+  const chapterLabel = document.createElement('span');
+  chapterLabel.className = 'chapter-label';
   if (c.title !== label) {
     const prefix = document.createElement('span');
     prefix.textContent = label + ' · ';
-    bc.append(prefix);
+    chapterLabel.append(prefix);
   }
-  bc.appendChild(part(c.title, 'bc-chapter', () => selectChapter(c.id)));
+  chapterLabel.append(part(c.title, 'bc-chapter', () => selectChapter(c.id)));
+  bc.append(chapterLabel, closePaneButton());
   if (s) { bc.appendChild(sep()); bc.appendChild(part(s.title, 'bc-scene', () => renameScene(s.id))); }
 }
 
@@ -616,6 +621,7 @@ export function init() {
     e.preventDefault();
     clearTreeDrop();
     treeDrag.target = null;
+    if (updateTreeTransfer(treeDrag, e)) return;
     // Hit-testing is by Y only (the tree is one column). A scene drops before/after the scene row
     // under it, or at the end of a chapter whose header row is under it; a chapter drops
     // before/after another chapter's whole block (header and scenes).
@@ -640,7 +646,7 @@ export function init() {
       }
     }
   });
-  document.addEventListener('mouseup', () => {
+  document.addEventListener('mouseup', e => {
     const d = treeDrag;
     treeDrag = null;
     if (d) { clearTreeDrop(); d.el.classList.remove('dragging'); }
@@ -654,7 +660,7 @@ export function init() {
     }
     if (!d) return;
     if (!d.started) {                                   // under the drag threshold -> click
-      if (d.type === 'scene') { if (d.id !== currentSceneId) selectScene(d.id); }
+      if (d.type === 'scene') { if (d.id !== currentSceneId || $('#writingSurface').hidden) selectScene(d.id); }
       else {
         const c = findChapter(d.id);
         // remembers the state before this toggle, for a double-click to restore
@@ -662,10 +668,19 @@ export function init() {
       }
       return;
     }
-    if (!d.target) return;
+    if (finishTreeTransfer(d, e) || !d.target) return;
     if (d.type === 'scene') applySceneDrop(d.id, d.target);
     else applyChapterDrop(d.id, d.target);
   });
+  const cancelDrag = () => {
+    if (!treeDrag) return;
+    treeDrag.el.classList.remove('dragging');
+    treeDrag = chapterRename = null;
+    clearTreeDrop();
+    cancelTransfer();
+  };
+  window.addEventListener('blur', cancelDrag);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cancelDrag(); });
   /* "+" add-chapter button */
   $('#btnAddChapter').addEventListener('click', addChapter);
   bindSceneMeta();

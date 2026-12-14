@@ -615,12 +615,8 @@ test('modified clicks select non-adjacent scenes or a range and Markdown leaves 
 test('split references stay independent, can float and clean up on a new book', async t => {
   const page = await openTestBook(t, deskBook);
   await page.click('#referenceButton');
-  const panel = page.locator('#main > .reference');
-  await panel.locator('select').first().selectOption('chapter');
-  assert.match(await panel.locator('section').textContent(), /Waiting/);
-  await panel.locator('select').first().selectOption('character');
-  assert.match(await panel.locator('section').textContent(), /Born in Spain/);
-  await panel.locator('.ref-move').click();
+  await page.click('[data-kind="character"]');
+  await page.click('.grid-footer .tbtn');
   const floating = page.locator('.reference.floating');
   const before = await floating.boundingBox();
   await page.mouse.move(before.x + 55, before.y + 21);
@@ -629,8 +625,9 @@ test('split references stay independent, can float and clean up on a new book', 
   await page.mouse.up();
   assert.ok((await floating.boundingBox()).x < before.x);
   await page.click('#referenceButton');
-  await panel.locator('select').last().selectOption('c');
-  assert.match(await panel.locator('section').textContent(), /Return/);
+  await page.click('.source-option[data-value="c"]');
+  await page.click('#splitApply');
+  assert.match(await page.locator('.mirror-prose').textContent(), /Return/);
   assert.match(await floating.locator('section').textContent(), /Born in Spain/);
   assert.equal(await page.locator('#editor').textContent(), 'Arrival');
   await page.evaluate(async () => {
@@ -638,6 +635,7 @@ test('split references stay independent, can float and clean up on a new book', 
     setCurrentNovel({ title: 'Next' }, null);
   });
   assert.equal(await page.locator('.reference').count(), 0);
+  assert.equal(await page.locator('.grid-pane').count(), 1);
 });
 
 test('a local reference PDF is rendered offline and pages can be switched under desktop CSP', async t => {
@@ -650,10 +648,11 @@ test('a local reference PDF is rendered offline and pages can be switched under 
     window.violations = [];
     document.addEventListener('securitypolicyviolation', e => window.violations.push(e.violatedDirective));
   });
-  await page.click('#referenceButton');
-  await page.locator('.reference input').setInputFiles({
+  await page.click('#navMaterials');
+  await page.locator('#materialFiles').setInputFiles({
     name: 'Research.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save())
   });
+  await page.click('.material-open');
   await page.waitForSelector('.pdf-sheet canvas', { timeout: 8000 });
   assert.ok(await page.locator('.pdf-sheet canvas').evaluate(canvas => {
     const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
@@ -662,4 +661,92 @@ test('a local reference PDF is rendered offline and pages can be switched under 
   await page.getByRole('button', { name: 'Next page', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.ref-content nav')?.textContent.includes('2 / 2'));
   assert.deepEqual(await page.evaluate(() => window.violations), []);
+});
+
+async function transfer(page, source, target, x, y) {
+  const box = await source.boundingBox(), dest = await target.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dest.x + dest.width * x, dest.y + dest.height * y, { steps: 12 });
+  assert.equal(await page.locator('.grid-drop:visible').count(), 1);
+  await page.mouse.up();
+}
+
+test('pane edges split chapters, headers swap and editing follows the caret', async t => {
+  const page = await openTestBook(t, deskBook);
+  const panes = page.locator('.grid-pane');
+  assert.equal(await page.locator('.pane-close:visible').count(), 0);
+  await transfer(page, page.locator('.tree-scene[data-scene-id=b]'), panes.first(), .95, .5);
+  assert.equal(await panes.count(), 2);
+  assert.equal(await page.locator('#editor').textContent(), 'Waiting');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText(' here');
+  await page.click('.mirror-prose');
+  assert.equal(await page.locator('#editor').textContent(), 'Arrival');
+  assert.match(await page.locator('.mirror-prose').textContent(), /Waiting here/);
+  await transfer(page, page.locator('#breadcrumb .bc-chapter'), panes.last(), .5, .5);
+  assert.match(await panes.first().textContent(), /Waiting here/);
+  await transfer(page, page.locator('.tc-row').first(), panes.last(), .5, .95);
+  assert.equal(await page.locator('.grid-row').count(), 2);
+  assert.equal(await page.locator('#editorWrap .sequence-title').count(), 2);
+  const grip = await page.locator('.grid-grip.vertical').boundingBox();
+  const width = (await panes.first().boundingBox()).width;
+  await page.mouse.move(grip.x + .5, grip.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 55, grip.y + 30);
+  await page.mouse.up();
+  assert.ok((await panes.first().boundingBox()).width > width + 40);
+  await page.click('#sequenceBar .pane-close');
+  await page.locator('.pane-close:visible').first().click();
+  assert.equal(await panes.count(), 1);
+  assert.equal(await page.locator('.pane-close:visible').count(), 0);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  const chapters = JSON.parse(await readFile(await file.path(), 'utf8')).chapters;
+  assert.deepEqual(chapters.map(c => c.title), ['Start', 'End']);
+  assert.match(chapters[0].scenes[1].content, /Waiting here/);
+});
+
+test('six panes, local Markdown and image materials survive a novel round trip', async t => {
+  const page = await openTestBook(t, deskBook);
+  await page.click('#referenceButton');
+  await page.click('[data-shape="3-3"]');
+  await page.click('#splitApply');
+  assert.equal(await page.locator('.grid-pane').count(), 6);
+  await page.click('#navMaterials');
+  await page.locator('#materialFiles').setInputFiles([
+    { name: 'Timeline.md', mimeType: 'text/markdown', buffer: Buffer.from('# Chapter notes\n\n**Hello**') },
+    { name: 'Photo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvurgAAAABJRU5ErkJggg==', 'base64') }
+  ]);
+  const items = page.locator('.material-open');
+  await items.first().waitFor();
+  await transfer(page, items.first(), page.locator('.grid-pane').last(), .5, .5);
+  assert.match(await page.locator('.ref-content article').textContent(), /Hello/);
+  assert.equal(await page.locator('.grid-pane').count(), 6);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  const saved = JSON.parse(await readFile(await file.path(), 'utf8'));
+  await page.evaluate(async data => (await import('./js/novel-file.js')).setCurrentNovel(data, null), saved);
+  await page.click('#navMaterials');
+  assert.equal(await items.count(), 2);
+  await items.last().click();
+  await page.locator('.material-photo').evaluate(img => img.decode());
+});
+
+test('upload from the split menu fills the requested layout and preserves the original scene', async t => {
+  const page = await openTestBook(t, deskBook);
+  await page.click('#referenceButton');
+  await page.click('[data-shape="1-2"]');
+  await page.click('#splitMenu [data-kind=material]');
+  const [dialog] = await Promise.all([page.waitForEvent('filechooser'), page.click('.grid-upload')]);
+  await dialog.setFiles(['North', 'South'].map(text => ({
+    name: text + '.md', buffer: Buffer.from('# ' + text), mimeType: 'text/markdown'
+  })));
+  await page.waitForSelector('.ref-content article');
+  assert.deepEqual(await page.locator('.grid-row').evaluateAll(rows => rows.map(row => row.querySelectorAll('.grid-pane').length)), [1, 2]);
+  assert.deepEqual(await page.locator('.ref-content article').allTextContents(), ['North', 'South']);
+  assert.equal(await page.locator('#editor').textContent(), 'Arrival');
+  await page.click('#referenceButton');
+  await page.click('[data-shape="1"]');
+  await page.click('#splitApply');
+  assert.equal(await page.locator('.grid-pane').count(), 1);
+  assert.equal(await page.locator('.pane-close:visible').count(), 0);
 });

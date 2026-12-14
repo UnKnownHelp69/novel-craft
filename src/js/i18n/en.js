@@ -3,6 +3,18 @@
    area of the app they belong to. {name} is a placeholder; an object is a plural entry with
    Intl.PluralRules forms (English uses one / other). */
 export default {
+  'grid.close': 'Close tab',
+  'grid.upload': 'Add files',
+  'grid.failed': 'Could not add “{name}”',
+  'grid.delete': 'Remove “{name}” from this novel?',
+  'grid.empty': 'Empty pane',
+  'grid.pick': 'Choose content',
+  'grid.columns': 'Side by side · {n}',
+  'grid.rows': '{a} above, {b} below',
+  'grid.split': 'Split into {n}',
+  'grid.replace': 'Replace content',
+  'grid.arrange': 'Change layout',
+  'grid.limit': 'No room for another pane here',
   'desk.reference': 'Split view',
   'desk.scene': 'Scene',
   'desk.chapter': 'Chapter',

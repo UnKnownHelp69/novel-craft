@@ -4,23 +4,12 @@ import { element } from './book-dialog.js';
 import { t } from './i18n/index.js';
 import { icon } from './icons.js';
 import { ENTITY_DEFS } from './entities.js';
+import { toast } from './dialogs.js';
 import { manuscript } from './studio.js';
 import { mountScene } from './lib/html.js';
 import { previewPdf } from './reference-pdf.js';
 
 const windows = new Set();
-let docked = null;
-let restoreInspector = false;
-
-function undock() {
-  docked = null;
-  document.body.classList.remove('split-desk');
-  if (restoreInspector && !$('#rightPanel').hasAttribute('data-user-closed')) {
-    $('#rightPanel').classList.remove('collapsed');
-    $('#toggleRight').setAttribute('aria-expanded', 'true');
-  }
-  restoreInspector = false;
-}
 
 function control(key, text, run) {
   const button = element('button', null, 'icon-btn');
@@ -32,7 +21,7 @@ function control(key, text, run) {
   return button;
 }
 
-function openReference(floating = false) {
+function openReference(initialSpec = null) {
   if (!novel) return;
   manuscript();
   const panel = element('aside', null, 'reference');
@@ -44,21 +33,19 @@ function openReference(floating = false) {
   file.type = 'file';
   file.accept = '.pdf,application/pdf';
   file.hidden = true;
-  let disposePdf = null;
+  let disposePdf = null, pdfFile = null;
   const previous = novel.chapters.flatMap(c => c.scenes);
   const initial = Math.max(0, previous.findIndex(s => s.id === currentSceneId) - 1);
-  let selected = previous[initial]?.id;
+  let selected = initialSpec?.id || previous[initial]?.id;
   const view = { panel, float, close, refresh, reposition };
   windows.add(view);
 
   function close() {
     disposePdf?.();
     windows.delete(view);
-    if (view === docked) undock();
     panel.remove();
   }
   function bringForward() {
-    if (view === docked) return;
     for (const other of windows) other.panel.classList.toggle('front', other === view);
   }
   function position(x, y) {
@@ -66,10 +53,9 @@ function openReference(floating = false) {
     panel.style.top = Math.max(0, Math.min(y, innerHeight - panel.offsetHeight)) + 'px';
   }
   function reposition() {
-    if (view !== docked) position(panel.offsetLeft, panel.offsetTop);
+    position(panel.offsetLeft, panel.offsetTop);
   }
   function float() {
-    if (view === docked) undock();
     move.title = t('desk.dock');
     move.setAttribute('aria-label', move.title);
     move.replaceChildren(icon('panel-right'));
@@ -80,18 +66,11 @@ function openReference(floating = false) {
     bringForward();
   }
   function dock() {
-    if (docked) docked.float();
-    docked = view;
-    move.title = t('desk.float');
-    move.setAttribute('aria-label', move.title);
-    move.replaceChildren(icon('maximize-2'));
-    panel.classList.remove('floating', 'front');
-    panel.removeAttribute('style');
-    $('#rightPanel').before(panel);
-    restoreInspector = !$('#rightPanel').classList.contains('collapsed');
-    $('#rightPanel').classList.add('collapsed');
-    $('#toggleRight').setAttribute('aria-expanded', 'false');
-    document.body.classList.add('split-desk');
+    const event = new CustomEvent('dockreference', {
+      cancelable: true, detail: { kind: kind.value, id: selected, file: pdfFile }
+    });
+    if (!document.dispatchEvent(event)) close();
+    else toast(t('grid.limit'));
   }
   function display() {
     disposePdf?.();
@@ -165,19 +144,20 @@ function openReference(floating = false) {
     if (kind.value !== 'pdf') kind.add(new Option('PDF', 'pdf'));
     kind.value = 'pdf';
     item.hidden = true;
+    pdfFile = source;
     disposePdf = previewPdf(source, content);
   };
-  const move = control('desk.float', '', () => view === docked ? float() : dock());
+  const move = control('desk.dock', '', dock);
   move.classList.add('ref-move');
   const pdf = control('desk.pdf', 'PDF', () => file.click());
   pdf.className = 'tbtn ref-pdf';
-  header.append(element('strong', t('desk.material')), control('desk.new', 'plus', () => openReference(true)),
+  header.append(element('strong', t('desk.material')), control('desk.new', 'plus', () => openReference()),
     move, control('common.close', 'x', close));
   toolbar.append(kind, item, pdf, file);
   panel.append(header, toolbar, content);
   panel.onpointerdown = bringForward;
   header.onpointerdown = event => {
-    if (view === docked || event.button || event.target.closest('button')) return;
+    if (event.button || event.target.closest('button')) return;
     const x = event.clientX - panel.offsetLeft, y = event.clientY - panel.offsetTop;
     header.setPointerCapture(event.pointerId);
     header.onpointermove = e => position(e.clientX - x, e.clientY - y);
@@ -190,13 +170,17 @@ function openReference(floating = false) {
       editor.focus({ preventScroll: true });
     }
   };
-  if (floating) float(); else dock();
+  if (initialSpec) {
+    kind.value = initialSpec.kind;
+    item.setAttribute('aria-label', t(labels[kind.value]));
+  }
+  float();
   refresh();
   kind.focus();
 }
 
 export function init() {
-  $('#referenceButton').onclick = () => docked ? docked.close() : openReference();
+  document.addEventListener('floatreference', e => { if (e instanceof CustomEvent) openReference(e.detail); });
   document.addEventListener('bookchange', () => {
     for (const view of windows) view.close();
   });

@@ -40,6 +40,7 @@ function actions() {
     ['reader.title', '', click('navReader')],
     ['desk.sequence', '', click('sequenceButton')],
     ['desk.reference', '', click('referenceButton')],
+    ['desk.material', '', click('navMaterials')],
     ['type.title', '', click('fixTypography')],
     ['ui.topbar.compile', '', click('btnCompile')],
     ['studio.manuscript', '', () => { manuscript(); $('#corkBack').click(); }],

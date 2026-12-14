@@ -1,5 +1,8 @@
 /* Lucide 0.468.0, selected SVGs. See lucide-LICENSE.txt. */
 const paths = {
+  split: '<rect x="2" y="3" width="8" height="18" rx="1.5"/><rect x="14" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="15" width="8" height="6" rx="1.5"/>',
+  materials: '<path d="M3 19V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2"/><path d="M3 19l2.4-8a1.5 1.5 0 0 1 1.5-1h14a1 1 0 0 1 1 1.3L19.6 20a1.5 1.5 0 0 1-1.5 1H5a2 2 0 0 1-2-2Z"/>',
+  photo: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   'calendar-days': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01M16 17h.01"/>',
   'feather': '<path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z" /><path d="M16 8 2 22" /><path d="M17.5 15H9" />',
   'search': '<circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />',
