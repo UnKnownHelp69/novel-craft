@@ -11,6 +11,7 @@
  * interval is an hour (NOVELCRAFT_BACKUP_INTERVAL_SECS) so no timing can sneak in a second one.
  */
 import test from 'node:test';
+import { writingProbe } from './writing-probe.mjs';
 import { wordFixture } from './docx-fixture.mjs';
 import assert from 'node:assert';
 import { spawn, execFileSync } from 'node:child_process';
@@ -485,4 +486,15 @@ test('desktop imports a pair through the native picker and saves both modes loca
     return [name, entry.dark.accent, entry.light.accent, app.themes.gold.light.accent, app.dirty];`);
   assert.deepStrictEqual(result, ['Copper', '#fac090', result[3], result[3], false]);
   assert.strictEqual(readFileSync(path, 'utf8'), data);
+});
+
+test('WebKit handles composition, corrections and typing in a 150k-word novel', { skip }, async t => {
+  await startApp();
+  const result = await exec(`
+    if (!document.getElementById('modalOverlay').classList.contains('hidden')) {
+      document.getElementById('modalCancel').click();
+    }
+    return (${writingProbe})(app);`);
+  t.diagnostic(JSON.stringify(result));
+  assert.equal(result.words, 150000);
 });
