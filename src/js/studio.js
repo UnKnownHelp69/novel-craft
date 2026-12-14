@@ -216,19 +216,19 @@ export function init() {
     button.setAttribute('data-i18n-aria-label', button.dataset.i18nTitle);
     button.setAttribute('aria-label', button.title);
   }
-  for (const id of ['Left', 'Right']) $('#toggle' + id).setAttribute('aria-expanded', true);
-  const narrow = matchMedia('(max-width: 1050px)');
-  const layout = () => {
-    $('#rightPanel').classList.toggle('collapsed', narrow.matches);
-    $('#toggleRight').setAttribute('aria-expanded', !narrow.matches);
-  };
-  narrow.addEventListener('change', layout);
-  layout();
-  const compact = matchMedia('(max-width: 760px)');
-  const collapseTree = () => {
-    $('#leftPanel').classList.toggle('collapsed', compact.matches);
-    $('#toggleLeft').setAttribute('aria-expanded', !compact.matches);
-  };
-  compact.addEventListener('change', collapseTree);
-  collapseTree();
+  // The stylesheet decides when a panel becomes an overlay.
+  for (const side of ['Left', 'Right']) {
+    const panel = $('#' + side.toLowerCase() + 'Panel');
+    let overlay;
+    const layout = () => {
+      const floating = getComputedStyle(panel).position === 'absolute';
+      if (overlay === floating) return;
+      overlay = floating;
+      const hidden = floating || panel.hasAttribute('data-user-closed');
+      panel.classList.toggle('collapsed', hidden);
+      $('#toggle' + side).setAttribute('aria-expanded', !hidden);
+    };
+    window.addEventListener('resize', layout);
+    layout();
+  }
 }

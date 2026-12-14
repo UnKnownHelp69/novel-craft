@@ -844,8 +844,37 @@ fn is_maximized(window: tauri::Window) -> bool {
 }
 
 #[tauri::command]
-fn set_decorations(window: tauri::Window, on: bool) {
-    let _ = window.set_decorations(on);
+fn set_decorations(window: tauri::Window, on: bool) -> Result<(), String> {
+    fit_window(&window, on).map_err(|e| e.to_string())
+}
+
+// Restored window dimensions may have been saved on a larger monitor.
+// Work area, position and frame sizes here are all in physical pixels.
+fn fit_window(window: &tauri::Window, on: bool) -> tauri::Result<()> {
+    window.set_decorations(on)?;
+    if window.is_maximized()? || window.is_fullscreen()? {
+        return Ok(());
+    }
+    let Some(monitor) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let area = monitor.work_area();
+    let outer = window.outer_size()?;
+    let inner = window.inner_size()?;
+    if outer.width > area.size.width || outer.height > area.size.height {
+        let w = outer.width.min(area.size.width);
+        let h = outer.height.min(area.size.height);
+        let pos = window.outer_position()?;
+        window.set_size(tauri::PhysicalSize::new(
+            inner.width.saturating_sub(outer.width - w).max(1),
+            inner.height.saturating_sub(outer.height - h).max(1),
+        ))?;
+        window.set_position(tauri::PhysicalPosition::new(
+            pos.x.clamp(area.position.x, area.position.x + (area.size.width - w) as i32),
+            pos.y.clamp(area.position.y, area.position.y + (area.size.height - h) as i32),
+        ))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

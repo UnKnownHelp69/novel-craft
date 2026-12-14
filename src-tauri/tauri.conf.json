@@ -14,8 +14,8 @@
         "title": "NovelCraft",
         "width": 1400,
         "height": 900,
-        "minWidth": 1100,
-        "minHeight": 600,
+        "minWidth": 900,
+        "minHeight": 500,
         "resizable": true,
         "decorations": false,
         "center": true
