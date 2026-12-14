@@ -24,6 +24,7 @@
         <button id="btnNew" data-icon="file-plus-2" data-i18n-title="ui.topbar.newTitle">
           <span data-i18n="ui.topbar.new"></span><kbd>Ctrl+N</kbd>
         </button>
+        <button id="btnImport" data-icon="file-down"><span data-i18n="import.title"></span></button>
         <button id="btnOpen" data-icon="folder-open" data-i18n-title="ui.topbar.openTitle">
           <span data-i18n="ui.topbar.open"></span><kbd>Ctrl+O</kbd>
         </button>
@@ -78,6 +79,7 @@
       <button id="esNew" class="primary" data-icon="plus"><span data-i18n="ui.tree.newNovel"></span><kbd>Ctrl N</kbd></button>
       <button id="esOpen" data-icon="folder-open"><span data-i18n="studio.open"></span><kbd>Ctrl O</kbd></button>
       <div class="welcome-links">
+        <button id="esImport" data-icon="file-down"><span data-i18n="import.title"></span></button>
         <button id="esBackup" data-icon="history"><span data-i18n="ui.settings.restoreBackup"></span></button>
         <button id="esSettings" data-icon="settings"><span data-i18n="ui.settings.title"></span></button>
         <button id="esKeys" data-icon="keyboard"><span data-i18n="studio.shortcuts"></span></button>
@@ -130,7 +132,7 @@
               <button class="chip" id="metaStatus" data-i18n-title="ui.sceneMeta.status"></button>
               <button id="metaHide" class="icon-btn" data-icon="x" data-i18n-title="ui.sceneMeta.hide" data-i18n-aria-label="ui.sceneMeta.hide"></button>
             </div>
-            <button id="metaShow" class="hidden" data-i18n="ui.sceneMeta.show"></button>
+            <button id="metaShow" class="hidden icon-btn" data-icon="chevron-down" data-i18n-aria-label="ui.sceneMeta.show" aria-controls="sceneMeta"><span data-i18n="ui.sceneMeta.show"></span></button>
           </header>
           <div id="editor" class="editor" data-i18n-placeholder="ui.editor.placeholder" contenteditable="true" spellcheck="true"></div>
           <textarea id="mdEditor" class="md-editor hidden" spellcheck="false"></textarea>
@@ -207,6 +209,7 @@
           <label><b id="sceneWords"></b> <span data-i18n="studio.of"></span> <input type="number" id="sceneTarget" min="0" placeholder="0"> <span data-i18n="studio.words"></span></label>
           <span class="progress"><span class="progress-bar" id="sceneProgress"></span></span>
         </div>
+        <button class="tbtn" id="sceneVersions" data-icon="history"><span data-i18n="versions.title"></span></button>
         <div id="sceneDates"></div>
       </div>
       <div id="pane-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
@@ -294,6 +297,10 @@
             <input type="checkbox" id="typewriterToggle" />
             <span data-i18n="ui.settings.typewriter">Typewriter focus in the visual editor</span>
           </label>
+          <div class="prose-tools">
+            <label class="toggle-row"><input type="checkbox" id="smartType"><span data-i18n="type.enabled"></span></label>
+            <button class="tbtn" id="fixTypography" data-i18n="type.title"></button>
+          </div>
           <label class="toggle-row"><input type="checkbox" id="showGoal" checked><span data-i18n="studio.showGoal"></span></label>
           <label class="toggle-row"><input type="checkbox" id="reopenLast"><span data-i18n="studio.reopen"></span></label>
           <div id="updateSettings">
@@ -354,8 +361,18 @@
           <div class="stat"><span data-i18n="ui.counters.chars">Chars (with spaces)</span><b id="statChars">0</b></div>
           <div class="stat"><span data-i18n="ui.counters.charsNoSpaces">Chars (no spaces)</span><b id="statCharsNs">0</b></div>
         <div class="stat"><span data-i18n="studio.sheets"></span><b id="sheets"></b></div>
+        <div class="stat"><span data-i18n="volume.chapter"></span><b id="chapterChars"></b></div>
+        <div class="stat"><span data-i18n="volume.novel"></span><b id="novelChars"></b></div>
+        <div class="stat"><span data-i18n="volume.sheets"></span><b id="novelSheets"></b></div>
         <div class="stat" id="goalLabel"></div>
-        <label><span data-i18n="ui.settings.wordGoal"></span><input class="control" type="number" min="1" id="wordTarget"></label>
+        <label><span data-i18n="volume.unit"></span>
+          <select class="control" id="goalUnit">
+            <option value="words" data-i18n="studio.words"></option>
+            <option value="chars" data-i18n="volume.chars"></option>
+            <option value="sheets" data-i18n="volume.unitSheets"></option>
+          </select>
+        </label>
+        <label><span data-i18n="studio.goal"></span><input class="control" type="number" min="1" id="wordTarget"></label>
         <label><span data-i18n="studio.daily"></span><input class="control" type="number" min="0" id="dailyTarget"></label>
         <label><span data-i18n="studio.deadline"></span><input class="control" type="date" id="deadline"></label>
         <span id="pace"></span>
@@ -586,6 +603,7 @@
           <button class="tbtn accent" id="compExportBtn"><span data-i18n="ui.compile.export">Export</span> ▾</button>
           <div class="dropdown-menu" id="compExportMenu">
             <button data-comp-export="pdf" data-i18n="ui.compile.exportAsPdf">Export as PDF</button>
+            <button data-comp-export="fb2" data-i18n="fb2.export"></button>
             <button data-comp-export="epub" data-i18n="ui.compile.exportAsEpub">Export as EPUB</button>
             <button data-comp-export="html" data-i18n="ui.compile.exportAsHtml">Export as HTML</button>
             <button data-comp-export="txt" data-i18n="ui.compile.exportAsTxt">Export as TXT</button>
@@ -612,7 +630,7 @@
           </div>
           <div id="compOrder" class="compile-order"></div>
           <div id="compPreview" class="compile-preview hidden"></div>
-          <div class="compile-foot"><span id="compTotal">0 words</span><span id="compPages"></span></div>
+          <div class="compile-foot"><span id="compTotal">0 words</span><span id="compPages"></span><span id="compVolume"></span></div>
         </section>
         <!-- settings -->
         <aside class="compile-settings">

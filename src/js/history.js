@@ -1,3 +1,4 @@
+import { checkpoint } from './lib/versions.js';
 /* Bounded undo history for the open novel. Snapshots share unchanged branches and
    strings. Ordinary typing copies only the edited scene and its path to the root. */
 import { currentSceneId, novel, setDirty, setNovel } from './state.js';
@@ -17,6 +18,7 @@ export let historySession = 0;
 export function currentRevision() { return entries[index]; }
 let entries = [], index = -1, saved = null, group = null;
 let pendingWrite = null;
+const savedScenes = new Map();
 let selectedScene = null, beforeCaret = null;
 const LIMIT = 80;
 
@@ -66,7 +68,7 @@ export function rememberSelection() {
   finishTyping();
   selectedScene = currentSceneId;
 }
-export function forgetSavedHistory() { saved = null; }
+export function forgetSavedHistory() { saved = null; savedScenes.clear(); }
 
 function caretPosition() {
   if (mdMode && document.activeElement === mdEditor) return { source: mdEditor.selectionEnd };
@@ -119,11 +121,29 @@ export function cancelHistoryWrite() {
 export function saveHistory(point = captureSavePoint()) {
   pendingWrite = null;
   saved = point;
+  savedScenes.clear();
+  for (const chapter of point?.model?.chapters || []) {
+    for (const scene of chapter.scenes) savedScenes.set(scene.id, scene);
+  }
   return point?.model;
 }
 export function recordHistory(scene) {
   if (!novel || index < 0) return;
   const previous = entries[index].model;
+  // Only checkpoint the first content change after a save, including bulk edits.
+  if (novel.settings.autoVersions !== false) {
+    const remember = sc => {
+      const baseline = savedScenes.get(sc.id);
+      if (baseline && baseline.content !== sc.content) checkpoint(sc, baseline);
+    };
+    if (scene) remember(scene);
+    else {
+      const prior = new Map(previous.chapters.flatMap(ch => ch.scenes.map(s => [s.id, s.content])));
+      for (const chapter of novel.chapters) for (const sc of chapter.scenes) {
+        if (prior.get(sc.id) !== sc.content) remember(sc);
+      }
+    }
+  }
   const model = scene ? sceneSnapshot(scene, previous) : snapshot(novel, previous);
   if (model === previous) return;
   const now = performance.now();

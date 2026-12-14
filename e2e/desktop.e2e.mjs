@@ -11,6 +11,7 @@
  * interval is an hour (NOVELCRAFT_BACKUP_INTERVAL_SECS) so no timing can sneak in a second one.
  */
 import test from 'node:test';
+import { wordFixture } from './docx-fixture.mjs';
 import assert from 'node:assert';
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -298,6 +299,23 @@ test('the Open dialog runs off the main thread and grants the picked file', { sk
   const read = await invoke('read_text', { path: picked.v });
   assert.strictEqual(read.ok, true, 'a picked file must be readable: ' + read.e);
   assert.match(read.v, /Picked/);
+});
+
+test('import a compressed DOCX through the native picker and WebKit', { skip: skip || (!has('xdotool') && 'xdotool is not installed') }, async () => {
+  await startApp();
+  const path = join(WORK, 'book.docx');
+  writeFileSync(path, wordFixture());
+  await exec(`if (!document.getElementById('modalOverlay').classList.contains('hidden')) document.getElementById('modalCancel').click();
+    document.getElementById('btnImport').click();`);
+  await sleep(2500);
+  execFileSync('sh', ['-c', `xdotool search --sync --onlyvisible --name "Open" windowfocus --sync key --clearmodifiers ctrl+l;
+    sleep 0.5; xdotool type --delay 20 '${path}'; sleep 0.5; xdotool key Return`], { timeout: 20000 });
+  for (let i = 0; i < 40 && !await exec("return !!document.querySelector('#importNew')"); i++) await sleep(200);
+  assert.match(await exec("return document.querySelector('#importDialog summary')?.textContent || ''"), /Остров/);
+  await exec("document.getElementById('importNew').click()");
+  await sleep(300);
+  assert.equal(await exec("return document.querySelector('#editor b')?.textContent"), 'Берег');
+  assert.equal(readFileSync(path).equals(wordFixture()), true);
 });
 
 test('Export PNG saves the map to a path chosen in the system dialog', { skip: skip || (!has('xdotool') && 'xdotool is not installed') }, async () => {

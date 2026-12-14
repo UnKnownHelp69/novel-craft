@@ -1,3 +1,4 @@
+import { goalMetrics, inUnit } from './lib/volume.js';
 /* Desktop cards cache only display metadata. Opening a card always reads the
    actual file via the backend's recent-file grants. A browser cannot reopen
    paths, so keep its five most recent explicit opens/downloads in IndexedDB. */
@@ -73,8 +74,7 @@ export function rememberBook(name = currentFilePath, data) {
   if (!name || !novel) return;
   const item = {
     name, title: novel.title, scene: currentScene()?.title, sceneId: currentSceneId, at: Date.now(),
-    count: novel.chapters.reduce((sum, c) => sum + c.scenes.reduce((n, s) => n + s.wordCount, 0), 0),
-    goal: novel.settings.wordGoal
+    ...goalMetrics(novel, novel.chapters.reduce((sum, c) => sum + c.scenes.reduce((n, s) => n + s.wordCount, 0), 0))
   };
   if (hasTauri) cacheMetadata(item);
   else if (data) {
@@ -141,7 +141,7 @@ export async function renderLibrary(paths) {
       bar.max = item.goal;
       bar.value = item.count;
       btn.append(bar);
-      label('small', fmtNumber(item.count) + ' / ' + fmtNumber(item.goal) + ' · ' + Math.round(100 * item.count / item.goal) + '%');
+      label('small', fmtNumber(inUnit(item.count, item.unit)) + ' / ' + fmtNumber(inUnit(item.goal, item.unit)) + (item.unit && item.unit !== 'words' ? ' ' + t(item.unit === 'chars' ? 'volume.charsShort' : 'volume.sheetsShort') : '') + ' · ' + Math.round(100 * item.count / item.goal) + '%');
     }
     if (index || !item.at) label('small', item.name);
     if (!index) {

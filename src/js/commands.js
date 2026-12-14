@@ -25,12 +25,15 @@ function actions() {
   const items = [
     ['ui.tree.newNovel', 'Ctrl N', click('esNew')],
     ['ui.tree.openNovel', 'Ctrl O', click('esOpen')],
+    ['import.title', '', click('esImport')],
     ['ui.settings.title', '', preferences],
     ['studio.switch', '', click('themeSwitch')]
   ];
   if (novel || shortcuts) items.push(
     ['common.save', 'Ctrl S', click('btnSave')],
     ['ui.topbar.saveAs', 'Ctrl Shift S', click('btnSaveAs')],
+    ['versions.title', '', click('sceneVersions')],
+    ['type.title', '', click('fixTypography')],
     ['ui.topbar.compile', '', click('btnCompile')],
     ['studio.manuscript', '', () => { manuscript(); $('#corkBack').click(); }],
     ['studio.board', '', () => { if (!corkboardOpen) $('#btnCorkboard').click(); }],

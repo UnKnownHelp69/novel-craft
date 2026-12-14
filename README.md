@@ -41,6 +41,18 @@ The builds are not code-signed, so the system warns the first time you install t
 `.novel` file on the window, or start a new manuscript. Click the feather to return to the
 library or save a copy. Settings can reopen the last file automatically on desktop.
 
+**Import a manuscript.** Choose **Import manuscript** in the library or File menu. Preview
+the chapter and scene boundaries before creating a novel or appending to the current one.
+Undo an append in one step. The original file stays untouched.
+
+- In DOCX, use Heading 1 for chapters and Heading 2 for scenes. Paragraphs, basic emphasis
+  and supported embedded pictures carry over. Check complex layouts and tables after import.
+- In Markdown or TXT, use `#` and `##` for the same structure. The automatic rule also
+  recognises numbered titles such as *Chapter 1* and *Глава II*. A line containing `***`,
+  `# # #` or `---` starts another scene.
+- The import limit is 32 MiB for the file and for the expanded Word parts read by the app.
+  Text files can contain up to 150,000 lines.
+
 **Chapters and scenes.** A chapter is a folder of scenes; a scene is what you write in. Each scene
 has a status (draft / review / done), a point-of-view character, a location and a time of day.
 Drag scenes and chapters to reorder them. Deleting is instant and can be undone from the message
@@ -53,12 +65,27 @@ in Settings to centre the caret and dim surrounding paragraphs in the visual edi
 Gold, Forest, Tide, Rose and Graphite each have light, dark and system modes. The button above Settings
 switches between light and dark. Column width, line spacing and indents are local preferences.
 
+Press **Enter** to leave a quotation or **Shift+Enter** to continue it. Select any part
+of a quoted line and click the quote button again to remove quoting from the touched lines.
+To hide the manuscript tree, drag its divider right past its limit and hold briefly.
+Use the top bar button to bring it back.
+
+**Scene history.** Open the Scene tab to name a version or restore a changed passage.
+NovelCraft keeps up to ten automatic versions per scene in the `.novel` file, capturing
+previously saved text when you edit it. Named versions stay until you delete them.
+Restoring text keeps current scene metadata and supports Undo.
+
+**Typography.** Turn on smart typography for the current novel in Settings, or choose
+**Review typography** to preview a one-time pass. Live corrections have their own undo
+step and skip Markdown, paste and text composition.
+
 **Search and commands.** Find commands, scenes, people, places or manuscript text with
 `Ctrl+K`. Use Find to match case or whole words in one scene or the entire novel.
 Replace All can be undone in one step.
 
-**Writing goals.** Click the progress card under the manuscript tree to set word targets,
-a deadline and days off. The two-week chart tracks the net word change from text edits by
+**Writing goals.** Click the progress card under the manuscript tree to set a target in words,
+characters or author’s sheets (40,000 characters including spaces per sheet). Set a deadline
+and days off to see the required daily pace. The two-week chart tracks the net word change from text edits by
 local date. Deletions can make a day negative. The scene inspector has a separate target.
 You can hide the progress card in Settings and still open statistics from the status bar.
 
@@ -87,8 +114,8 @@ file picker ask before downloading.
 ![World map](docs/screenshots/map.png)
 
 **Compile the book.** Choose the scenes and their order, add part titles and section breaks, a
-title page and a table of contents, then export **PDF, EPUB (e-readers), DOCX (Word), HTML or
-TXT**. The app builds these files itself — nothing else needs to be installed. Your settings can
+title page and a table of contents, then export **PDF, EPUB (e-readers), DOCX (Word), FB2, HTML or
+TXT**. FB2 supports an annotation and an optional JPEG or PNG cover up to 5 MiB. The app builds these files itself — nothing else needs to be installed. Your settings can
 be saved as presets for the next time.
 
 ![Compile](docs/screenshots/compile.png)

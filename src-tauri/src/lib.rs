@@ -215,6 +215,7 @@ fn base_name(path: &str) -> String {
 // src/js/bridge.js). Granting the returned path is what lets the file commands below touch it.
 #[tauri::command]
 async fn pick_open(
+    manuscript: Option<bool>,
     app: tauri::AppHandle,
     window: tauri::Window,
     granted: State<'_, GrantedPaths>,
@@ -228,8 +229,12 @@ async fn pick_open(
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         let _ = &window;
+        let dialog = if manuscript.unwrap_or(false) {
+            dialog.add_filter("DOCX, Markdown, TXT", &["docx", "md", "markdown", "txt"])
+        } else {
+            dialog.add_filter("NovelCraft project", &["novel"])
+        };
         dialog
-            .add_filter("NovelCraft project", &["novel"])
             .add_filter("All files", &["*"])
             .blocking_pick_file()
             .and_then(|f| f.into_path().ok())
@@ -275,6 +280,25 @@ async fn pick_save(
 // The read/write commands stay synchronous on purpose: running on the main thread keeps
 // them in call order, and the frontend relies on a later save never being overtaken by an
 // earlier one.
+#[tauri::command]
+fn read_manuscript(
+    app: tauri::AppHandle,
+    granted: State<'_, GrantedPaths>,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    use std::io::Read;
+    const MAX: u64 = 32 * 1024 * 1024;
+    let path = check_path(&app, &granted, &path)?;
+    let mut bytes = vec![];
+    fs::File::open(path)
+        .and_then(|f| f.take(MAX + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX {
+        return Err("too large".into());
+    }
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn read_text(
     app: tauri::AppHandle,
@@ -892,6 +916,7 @@ fn build_menu(
         &[
             &item("new", "New Novel", None)?,
             &item("open", "Open…", Some("CmdOrCtrl+O"))?,
+            &item("import", "Import manuscript…", None)?,
             &open_recent,
             &item("save", "Save", Some("CmdOrCtrl+S"))?,
             &item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?,
@@ -1063,6 +1088,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             pick_open,
+            read_manuscript,
             pick_save,
             read_text,
             read_novel,

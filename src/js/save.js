@@ -26,7 +26,7 @@ export function doSave(saveAs = false, automatic = false, accepted = null) {
 }
 async function writeNovel(session, saveAs, automatic, accepted) {
   if (!novel || historySession !== session || nativeDialogOpen || conflictDialog?.open) return false;
-  if (automatic && (!dirty || !currentFilePath || diskConflict)) return false;
+  if (automatic && (!dirty || !currentFilePath || diskConflict || document.querySelector('dialog[open]'))) return false;
   if (accepted && diskConflict !== accepted) return false;
   const defaultName = (novel.title || 'novel') + '.novel';
   let path = currentFilePath;
@@ -96,9 +96,9 @@ export function checkDisk() {
   const session = historySession;
   const path = currentFilePath;
   const baseline = fileRevision;
-  if (!hasTauri || !novel || !path || nativeDialogOpen || conflictDialog?.open) return;
+  if (!hasTauri || !novel || !path || nativeDialogOpen || document.querySelector('dialog[open]')) return;
   const current = () => novel && historySession === session && path === currentFilePath &&
-    baseline === fileRevision && !nativeDialogOpen && !conflictDialog?.open;
+    baseline === fileRevision && !nativeDialogOpen && !document.querySelector('dialog[open]');
   queue = queue.then(async () => {
     if (!current()) return;
     const revision = await invoke('file_revision', { path });

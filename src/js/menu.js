@@ -30,6 +30,7 @@ export function init() {
       }
       switch (p) {
         case 'new': newProject(); break;
+        case 'import': $('#btnImport').click(); break;
         case 'open': doOpen(); break;
         case 'save': doSave(false); break;
         case 'save_as': doSave(true); break;
