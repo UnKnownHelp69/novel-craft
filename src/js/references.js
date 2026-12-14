@@ -2,9 +2,10 @@ import { $, editor } from './dom.js';
 import { currentSceneId, novel } from './state.js';
 import { element } from './book-dialog.js';
 import { t } from './i18n/index.js';
+import { icon } from './icons.js';
 import { ENTITY_DEFS } from './entities.js';
 import { manuscript } from './studio.js';
-import { showProse } from './sequence.js';
+import { mountScene } from './lib/html.js';
 import { previewPdf } from './reference-pdf.js';
 
 const windows = new Set();
@@ -22,7 +23,9 @@ function undock() {
 }
 
 function control(key, text, run) {
-  const button = element('button', text, 'icon-btn');
+  const button = element('button', null, 'icon-btn');
+  if (text === 'PDF') button.textContent = text;
+  else if (text) button.append(icon(text));
   button.title = t(key);
   button.setAttribute('aria-label', button.title);
   button.onclick = run;
@@ -69,7 +72,7 @@ function openReference(floating = false) {
     if (view === docked) undock();
     move.title = t('desk.dock');
     move.setAttribute('aria-label', move.title);
-    move.textContent = '↙';
+    move.replaceChildren(icon('panel-right'));
     panel.classList.add('floating');
     document.body.append(panel);
     const offset = (windows.size - 1) % 6 * 24;
@@ -81,7 +84,7 @@ function openReference(floating = false) {
     docked = view;
     move.title = t('desk.float');
     move.setAttribute('aria-label', move.title);
-    move.textContent = '↗';
+    move.replaceChildren(icon('maximize-2'));
     panel.classList.remove('floating', 'front');
     panel.removeAttribute('style');
     $('#rightPanel').before(panel);
@@ -112,7 +115,7 @@ function openReference(floating = false) {
       for (const scene of chapter.scenes) {
         if ((kind.value === 'chapter' ? chapter.id : scene.id) !== selected) continue;
         const text = element('div', null, 'reading-text');
-        showProse(text, scene.content);
+        mountScene(text, scene.content);
         content.append(element('h2', scene.title), text);
       }
     }
@@ -138,7 +141,8 @@ function openReference(floating = false) {
     display();
     content.scrollTop = y;
   }
-  for (const key of ['scene', 'chapter', 'character']) kind.add(new Option(t('desk.' + key), key));
+  const labels = { scene: 'desk.scene', chapter: 'desk.chapter', character: 'desk.character' };
+  for (const [key, label] of Object.entries(labels)) kind.add(new Option(t(label), key));
   kind.setAttribute('aria-label', t('desk.material'));
   item.setAttribute('aria-label', t('desk.scene'));
   kind.className = item.className = 'control';
@@ -147,7 +151,7 @@ function openReference(floating = false) {
     disposePdf = null;
     [...kind.options].find(o => o.value === 'pdf')?.remove();
     item.hidden = false;
-    item.setAttribute('aria-label', t('desk.' + kind.value));
+    item.setAttribute('aria-label', t(labels[kind.value]));
     selected = '';
     refresh();
     content.scrollTop = 0;
@@ -163,12 +167,12 @@ function openReference(floating = false) {
     item.hidden = true;
     disposePdf = previewPdf(source, content);
   };
-  const move = control('desk.float', '↗', () => view === docked ? float() : dock());
+  const move = control('desk.float', '', () => view === docked ? float() : dock());
   move.classList.add('ref-move');
   const pdf = control('desk.pdf', 'PDF', () => file.click());
   pdf.className = 'tbtn ref-pdf';
-  header.append(element('strong', t('desk.material')), control('desk.new', '+', () => openReference(true)),
-    move, control('common.close', '×', close));
+  header.append(element('strong', t('desk.material')), control('desk.new', 'plus', () => openReference(true)),
+    move, control('common.close', 'x', close));
   toolbar.append(kind, item, pdf, file);
   panel.append(header, toolbar, content);
   panel.onpointerdown = bringForward;
@@ -207,8 +211,9 @@ export function init() {
     }, 350);
   }
   document.addEventListener('input', e => {
-    if (!e.target.closest('.reference')) schedule();
+    if (e.target instanceof Element && !e.target.closest('.reference')) schedule();
   });
-  new MutationObserver(schedule).observe($('#chapterList'), { childList: true });
+  const changes = new MutationObserver(schedule);
+  for (const list of ['#chapterList', '#charList']) changes.observe($(list), { childList: true });
   window.addEventListener('resize', () => { for (const view of windows) view.reposition(); });
 }

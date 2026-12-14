@@ -33,3 +33,4 @@ for (const [source, target] of [
   ['legacy/build/pdf.d.mts', 'viewer.d.ts'],
   ['LICENSE', 'pdfjs-dist.txt']
 ]) await copyFile('node_modules/pdfjs-dist/' + source, 'src/vendor/' + target);
+await copyFile('types/vendor/viewer-worker.d.ts', 'src/vendor/viewer-worker.d.ts');
