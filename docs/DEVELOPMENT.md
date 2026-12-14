@@ -6,7 +6,7 @@ Architecture notes and the invariants contributors must not break are in
 [CLAUDE.md](../CLAUDE.md); releases are described in [RELEASING.md](../RELEASING.md).
 
 NovelCraft is a desktop app built with **Tauri v2** (Rust backend) and plain HTML/CSS/JS in
-native ES modules (no framework, no bundler). One `.novel` file holds one novel.
+native ES modules. Postinstall bundles offline vendor modules with esbuild. One `.novel` file holds one novel.
 
 ## Where data lives
 
@@ -155,12 +155,20 @@ bundles, so each platform has to be built on that platform — the [release work
 does this on GitHub's runners. To build only one bundle type:
 `npm run build -- --bundles appimage` (or `deb`, `nsis`, `msi`, `app`, `dmg`, …).
 
-Builds are not code-signed; see [RELEASING.md](../RELEASING.md#known-limitations-not-bugs).
+PR builds are unsigned. Platform signing for releases is documented in [RELEASING.md](../RELEASING.md).
 
 **Editor fonts.** Installing the npm dependencies stages Lora, Merriweather, Inter, Roboto
 and Roboto Mono, their Unicode subsets and their licenses in `src/fonts/editor/`. The same
 files ship in desktop builds and work offline. Run `npm run fonts` to regenerate them.
-The separate PDF fonts in `src/fonts/pdf/` are committed.
+**Offline modules.** Run `npm ci` after changing the lockfile. Postinstall runs
+`scripts/bundle.mjs` to stage the Tauri API, fflate and the lazy-loaded PDF modules
+in `src/vendor/`. Keep the JS API and Rust Tauri minor versions in sync. The
+global Tauri object is disabled. The backend still enforces file grants for each command.
+
+**Exports.** Noto Serif TrueType faces and their OFL license live in `src/fonts/pdf/`.
+The PDF layout measures advances by face and size. pdf-lib and fontkit embed glyph
+subsets. Check exported pages with `pdffonts`, `pdftotext` and `pdftoppm`.
+DOCX and EPUB share fflate. The uncompressed EPUB mimetype must remain first.
 
 **Icons.** Edit the vector source in `assets/app-icon.svg`. Run `npm run icons` to regenerate
 the 1024 px preview in `assets/app-icon.png` and the platform icons in `src-tauri/icons/`.
@@ -213,7 +221,7 @@ isn't one (Chromium on Linux otherwise saves a download named `Роман.novel`
 there marked `{ todo: 'bug: …' }` documents a known bug without failing the run; drop the `todo`
 when the bug is fixed.
 
-**Desktop suite (Linux only).**
+**Full WebDriver suite (Linux).**
 
 ```bash
 sudo apt-get install -y webkit2gtk-driver xvfb xdotool   # WebKitWebDriver, a virtual display, dialog driving
@@ -229,7 +237,12 @@ check the summary for skipped tests. The two native file-dialog tests additional
 
 **CI** ([`ci.yml`](../.github/workflows/ci.yml)) runs on every pull request to `main`: syntax check,
 `npm test`, `npm run test:e2e` and `cargo check` first (the required *Quick check* job), then
-`cargo test` plus the desktop suite, and a release build on all three platforms.
+`cargo test` plus the desktop suite, and a release build on all three platforms. On Windows and macOS,
+`node e2e/native-smoke.mjs` then runs a separate build in WebView2 or WKWebView.
+The test-only entry point exercises partial selection, formatting, Markdown, PDF
+and IPC. It reports through a unique app identifier. The test binary replaces
+the bare release executable on the runner after previews are archived. Run this
+in disposable checkouts and rebuild normally before distributing executables.
 
 ## Releasing
 

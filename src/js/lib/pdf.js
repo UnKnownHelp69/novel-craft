@@ -162,8 +162,8 @@ export function buildPdfPages(flow, settings, layout, htmlToBlocksFn) {
   }
   const tocEntries = compTocEntries(flow, s);
   /* Page numbers aren't known when a leading TOC is emitted, so each entry is drawn as
-     its bare title and patched once the body is laid out. One entry is always one line,
-     so the patch never changes how many pages the TOC takes — no second layout pass. */
+     its bare title and patched once the body is laid out. Reserve the number column before
+     wrapping each title so patching it leaves the page count unchanged. */
   const tocLines = [];
   const headingPage = new Map();   // flow entry -> page index its heading landed on
   const emitTOC = () => {

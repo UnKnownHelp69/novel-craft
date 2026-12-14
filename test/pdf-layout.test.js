@@ -1,12 +1,5 @@
 /* Coverage for the PDF pagination engine — createPdfLayout() and buildPdfPages().
  *
- * This is the least-tested export path in the app: until now only the font/glyph core
- * (`pdf-text-core`, test/pdf-cyrillic.test.js) had any coverage, and the actual
- * word-wrapping, page-break decisions and layout maths had never been exercised at all.
- * Everything here is downstream of a compiled flow and upstream of the PDF byte
- * serialization, so a defect in it silently produces a wrong-looking document rather than
- * an error.
- *
  * htmlToBlocks() converts a scene's HTML into runs and needs a real DOM, so
  * buildPdfPages() takes it as an injected parameter — production passes the real
  * function, these tests pass a stub, which is what makes everything *around* the HTML
