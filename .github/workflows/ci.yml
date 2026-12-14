@@ -153,8 +153,8 @@ jobs:
       - name: Build release bundle
         run: npm run build
 
-      - name: Keep unsigned installers for PR testing
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      - name: Keep unsigned installers for review
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/upload-artifact@v6
         with:
           name: NovelCraft-preview-${{ matrix.platform }}

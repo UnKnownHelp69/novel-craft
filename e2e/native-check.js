@@ -3,8 +3,7 @@ import { invoke } from './bridge.js';
 import { newNovel } from './lib/model.js';
 import { setCurrentNovel } from './novel-file.js';
 import { currentScene } from './tree.js';
-import { renderPdf } from './lib/pdf-render.js';
-import { loadPdfFont } from './compile-export.js';
+import { renderBookPdf } from './compile-export.js';
 
 function check(value, message) { if (!value) throw Error(message); }
 const report = { engine: navigator.userAgent, passed: false };
@@ -33,8 +32,7 @@ try {
   md.click();
   md.click();
   check(editor.textContent === 'ПервыйВторой', 'Markdown round trip');
-  const { bytes, missing } = await renderPdf([{ type: 'scene' }], {},
-    () => [{ tag: 'p', runs: [{ text: 'Привет' }] }], loadPdfFont);
+  const { bytes, missing } = await renderBookPdf([{ type: 'scene', html: '<p>Привет</p>' }], {});
   check(bytes.length > 1000 && !missing.size, 'Cyrillic PDF');
   report.passed = true;
 } catch (error) {

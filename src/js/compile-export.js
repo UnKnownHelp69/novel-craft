@@ -259,13 +259,46 @@ export async function loadPdfFont(style) {
   return bytes;
 }
 
+// Capture the original book before yielding to the UI. No DOM nodes, raw HTML
+// or inline image data need to cross the worker boundary.
+export async function renderBookPdf(flow, settings) {
+  const pages = flow.map(item => item.type === 'scene' ? { ...item, html: htmlToBlocks(item.html) } : item);
+  const fonts = Object.fromEntries(await Promise.all(
+    ['Regular', 'Bold', 'Italic'].map(async style => [style, await loadPdfFont(style)])));
+  let worker, result;
+  try {
+    worker = new Worker(new URL('../pdf-worker.js', import.meta.url), { type: 'module' });
+    result = await new Promise((resolve, reject) => {
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = event => {
+        event.preventDefault();
+        reject(new Error(event.message || 'PDF worker unavailable'));
+      };
+      worker.onmessageerror = () => reject(new Error('Invalid PDF worker message'));
+      worker.postMessage({ flow: pages, settings, fonts });
+    });
+  } catch (error) {
+    // Older WebViews can reject module workers or imports from an app URL.
+    console.warn('Using foreground PDF renderer', error);
+    return renderPdf(pages, settings, blocks => blocks, style => fonts[style]);
+  } finally {
+    worker?.terminate();
+  }
+  if (result.error) throw new Error(result.error);
+  return result;
+}
+
 async function exportCompPDF() {
+  const button = $('#compExportBtn');
+  if (button.disabled) return;
   const s = comp.settings;
   const name = compFileName('pdf');
+  button.disabled = true;
+  button.querySelector('span').textContent = t('compile.renderingPdf');
   try {
-    const { bytes, missing } = await renderPdf(compFlow(), {
+    const { bytes, missing } = await renderBookPdf(compFlow(), {
       ...s, ...compTypography(s), titleText: s.titleText || novel.title || 'Untitled', language: resolveLanguage(novel)
-    }, htmlToBlocks, loadPdfFont);
+    });
     await saveBinary(name, bytes, 'application/pdf');
     if (missing.size) {
       const list = [...missing].slice(0, 12).join(' ');
@@ -274,6 +307,9 @@ async function exportCompPDF() {
   } catch (error) {
     console.error(error);
     toast(t('compile.pdfFailed', { error: error.message }));
+  } finally {
+    button.disabled = false;
+    button.querySelector('span').textContent = t('ui.compile.export');
   }
 }
 async function exportCompEPUB() {

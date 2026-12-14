@@ -792,6 +792,7 @@ export default {
   'compile.exported': 'Экспортировано: {name}',
   'compile.nothingToCompile': 'Нечего собирать',
   'compile.fontReadError': 'не удалось прочитать встроенный шрифт {url} ({error})',
+  'compile.renderingPdf': 'Сборка PDF…',
   'compile.pdfFailed': 'Не удалось экспортировать PDF. {error}',
   'compile.pdfMissingChars': { one: 'PDF: {n} символ отсутствует во встроенном шрифте и оставлен пустым: {list}', few: 'PDF: {n} символа отсутствуют во встроенном шрифте и оставлены пустыми: {list}', many: 'PDF: {n} символов отсутствуют во встроенном шрифте и оставлены пустыми: {list}', other: 'PDF: {n} символа отсутствуют во встроенном шрифте и оставлены пустыми: {list}' },
   // updates
