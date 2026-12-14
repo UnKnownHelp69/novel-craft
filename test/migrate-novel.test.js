@@ -516,9 +516,9 @@ test('a saved preset using the removed "word" numbering is migrated to "arabic"'
   assert.deepStrictEqual(migrateNovel(structuredClone(n)).settings.compilationPresets, n.settings.compilationPresets);
 });
 
-test('preset migration tolerates presets without settings', () => {
+test('preset migration preserves presets without settings and removes null rows', () => {
   const n = migrateNovel({ settings: { compilationPresets: [{ id: 'x', name: 'X' }, null] } });
-  assert.strictEqual(n.settings.compilationPresets.length, 2);
+  assert.deepStrictEqual(n.settings.compilationPresets, [{ id: 'x', name: 'X' }]);
 });
 
 /* ---------- values from the file that reach HTML/CSS ---------- */
@@ -560,4 +560,15 @@ test('non-text titles and entity names become displayable strings', () => {
     characters: [{ name: 23 }], locations: [{ name: false }], races: [{ name: ['x'] }] });
   assert.deepEqual([n.title, n.chapters[0].title, n.chapters[0].scenes[0].title,
     n.characters[0].name, n.locations[0].name, n.races[0].name], ['0', '12', '{"a":1}', '23', 'false', '["x"]']);
+});
+
+test('invalid optional rows and incomplete graph points cannot break a manuscript', () => {
+  const book = migrateNovel({ settings: { customNoteTypes: [null] },
+    chapters: [{ scenes: [{ content: 'Keep', notes: [null, 1] }] }],
+    characters: [null, { name: 'Kept', graphPosition: { x: 2 } }], locations: [null] });
+  assert.equal(book.characters[0].name, 'Kept');
+  assert.equal(book.characters[0].graphPosition, null);
+  assert.deepEqual(book.settings.customNoteTypes, []);
+  assert.deepEqual(book.chapters[0].scenes[0].notes, []);
+  assert.equal(book.chapters[0].scenes[0].content, 'Keep');
 });

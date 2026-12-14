@@ -9,7 +9,14 @@ export function setCurrentChapterId(v) { currentChapterId = v; }
 export let currentSceneId = null;     // the scene currently loaded in the editor
 export function setCurrentSceneId(v) { currentSceneId = v; }
 export let currentFilePath = null;    // path of the open .novel file (null = never saved)
-export function setCurrentFilePath(v) { currentFilePath = v; }
+export let fileRevision = null;
+export let diskConflict = null;
+export function setDiskConflict(revision) { diskConflict = revision; }
+export function setCurrentFilePath(v, revision = null) {
+  currentFilePath = v;
+  fileRevision = revision;
+  diskConflict = null;
+}
 export let dirty = false;
 export function setDirty(v) { dirty = v; }
 

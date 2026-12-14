@@ -3,7 +3,7 @@
    there; this module decides when to ask and talks to the user. At startup the check is quiet:
    an update shows as a toast with an Install button, never as a modal over another dialog, and
    being offline says nothing. A check from the menu or Settings always answers. */
-import { hasTauri, invoke } from './bridge.js';
+import { hasTauri, invoke, shieldedInvoke } from './bridge.js';
 import { $ } from './dom.js';
 import { dirty, novel } from './state.js';
 import { doSave } from './save.js';
@@ -32,7 +32,7 @@ export async function checkForUpdates({ manual = false } = {}) {
 async function installUpdate() {
   if (novel && dirty && !(await doSave(false))) { toast(t('updates.saveFirst')); return; }
   toast(t('updates.installing'));
-  try { await invoke('install_update'); }   // restarts the app when it succeeds
+  try { await shieldedInvoke('install_update'); }   // restarts the app when it succeeds
   catch (e) { console.error(e); toast(t('updates.installFailed')); }
 }
 

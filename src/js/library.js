@@ -191,7 +191,7 @@ export function init() {
     if (path && await loadFromPath(path)) openBackups();
   };
   function drop(file) {
-    if (nativeDialogOpen || $('.modal-overlay:not(.hidden), #graphOverlay:not(.hidden), #mapOverlay:not(.hidden), #compileOverlay:not(.hidden)')) return;
+    if (nativeDialogOpen || $('dialog[open], .modal-overlay:not(.hidden), #graphOverlay:not(.hidden), #mapOverlay:not(.hidden), #compileOverlay:not(.hidden)')) return;
     if (!file || !/\.novel$/i.test(hasTauri ? file : file.name)) return toast(t('file.invalidFile'));
     guardUnsaved(() => hasTauri ? loadFromPath(file) : openBrowserFile(file), t('file.discardAndOpen'));
   }

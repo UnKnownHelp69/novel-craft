@@ -1,10 +1,10 @@
 /* Autosave and the crash-recovery copy. */
 import { hasTauri, invoke } from './bridge.js';
 import { $ } from './dom.js';
-import { currentFilePath, dirty, novel } from './state.js';
+import { currentFilePath, fileRevision, dirty, novel } from './state.js';
 import { forgetSavedHistory } from './history.js';
 import { markDirty } from './dirty.js';
-import { doSave } from './save.js';
+import { doSave, checkDisk } from './save.js';
 import {
   beginFileChange, flushNovel, setCurrentNovel
 } from './novel-file.js';
@@ -18,9 +18,13 @@ let backupFailed = false;   // show the quota toast once, not every 10s, until a
    It records the file path too, so checkRecovery() can reattach the novel to its file. */
 export function localBackup() {
   flushNovel();
-  const payload = JSON.stringify({ ts: Date.now(), path: currentFilePath, novel });
+  const payload = JSON.stringify({ ts: Date.now(), path: currentFilePath, revision: fileRevision, novel });
   if (hasTauri) {
-    invoke('autosave', { content: payload }).catch(e => console.error(e));
+    invoke('autosave', { content: payload }).then(() => { backupFailed = false; }).catch(e => {
+      console.error(e);
+      if (!backupFailed) toast(t('conflict.backupFailed'));
+      backupFailed = true;
+    });
   } else {
     try {
       localStorage.setItem(LS_KEY, payload);
@@ -85,7 +89,7 @@ export async function checkRecovery() {
         }
         try {
           if (!mayReplace()) { done('declined'); return; }
-          setCurrentNovel(payload, path); forgetSavedHistory(); markDirty();
+          setCurrentNovel(payload, path, !!path, null, data.revision); forgetSavedHistory(); markDirty();
           toast(path || !data.path ? t('autosave.recovered') : t('autosave.recoveredUnsaved'));
           done('restored');
         } catch (e) {
@@ -99,6 +103,7 @@ export async function checkRecovery() {
 }
 
 export function init() {
+  if (hasTauri) window.addEventListener('focus', checkDisk);
   setInterval(() => { if (dirty && novel) localBackup(); }, 10000); // every 10s while dirty
   /* Every 30s while dirty: save to the novel's own file when it has one (desktop only;
      save_novel keeps at most one backup copy per 10 minutes, so this cadence does not flood

@@ -10,7 +10,11 @@ export const listen = hasTauri ? TAURI.event.listen : async () => () => {};
    window is shielded (body.native-dialog blocks the mouse, the capture listener below the
    keyboard), so nothing can edit, close or open behind a pending save or open. */
 export let nativeDialogOpen = false;
-export async function pickPath(cmd, args) {
+export function pickPath(cmd, args) {
+  return shieldedInvoke(cmd, args);
+}
+export async function shieldedInvoke(cmd, args) {
+  if (nativeDialogOpen) throw new Error('Another native operation is pending');
   nativeDialogOpen = true;
   document.body.classList.add('native-dialog');
   try { return await invoke(cmd, args); }
@@ -19,6 +23,7 @@ export async function pickPath(cmd, args) {
 
 export function init() {
   document.addEventListener('keydown', e => {
+    if (document.querySelector("dialog[open]")) { e.stopImmediatePropagation(); return; }
     if (nativeDialogOpen) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 }

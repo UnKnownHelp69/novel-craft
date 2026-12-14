@@ -19,11 +19,9 @@ on:
         required: false
         type: string
 
-# Never cancel a release mid-flight: a half-uploaded draft is worse than a slow one.
-# The group is per ref, so a tag push (refs/tags/vX.Y.Z) and a manual run (refs/heads/main)
-# for the same version do not queue behind each other — they run side by side.
+# Serialize dispatch and tag triggers too. Both may refer to the same release.
 concurrency:
-  group: release-${{ github.ref }}
+  group: novelcraft-release
   cancel-in-progress: false
 
 permissions:
@@ -37,7 +35,7 @@ jobs:
     name: Verify version
     runs-on: ubuntu-22.04
     outputs:
-      published: ${{ steps.published.outputs.found }}
+      release-id: ${{ steps.draft.outputs.id }}
       version: ${{ steps.resolve.outputs.version }}
       tag: ${{ steps.resolve.outputs.tag }}
     steps:
@@ -87,22 +85,31 @@ jobs:
           echo "version=$requested" >> "$GITHUB_OUTPUT"
           echo "tag=v$requested" >> "$GITHUB_OUTPUT"
 
-      - name: Check for an already published release
-        id: published
+      - name: Reserve one draft for all platforms
+        id: draft
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
-          found=$(jq -s --arg tag "$TAG" 'any(.[][]; .tag_name == $tag and (.draft | not))' releases.json)
-          echo "found=$found" >> "$GITHUB_OUTPUT"
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api --paginate "$api?per_page=100" | jq -s --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)]' > matches.json
+          if jq -e 'any(.[]; .draft | not)' matches.json; then
+            echo "Already published, skipping."
+            exit 0
+          fi
+          case $(jq length matches.json) in
+            0) id=$(gh api "$api" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                -f name="NovelCraft $TAG" -F draft=true -F prerelease=false \
+                -f body="Download the installer for your platform below." --jq .id) ;;
+            1) id=$(jq -er --arg sha "$GITHUB_SHA" '.[0] | select(.target_commitish == $sha and .draft and (.prerelease | not)) | .id' matches.json) ;;
+            *) echo "::error::Multiple drafts for $TAG"; exit 1 ;;
+          esac
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   release:
-    if: needs.verify-version.outputs.published == 'false'
+    if: needs.verify-version.outputs.release-id != ''
     name: Build installers (${{ matrix.platform }})
     needs: verify-version
-    outputs:
-      release-id: ${{ steps.upload.outputs.releaseId }}
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -146,10 +153,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      # All three jobs target the same tag; the action creates the draft release on
-      # first use and uploads into the existing one afterwards.
       - name: Build and attach to draft release
-        id: upload
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -157,22 +161,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.verify-version.outputs.tag }}
-          releaseName: NovelCraft ${{ needs.verify-version.outputs.tag }}
-          releaseBody: |
-            Download the installer for your platform below.
-
-            - **Windows** — `.msi` or `-setup.exe`
-            - **macOS** — `.dmg` (universal: Apple Silicon and Intel)
-            - **Linux** — `.AppImage`, `.deb` or `.rpm`
-
-            These builds are **not code-signed yet**, so Windows SmartScreen and macOS
-            Gatekeeper will warn on first launch. On Windows choose "More info" then
-            "Run anyway"; on macOS right-click the app and choose "Open".
-          releaseDraft: true
-          prerelease: false
-          # latest.json: the manifest installed copies read (via releases/latest) to find updates.
-          uploadUpdaterJson: true
+          releaseId: ${{ needs.verify-version.outputs.release-id }}
+          # Only the final job writes latest.json, after verifying all signed packages.
+          uploadUpdaterJson: false
           # Update packages are only built for releases: PR builds have no signing key.
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
 
@@ -184,17 +175,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.verify-version.outputs.tag }}
-      RELEASE_ID: ${{ needs.release.outputs.release-id }}
+      RELEASE_ID: ${{ needs.verify-version.outputs.release-id }}
     steps:
-      - name: Resolve signed packages against the completed draft
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+      - name: Verify all signatures and generate permanent tag URLs
         run: |
           gh api "repos/$GH_REPO/releases/$RELEASE_ID" > release.json
           jq -e --arg tag "$TAG" '.draft and .tag_name == $tag' release.json
-          gh release download "$TAG" --pattern latest.json
-          jq -e --slurpfile release release.json '
-            ($release[0].assets | map({key: .url, value: .browser_download_url}) | from_entries) as $urls
-            | if (.platforms | length) == 0 then error("empty platform list") else . end
-            | .platforms[] |= (.url = ($urls[.url] // (if (.url | IN($urls[])) then .url else error("unknown package URL") end)))
-          ' latest.json > public.json
-          mv public.json latest.json
+          gh release download "$TAG" --dir packages
+          node scripts/updater.mjs
           gh release upload "$TAG" latest.json --clobber
+          gh release download "$TAG" --pattern latest.json --output uploaded.json
+          cmp latest.json uploaded.json

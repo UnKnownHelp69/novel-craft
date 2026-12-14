@@ -547,7 +547,8 @@ function delayedFilePage() {
       event: { listen: async () => {} },
       window: { getCurrentWindow: () => ({ onCloseRequested() {}, onResized() {} }) },
       core: { async invoke(cmd, args) {
-        if (cmd === 'read_text' || cmd === 'read_backup') return new Promise(resolve => reads[args.path] = resolve);
+        if (cmd === 'read_novel') return new Promise(resolve => reads[args.path] = content => resolve({ content, revision: 'original' }));
+        if (cmd === 'read_backup') return new Promise(resolve => reads[args.path] = resolve);
         if (cmd === 'save_novel') return new Promise((resolve, reject) => writes.push({ content: args.content, resolve, reject }));
         if (cmd === 'list_backups') return [{ name: 'copy', created: 1, size: 40 }];
         if (cmd === 'autosave') window.recovery = JSON.parse(args.content).novel;

@@ -14,7 +14,7 @@ async function destroyWindow() {
 /* Every close path (our button, the OS) ends here: close at once when nothing is unsaved,
    otherwise ask Save / Discard / Cancel. */
 export function requestClose() {
-  if (nativeDialogOpen) return;   // finish (or cancel) the open file dialog first
+  if (nativeDialogOpen || document.querySelector('dialog[open]')) return;   // finish (or cancel) the open file dialog first
   // Clean close: the open novel matches disk. With no novel open (start menu, e.g. after
   // declining recovery) the backup is left alone so it is offered again next launch.
   if (!dirty) { if (novel) clearBackup(); destroyWindow(); return; }

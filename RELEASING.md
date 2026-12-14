@@ -42,8 +42,8 @@ version itself, so the bump stays a reviewed commit.
 
 ```bash
 git checkout main && git pull
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.3.1
+git push origin v1.3.1
 ```
 
 The version check runs against `tauri.conf.json` *at the tagged commit*, so tagging a commit from
@@ -53,9 +53,9 @@ before the bump fails within a minute.
 optional (empty means "whatever `tauri.conf.json` says"). The jobs check out and build the branch
 picked there, so starting the run from another branch ships that branch's code.
 
-> **Never use both for the same version.** The two runs are not serialized (a tag run and a branch
-> run fall into different concurrency groups), so both build, and you get **two drafts under the
-> same tag** — this has happened before. If it does, delete one draft before publishing.
+Use one trigger per release. A shared concurrency group serializes manual and tag runs.
+The version check reserves one draft for all platforms. A rerun reuses it only for the same
+commit. Duplicate drafts or a different commit stop the workflow for review.
 
 Publishing a draft can also push its tag. The workflow checks for a published release of that
 version and skips the installer jobs when it finds one. Release builds rely on CI passing on
@@ -71,25 +71,20 @@ the PRs that reached `main`.
    - macOS: one universal `.dmg` (Apple Silicon + Intel; the slowest job, since the Rust code is
      compiled for both architectures)
 
-   Each job also builds the signed update package for its platform (`.sig` next to it), and the
-   release gets `latest.json`, the manifest installed copies read to find the update. Once all
-   builds finish, the workflow resolves its package URLs to public release downloads.
-
-   Each job uploads its files to the draft release `NovelCraft vX.Y.Z`; whichever finishes first
-   creates the draft, the others add to it. A job that fails just leaves its installers missing —
-   the other platforms still upload. Use **Re-run failed jobs** to fill the gap.
-
-A second run for the same ref queues behind the first instead of cancelling it (a half-uploaded
-draft is worse than a slow one).
+   Each job uploads its packages and signatures to the same draft by release ID.
+   Use **Re-run failed jobs** to retry a missing platform.
+3. **Finalize updater download URLs** downloads the draft assets and checks their SHA-256
+   digests and update signatures against the app's public key. It generates `latest.json`
+   once for all 13 updater targets using permanent tag URLs. Draft download URLs contain
+   a temporary slug that expires at publication. The job downloads the uploaded manifest
+   again and compares it byte for byte.
 
 ### 4. Review and publish
 
 On the Releases page, open the draft → **Edit**:
 
 - [ ] Every installer listed in step 3 is attached.
-- [ ] Release notes: the draft comes with a short preset text (which installer to pick, and how to
-      get past the unsigned-build warnings — keep that part). **Generate release notes** adds the
-      list of PRs merged since the previous release; trim it to something readable.
+- [ ] Add release notes, installer choices and first-launch warnings for unsigned builds.
 - [ ] `latest.json` is attached (installed copies find updates through it).
 - [ ] **Set as a pre-release** only if the build may still be rough: installed copies are **not**
       offered a pre-release (they read `releases/latest`, which skips pre-releases and drafts).
