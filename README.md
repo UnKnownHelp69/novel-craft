@@ -42,6 +42,14 @@ Windows или macOS могут предупредить, что издател�
 
 Нажмите **Ctrl+K** или **Cmd+K** на Mac, чтобы открыть **Поиск и команды**. Введите название команды, имя героя, заголовок сцены или фразу из рукописи.
 
+### Работать с несколькими сценами
+
+Чтобы редактировать главу целиком, нажмите **Редактировать несколько сцен** в шапке рукописи. Выберите главу или отметьте отдельные сцены. Текст откроется на одной странице, у каждой сцены сохранится своя история.
+
+Чтобы поставить тексты рядом, перетащите главу или сцену из рукописи к краю редактора. Подсветка покажет место вставки. Можно также нажать **Разделить экран** справа вверху и выбрать раскладку до шести областей. Перетаскивайте заголовки для перестановки и границы для изменения размеров. В режиме фокуса все области остаются на экране.
+
+В разделе **Материалы** слева добавьте PDF, Markdown или изображения. Перетащите файл в редактор, чтобы сверяться с ним во время работы. Вложения сохраняются внутри файла `.novel` и увеличивают его размер.
+
 ### Настроить редактор
 
 Откройте **Настройки → Оформление** с главного экрана или через шестерёнку внизу слева. У каждой темы есть светлый и тёмный варианты. Можно выбрать «Графит», «Золото», «Лес», «Прилив» или «Роза» и включить переключение вслед за системой.
@@ -182,6 +190,14 @@ Windows or macOS may warn that the publisher is unverified. Only install a file 
 | Markdown or plain text | `# Chapter title` | `## Scene title` |
 
 Press **Ctrl+K** (**Cmd+K** on Mac) to open **Search and commands**. Type a command, a scene title, a character’s name or a phrase from your manuscript.
+
+### Work with multiple scenes
+
+Choose **Edit multiple scenes** above the manuscript tree. Select a whole chapter or a few scenes to edit them on one page. Each scene keeps its own history.
+
+To compare scenes, drag a chapter or scene from the tree to the edge of the editor. The highlight shows where it will open. You can also choose **Split view** at the top right and pick a layout with up to six panes. Drag headings to rearrange panes and dividers to resize them. Focus mode keeps all panes visible.
+
+Use **Reference** on the left to add PDFs, Markdown files or images. Drag a file into the editor to consult it while writing. Attachments travel inside the `.novel` file and increase its size.
 
 ### Make it yours
 
