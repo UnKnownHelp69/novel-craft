@@ -271,6 +271,18 @@ test('typing stays responsive in a 30,000-word scene', async () => {
   } finally { await close(); }
 });
 
+test('PDF export remains available in a WebView without module workers', async () => {
+  const { page, close } = await appPage({ csp: true });
+  try {
+    const header = await page.evaluate(async () => {
+      window.Worker = undefined;
+      const { bytes } = await app.renderBookPdf([{ type: 'scene', html: '<p>Тест</p>' }], {});
+      return new TextDecoder().decode(bytes.subarray(0, 5));
+    });
+    assert.equal(header, '%PDF-');
+  } finally { await close(); }
+});
+
 test('the app runs under the desktop CSP without violations', async () => {
   const { page, errors, close } = await appPage({ csp: true });
   try {
@@ -289,12 +301,17 @@ test('the app runs under the desktop CSP without violations', async () => {
       app.openMap(); app.closeMap();
       app.openCompile(); document.getElementById('compPreviewBtn').click();
     });
+    let workerStarted = false, fallback = false;
+    page.on('worker', worker => { if (worker.url().endsWith('/pdf-worker.js')) workerStarted = true; });
+    page.on('console', msg => { if (msg.text().includes('foreground PDF')) fallback = true; });
     const signature = { pdf: '%PDF-', epub: 'PK', docx: 'PK', html: '<!DOCTYPE html>', txt: 'ТЕСТ' };
     for (const [kind, head] of Object.entries(signature)) {
       const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.evaluate(k => app.doCompExport(k), kind)]);
       const bytes = await readFile(await download.path());
       assert.strictEqual(bytes.subarray(0, Buffer.byteLength(head)).toString('utf8'), head, kind + ' export');
     }
+    assert.ok(workerStarted && !fallback, 'PDF ran in its own worker');
+    assert.equal(await page.locator('#compExportBtn').isDisabled(), false);
     const state = await page.evaluate(() => ({
       violations: window.__csp,
       highlightRules: document.getElementById('noteHiliteStyles').sheet.cssRules.length,

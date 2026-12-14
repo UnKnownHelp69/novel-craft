@@ -173,6 +173,9 @@ in `src/vendor/`. Keep the JS API and Rust Tauri minor versions in sync. The
 global Tauri object is disabled. The backend still enforces file grants for each command.
 
 **Exports.** Noto Serif TrueType faces and their OFL license live in `src/fonts/pdf/`.
+The UI parses scene HTML into text runs. A module worker lays out pages and
+embeds fonts without blocking editing during large exports. Older WebViews that
+cannot start the worker use the same renderer in the foreground.
 The PDF layout measures advances by face and size. pdf-lib and fontkit embed glyph
 subsets. Check exported pages with `pdffonts`, `pdftotext` and `pdftoppm`.
 DOCX and EPUB share fflate. The uncompressed EPUB mimetype must remain first.
