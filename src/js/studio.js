@@ -83,6 +83,7 @@ function modalKeys() {
     }).observe(dialog, { attributes: true, attributeFilter: ['class'] });
   }
   document.addEventListener('keydown', e => {
+    if (e.target.closest?.('dialog[open]')) return;
     const dialog = dialogs.filter(d => !d.classList.contains('hidden'))
       .sort((a, b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex)).at(-1);
     if (!dialog) return;

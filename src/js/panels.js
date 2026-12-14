@@ -111,7 +111,7 @@ function resizable(panel, side) {
       drag.collapse = setTimeout(() => {
         finish(false); // restore the last comfortable width for the toolbar button
         if (panel.offsetWidth) $('#toggle' + side).click();
-      }, 225);
+      }, 112.5);
     }
   };
   grip.onpointerup = e => { if (drag?.id === e.pointerId) finish(true); };

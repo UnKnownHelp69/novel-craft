@@ -27,6 +27,7 @@ function actions() {
     ['ui.tree.openNovel', 'Ctrl O', click('esOpen')],
     ['import.title', '', click('esImport')],
     ['ui.settings.title', '', preferences],
+    ['theme.create', '', click('themeCreate')],
     ['studio.switch', '', click('themeSwitch')]
   ];
   if (novel || shortcuts) items.push(

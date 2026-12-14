@@ -15,9 +15,15 @@ import { renderNoteCard, renderNotes, renderNoteTypeSettings } from './notes.js'
 
 const PREF_KEY = 'novelcraft:prefs';
 export function loadPrefs() {
-  try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; }
+  try {
+    const value = JSON.parse(localStorage.getItem(PREF_KEY));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
 }
-export function savePrefs(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (_) {} }
+export function savePrefs(p) {
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); return true; }
+  catch { return false; }
+}
 
 /* The stored preference is the source of truth: startup re-applies it on every launch,
    whatever frame the window opened with. body.native-titlebar hides the custom controls. */
