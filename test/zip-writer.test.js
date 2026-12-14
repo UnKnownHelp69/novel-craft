@@ -1,4 +1,4 @@
-/* Coverage for the hand-rolled ZIP writer behind both the EPUB and the DOCX export.
+/* Coverage for the ZIP writer behind both the EPUB and the DOCX export.
  *
  * makeZip() is the single shared piece of both exporters, so anything wrong in it
  * corrupts two formats at once — and corrupts them quietly: an archive with a bad CRC or
@@ -97,8 +97,8 @@ test('every declared CRC, offset and size in a built archive is correct', () => 
     assert.strictEqual(crc32(e.data), expectedCrc, `${src.name}: CRC does not match the stored bytes`);
 
     for (const [where, rec] of [['local header', e.local], ['central directory', e.central]]) {
-      assert.strictEqual(rec.method, 0, `${src.name}: ${where} must declare store (no compression)`);
-      assert.strictEqual(rec.compressedSize, src.bytes.length, `${src.name}: ${where} compressed size`);
+      assert.strictEqual(rec.method, src.name === 'mimetype' ? 0 : 8, `${src.name}: ${where} method`);
+      assert.strictEqual(rec.compressedSize, e.local.compressedSize, `${src.name}: ${where} compressed size`);
       assert.strictEqual(rec.uncompressedSize, src.bytes.length, `${src.name}: ${where} uncompressed size`);
     }
 
@@ -106,7 +106,7 @@ test('every declared CRC, offset and size in a built archive is correct', () => 
     // by accumulating the sizes of everything written before it.
     assert.strictEqual(e.central.localHeaderOffset, expectedLocalOffset,
       `${src.name}: central directory records the wrong local-header offset`);
-    expectedLocalOffset += LOCAL_FIXED + nameBytes.length + src.bytes.length;
+    expectedLocalOffset += LOCAL_FIXED + nameBytes.length + e.local.compressedSize;
 
     assert.deepStrictEqual(Buffer.from(e.data), Buffer.from(src.bytes),
       `${src.name}: content did not round-trip byte for byte`);
@@ -162,7 +162,7 @@ test('file data containing raw ZIP header magic does not confuse the archive', (
 
   const files = [
     { name: 'a.txt', bytes: bytes('first') },
-    { name: 'decoy.bin', bytes: decoy },
+    { name: 'decoy.bin', store: true, bytes: decoy },
     { name: 'z.txt', bytes: bytes('last') }
   ];
   const zip = makeZip(files);
@@ -202,4 +202,11 @@ test('filenames with nested paths survive exactly, without separator rewriting',
   assert.ok(names.includes('META-INF/container.xml'));
   assert.ok(names.includes('OEBPS/text/ch1.xhtml'));
   assert.ok(!names.some(n => n.includes('\\')), 'a path separator was rewritten');
+});
+
+test('repeated manuscript content is compressed and independently inflates', () => {
+  const bytes = enc.encode('Однажды в лесу. '.repeat(10000));
+  const zip = makeZip([{ name: 'word/document.xml', bytes }]);
+  assert.ok(zip.length < bytes.length / 10);
+  assert.deepEqual(readZip(zip).entries[0].data, Buffer.from(bytes));
 });
