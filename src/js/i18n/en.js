@@ -3,6 +3,23 @@
    area of the app they belong to. {name} is a placeholder; an object is a plural entry with
    Intl.PluralRules forms (English uses one / other). */
 export default {
+  'desk.reference': 'Split view',
+  'desk.scene': 'Scene',
+  'desk.chapter': 'Chapter',
+  'desk.character': 'Character',
+  'desk.material': 'Reference',
+  'desk.pdf': 'Open PDF',
+  'desk.float': 'Float window',
+  'desk.dock': 'Dock right',
+  'desk.empty': 'No characters',
+  'desk.pdfError': 'Could not open this PDF. Check that the file is valid and has no password.',
+  'desk.loading': 'Loading…',
+  'desk.prev': 'Previous page',
+  'desk.next': 'Next page',
+  'desk.refresh': 'Refresh',
+  'desk.widen': 'Widen',
+  'desk.narrow': 'Narrow',
+  'desk.new': 'Add window',
   'desk.sequence': 'Edit multiple scenes',
   'desk.open': 'Open together',
   'desk.single': 'Single scene',

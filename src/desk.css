@@ -29,3 +29,38 @@ body:not(.corkboard-mode,.focus) #sequenceBar:not([hidden]) {
 .sequence-title.current::after { background:color-mix(in srgb,var(--accent) 32%,transparent); }
 .sequence-text:empty::before { content:'…'; }
 .sequence-text:focus-visible { outline:1px solid var(--accent); }
+
+.reference {
+  display:flex; flex-direction:column; min-width:260px; width:clamp(282px,35vw,640px);
+  flex:none; background:var(--panel); border-left:1px solid var(--line); color:var(--text);
+}
+.reference.floating {
+  position:fixed; z-index:31; width:min(415px,94vw); height:min(520px,75vh);
+  min-height:180px; max-width:100vw; max-height:100vh; resize:both; overflow:hidden;
+  border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 40px #0003;
+}
+.reference.front { z-index:32; }
+.reference header,.ref-tools,.ref-content nav { display:flex; align-items:center; gap:6px; padding:8px 12px; }
+.reference header { padding-bottom:0; }
+.reference.floating header { cursor:move; touch-action:none; }
+.reference header strong { margin-right:auto; font-size:14px; font-weight:600; }
+.reference .icon-btn { font-size:18px; width:28px; height:28px; flex:none; }
+.ref-tools { border-bottom:1px solid var(--line); padding-bottom:12px; }
+.ref-tools .control { min-width:0; padding:6px; font-size:12px; flex:1; }
+.ref-tools .control:first-child { flex:0 1 105px; }
+.ref-tools .ref-pdf { padding:6px 9px; font-size:12px; margin-left:auto; }
+.ref-content { padding:20px; overflow:auto; flex:1; user-select:text; overflow-wrap:anywhere; }
+.ref-content h2 { font:600 1.25em var(--serif); margin:0 0 1em; }
+.ref-content .reading-text { font:var(--fs)/var(--lineHeight) var(--doc-font); margin-bottom:2em; }
+.ref-detail { white-space:pre-wrap; line-height:1.55; margin:4px 0 16px; }
+.ref-content h4 { margin:0; }
+.ref-content:has(nav) { padding:0; }
+.ref-content nav { position:sticky; top:0; background:var(--panel); font-size:12px; white-space:nowrap; }
+.ref-content nav span:first-child { flex:1; overflow:hidden; text-overflow:ellipsis; }
+.pdf-sheet { padding:8px; }
+.pdf-sheet canvas { width:100%; display:block; }
+body.split-desk #editorArea { min-width:min(36vw,390px); }
+body.split-desk #leftPanel { max-width:22vw; }
+body.split-desk #rightPanel { position:absolute; right:0; top:var(--bar-height); bottom:0; z-index:20; box-shadow:-8px 0 20px #0002; }
+body.split-desk #referenceButton { color:var(--accent); }
+body:is(.focus,.corkboard-mode,.no-novel) .reference { display:none; }

@@ -1,6 +1,23 @@
 /* Русские строки интерфейса. Ключи те же, что в en.js; множественное число, формы
    one / few / many (1 сцена, 2 сцены, 5 сцен), Intl.PluralRules выбирает нужную. */
 export default {
+  'desk.reference': 'Разделить экран',
+  'desk.scene': 'Сцена',
+  'desk.chapter': 'Глава',
+  'desk.character': 'Персонаж',
+  'desk.material': 'Материалы',
+  'desk.pdf': 'Открыть PDF',
+  'desk.float': 'В отдельное окно',
+  'desk.dock': 'Закрепить справа',
+  'desk.empty': 'Нет персонажей',
+  'desk.pdfError': 'Не удалось открыть PDF. Проверьте, что файл не повреждён и не защищён паролем.',
+  'desk.loading': 'Загрузка…',
+  'desk.prev': 'Предыдущая страница',
+  'desk.next': 'Следующая страница',
+  'desk.refresh': 'Обновить',
+  'desk.widen': 'Расширить',
+  'desk.narrow': 'Сузить',
+  'desk.new': 'Добавить окно',
   'desk.sequence': 'Редактировать несколько сцен',
   'desk.open': 'Открыть вместе',
   'desk.single': 'К одной сцене',

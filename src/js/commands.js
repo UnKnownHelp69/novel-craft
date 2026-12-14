@@ -39,6 +39,7 @@ function actions() {
     ['analysis.title', '', click('navAnalysis')],
     ['reader.title', '', click('navReader')],
     ['desk.sequence', '', click('sequenceButton')],
+    ['desk.reference', '', click('referenceButton')],
     ['type.title', '', click('fixTypography')],
     ['ui.topbar.compile', '', click('btnCompile')],
     ['studio.manuscript', '', () => { manuscript(); $('#corkBack').click(); }],

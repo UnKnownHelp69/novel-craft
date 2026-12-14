@@ -24,3 +24,12 @@ for (const name of ['lit-html', 'dompurify', 'fflate', '@tauri-apps/api', 'pdf-l
     ['pdf-lib', '@pdf-lib/standard-fonts'].includes(name) ? 'LICENSE.md' : name === 'tslib' ? 'LICENSE.txt' : 'LICENSE';
   await copyFile('node_modules/' + name + '/' + license, 'src/vendor/' + name.replace('/', '-') + '.txt');
 }
+
+// PDF.js is loaded only for local reference documents. Use .js because
+// webviews and our offline asset server must agree on the module MIME type.
+for (const [source, target] of [
+  ['legacy/build/pdf.min.mjs', 'viewer.js'],
+  ['legacy/build/pdf.worker.min.mjs', 'viewer-worker.js'],
+  ['legacy/build/pdf.d.mts', 'viewer.d.ts'],
+  ['LICENSE', 'pdfjs-dist.txt']
+]) await copyFile('node_modules/pdfjs-dist/' + source, 'src/vendor/' + target);
