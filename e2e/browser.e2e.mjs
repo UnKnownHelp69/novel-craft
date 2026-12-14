@@ -309,10 +309,12 @@ test('the app runs under the desktop CSP without violations', async () => {
   } finally { await close(); }
 });
 
-for (const lang of ['en', 'ru']) test(`at the minimum window width the save indicator stays visible (${lang})`, async () => {
+const [windowConfig] = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url))).app.windows;
+for (const width of [windowConfig.minWidth, Math.floor(1366 / 1.25)])
+for (const lang of ['en', 'ru']) test(`at ${width}px the save indicator stays visible (${lang})`, async () => {
   const { page, close } = await appPage();
   try {
-    await page.setViewportSize({ width: 1100, height: 600 });
+    await page.setViewportSize({ width, height: windowConfig.minHeight });
     const m = await page.evaluate(lang => {
       const sel = document.getElementById('uiLanguage');
       sel.value = lang; sel.dispatchEvent(new Event('change'));
