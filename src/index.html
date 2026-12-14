@@ -290,6 +290,27 @@
             <option value="light" data-i18n="studio.light"></option>
             <option value="auto" data-i18n="settings.languageAuto"></option>
           </select>
+          <div class="theme-actions">
+            <button type="button" class="tbtn" id="themeCreate" data-icon="plus"><span data-i18n="theme.create"></span></button>
+            <button type="button" class="tbtn" id="themeEdit" data-icon="pencil" data-i18n-aria-label="common.edit" data-i18n-title="common.edit" hidden></button>
+            <button type="button" class="tbtn" id="themeImport" data-icon="folder-open" data-i18n-aria-label="theme.import" data-i18n-title="theme.import"></button>
+            <button type="button" class="tbtn" id="themeExport" data-icon="download" data-i18n-aria-label="theme.export" data-i18n-title="theme.export"></button>
+            <input id="themeFile" type="file" accept=".json" hidden>
+          </div>
+          <div id="themeMessage" role="status" hidden></div>
+          <label class="field-label" for="density" data-i18n="theme.density"></label>
+          <select class="control" id="density">
+            <option value="compact" data-i18n="theme.compact"></option>
+            <option value="standard" data-i18n="theme.standard"></option>
+            <option value="roomy" data-i18n="theme.roomy"></option>
+          </select>
+          <label class="field-label" for="uiFont" data-i18n="theme.font"></label>
+          <select class="control" id="uiFont">
+            <option value="inter">Inter</option>
+            <option value="roboto">Roboto</option>
+            <option value="system" data-i18n="theme.system"></option>
+          </select>
+          <button type="button" class="tbtn" id="resetLook" data-i18n="theme.resetLook"></button>
           <div class="settings-sub" data-i18n="ui.settings.general">General</div>
           <label class="field-label" for="uiLanguage" data-i18n="ui.settings.language">Interface language</label>
           <select id="uiLanguage" class="control"></select>
@@ -337,6 +358,8 @@
           <input type="range" id="columnWidth" min="480" max="980" step="20" class="slider">
           <label class="field-label" for="lineHeight" data-i18n="studio.leading"></label>
           <input type="range" id="lineHeight" min="1.2" max="2.2" step=".1" class="slider">
+          <label class="field-label" for="paragraphGap"><span data-i18n="theme.gap"></span> <output id="gapValue" for="paragraphGap"></output></label>
+          <input type="range" id="paragraphGap" min="0" max="2" step=".05" class="slider">
           <label class="toggle-row"><input type="checkbox" id="bookStyle"><span data-i18n="studio.indent"></span></label>
           <div class="settings-sub" data-i18n="ui.settings.noteTypes">Note Types</div>
           <div id="noteTypeList" class="note-type-list"></div>

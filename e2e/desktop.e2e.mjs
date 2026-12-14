@@ -457,3 +457,31 @@ test('desktop reading, timeline and analysis use the open book without editing i
     return { label, readOnly, text, selected: getSelection().toString(), dirty: app.dirty };`);
   assert.deepEqual(result, { label: '15:30', readOnly: true, text: 'Sea sea.', selected: 'Sea sea', dirty: false });
 });
+
+test('desktop imports a pair through the native picker and saves both modes locally', {
+  skip: skip || (!has('xdotool') && 'xdotool is not installed')
+}, async () => {
+  await startApp();
+  const path = join(WORK, 'theme.json');
+  const data = await exec(`if (!document.getElementById('modalOverlay').classList.contains('hidden')) document.getElementById('modalCancel').click();
+    app.preferences();
+    return app.encodeTheme('Copper', app.themes.gold);`);
+  writeFileSync(path, data);
+  await exec("document.getElementById('themeImport').click()");
+  await sleep(2500);
+  execFileSync('sh', ['-c', `xdotool search --sync --onlyvisible --name "Open" windowfocus --sync key --clearmodifiers ctrl+l;
+    sleep 0.5; xdotool type --delay 20 '${path}'; sleep 0.5; xdotool key Return`], { timeout: 20000 });
+  for (let i = 0; i < 50 && !await exec("return !!document.querySelector('#themeBuilder[open]')"); i++) await sleep(120);
+  const result = await exec(`
+    const el = id => document.getElementById(id);
+    const name = el('themeName').value;
+    el('theme-dark').click();
+    el('hex-accent').value = '#fac090';
+    el('hex-accent').dispatchEvent(new Event('input'));
+    el('theme-light').click();
+    el('themeSave').click();
+    const entry = app.loadPrefs().customThemes.find(x => x.name === name);
+    return [name, entry.dark.accent, entry.light.accent, app.themes.gold.light.accent, app.dirty];`);
+  assert.deepStrictEqual(result, ['Copper', '#fac090', result[3], result[3], false]);
+  assert.strictEqual(readFileSync(path, 'utf8'), data);
+});

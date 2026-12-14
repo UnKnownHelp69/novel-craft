@@ -1,222 +1,139 @@
 # NovelCraft
 
-**A distraction-free studio for writing novels**, for Windows, macOS and Linux. Write in scenes,
-keep your characters, places and notes next to the text, and turn the finished manuscript into a
-PDF, EPUB or Word file in one click. Everything about a novel lives in a single `.novel` file on
-your computer — no account, no cloud.
+Write your novel one scene at a time. Keep the manuscript, notes, character profiles and maps together in a single `.novel` file on your computer. You can write offline without an account.
 
-[![CI](https://github.com/UnKnownHelp69/novel-craft/actions/workflows/ci.yml/badge.svg)](https://github.com/UnKnownHelp69/novel-craft/actions/workflows/ci.yml)
-![built with AI](https://img.shields.io/badge/built%20with-AI%20agent-8a7549)
+**[Download NovelCraft](https://github.com/UnKnownHelp69/novel-craft/releases/latest)** · [Get started](#start-your-book) · [Make it yours](#make-it-yours) · [Recover your work](#save-and-recover-your-work) · [Export](#export-your-book)
 
-![The editor: chapters and scenes on the left, margin notes on the text, characters and notes on the right](docs/screenshots/editor.png)
+![The manuscript tree, a scene in the editor and notes linked to selected phrases](docs/screenshots/editor.png)
 
-## Download
+## Install NovelCraft
 
-Get the installer for your system from the
-**[Releases page](https://github.com/UnKnownHelp69/novel-craft/releases)** (open the newest
-release and look under *Assets*):
+Open the [latest release](https://github.com/UnKnownHelp69/novel-craft/releases/latest) and expand **Assets**. Choose one file for your computer.
 
-| System | File to download |
-|---|---|
-| **Windows** 10 / 11 | `NovelCraft_…_x64-setup.exe` (or the `.msi`) |
-| **macOS** (Apple Silicon and Intel) | `NovelCraft_…_universal.dmg` |
-| **Linux** | `.AppImage` (runs anywhere), `.deb` (Debian, Ubuntu, Mint) or `.rpm` (Fedora, openSUSE) |
+| Your computer | What to download |
+| --- | --- |
+| Windows 10 or 11, 64-bit | The file ending in `-setup.exe`. Use `.msi` if you prefer Windows Installer. |
+| Mac with Apple silicon or Intel | Open the `.dmg` and drag NovelCraft to Applications. |
+| Ubuntu, Debian or Mint | Open the `.deb` with your software installer. |
+| Fedora or openSUSE | Choose the `.rpm` package. |
+| Other 64-bit Linux distributions | Download the `.AppImage` and allow it to run in the file’s permissions. |
 
-From version 1.2 on, NovelCraft keeps itself up to date: it checks for a new version at startup
-and offers to install it (*Settings* has the switch, and *Help ▸ Check for Updates…* checks now).
-Updates are signed, and the app installs only an update signed by NovelCraft's own key. If you
-have 1.1 or older, install 1.2 by hand once.
+Windows or macOS may warn that the publisher is unverified. Only install a file you trust from the official release page. Once installed, NovelCraft can check for updates at startup. You can also check manually in **Settings**.
 
-The builds are not code-signed, so the system warns the first time you install the app:
+## Start your book
 
-- **Windows** — SmartScreen says "Windows protected your PC": click **More info**, then **Run anyway**.
-- **macOS** — "cannot be opened because the developer cannot be verified": right-click the app in
-  *Applications*, choose **Open**, then **Open** again. This is needed only once.
-- **Linux (AppImage)** — make the file executable first (`chmod +x NovelCraft_*.AppImage`, or
-  *Properties ▸ Permissions ▸ Allow executing* in your file manager).
+1. Choose **New Novel** and pick a name and location for the `.novel` file. You’ll see one empty scene.
+2. Double-click the title in the top bar to name your book. Start writing in the centre of the page.
+3. Select a phrase to format it or attach a note. Click **+** beside a chapter to add another scene.
+4. Save with **Ctrl+S** (**Cmd+S** on Mac). Next time, pick the book from your recent files or drag it into NovelCraft.
 
-## What it does
+**Already writing in Word?** Choose **Import manuscript** on the start screen. Preview the chapter breaks, then create a book or append to an open one. Your original stays untouched.
 
-**Start and resume.** Open a recent novel at the scene you last visited, drop a single
-`.novel` file on the window, or start a new manuscript. Click the feather to return to the
-library or save a copy. Settings can reopen the last file automatically on desktop.
+| Source | Chapter headings | Scene headings |
+| --- | --- | --- |
+| Word (`.docx`) | Heading 1 | Heading 2 |
+| Markdown or plain text | `# Chapter title` | `## Scene title` |
 
-**Import a manuscript.** Choose **Import manuscript** in the library or File menu. Preview
-the chapter and scene boundaries before creating a novel or appending to the current one.
-Undo an append in one step. The original file stays untouched.
+Press **Ctrl+K** (**Cmd+K** on Mac) to open **Search and commands**. Type a command, a scene title, a character’s name or a phrase from your manuscript.
 
-- In DOCX, use Heading 1 for chapters and Heading 2 for scenes. Paragraphs, basic emphasis
-  and supported embedded pictures carry over. Check complex layouts and tables after import.
-- In Markdown or TXT, use `#` and `##` for the same structure. The automatic rule also
-  recognises numbered titles such as *Chapter 1* and *Глава II*. A line containing `***`,
-  `# # #` or `---` starts another scene.
-- The import limit is 32 MiB for the file and for the expanded Word parts read by the app.
-  Text files can contain up to 150,000 lines.
+## Make it yours
 
-**Chapters and scenes.** A chapter is a folder of scenes; a scene is what you write in. Each scene
-has a status (draft / review / done), a point-of-view character, a location and a time of day.
-Drag scenes and chapters to reorder them. Deleting is instant and can be undone from the message
-that pops up.
+Open **Settings → Appearance** from the start screen or the gear at the bottom of the left sidebar. Choose Graphite, Gold, Forest, Tide or Rose. Each theme has light and dark colours and can follow your system.
 
-**A calm editor.** A clean page with headings, bold and italic, a per-selection font and an
-optional Markdown mode. Focus mode hides everything but the page. Text pasted from Word or a web
-page keeps its formatting. Select text to show the floating toolbar. Enable typewriter mode
-in Settings to centre the caret and dim surrounding paragraphs in the visual editor.
-New installations start in dark Graphite. Graphite, Gold, Forest, Tide and Rose each have
-light, dark and system modes. The button above Settings
-switches between light and dark. Column width, line spacing and indents are local preferences.
+**Create your own theme**
 
-Press **Enter** to leave a quotation or **Shift+Enter** to continue it. Select any part
-of a quoted line and click the quote button again to remove quoting from the touched lines.
-To hide a side panel, drag its divider toward the nearest window edge past the minimum width and hold for 225 ms.
-Use the top bar button to bring it back.
+1. Select the theme closest to what you want and click **Create theme**.
+2. Give it a name. Click a swatch or type a hex colour. Use **Dark** and **Light** to edit each version independently.
+3. Check the preview and contrast readings. Choose **Save and apply** to keep both versions.
 
-**Timeline.** Set a story date and optional time in the Scene tab, or use the pencil in
-Timeline. Filter by point of view and location. Switch between story and manuscript order
-without moving a single scene. On the same day, scenes without clock times use their time
-of day. Undated scenes stay together at the end in chronological view.
+Use the pencil to edit a custom theme. The folder and download buttons import and export a theme as a JSON file. **Reset appearance** returns to dark Graphite and keeps your saved themes.
 
-![Timeline in Graphite](docs/screenshots/timeline.png)
+![The theme editor with a live preview, colour swatches and contrast readings](docs/screenshots/themes.png)
 
-**Text analysis.** Check one scene, a chapter or the full novel for consecutive repetitions,
-frequent words and sentences over 30 words. Select a result to jump to the passage.
-Counts ignore case. Sentence boundaries use punctuation and paragraph breaks, so
-abbreviations and dialogue can affect the totals.
+You can also change the interface language (English or Russian), interface font and panel spacing. With a book open, adjust column width, line spacing and paragraph spacing. These preferences stay on this computer.
 
-**Reading mode.** Open the book icon to read the current scene without editing it.
-Use the contents menu or the left and right arrow keys to change scenes. Adjust the
-reading size independently of the editor. Press Esc to return to your original position
-or **Edit scene** to work on the page you are reading.
+To hide a side panel, drag its divider towards the nearest edge and hold briefly past the minimum width. The matching button on the top bar brings it back.
 
-![Reading mode in Graphite](docs/screenshots/reader.png)
+## Plan and revise
 
-**Scene history.** Open the Scene tab to name a version or restore a changed passage.
-NovelCraft keeps up to ten automatic versions per scene in the `.novel` file, capturing
-previously saved text when you edit it. Named versions stay until you delete them.
-Restoring text keeps current scene metadata and supports Undo.
+| When you want to… | Open… |
+| --- | --- |
+| See the plot at a glance | **Scene board**. Drag cards to reorder scenes. Double-click a synopsis to edit it or a title to start writing. Switch to **Outline** for a table. |
+| Check when events happen | **Timeline**. Add dates and times, then compare story order with chapter order. Filtering by character or location leaves the manuscript in place. |
+| Keep track of people and places | **Character graph** for relationships or **World map** for locations and routes. Both can be saved as PNG images. |
+| Set a target | **Writing progress** below the chapter list. Pick words, characters or author’s sheets, add a deadline and choose days off. |
+| Catch repeated words and long sentences | **Text analysis**. Check a scene, chapter or book. Click a result to select the passage. Sentence counts are estimates. |
+| Read a draft without editing | **Reading mode**. Use the left and right arrow keys to move between scenes. Press **Esc** to return or **Edit scene** to work on the page you’re reading. |
 
-**Typography.** Turn on smart typography for the current novel in Settings, or choose
-**Review typography** to preview a one-time pass. Live corrections have their own undo
-step and skip Markdown, paste and text composition. Typing two hyphens in the visual editor
-inserts an em dash even with smart typography off. Undo once to keep the two hyphens.
+<details>
+<summary>See the scene board and timeline</summary>
 
-**Search and commands.** Find commands, scenes, people, places or manuscript text with
-`Ctrl+K`. Use Find to match case or whole words in one scene or the entire novel.
-Replace All can be undone in one step.
+![Scene cards grouped by chapter in Rose](docs/screenshots/corkboard.png)
 
-**Writing goals.** Click the progress card under the manuscript tree to set a target in words,
-characters or author’s sheets (40,000 characters including spaces per sheet). Set a deadline
-and days off to see the required daily pace. The two-week chart tracks the net word change from text edits by
-local date. Deletions can make a day negative. The scene inspector has a separate target.
-You can hide the progress card in Settings and still open statistics from the status bar.
+![Scenes arranged by story date in Graphite](docs/screenshots/timeline.png)
 
-**Margin notes.** Select a phrase and attach a note to it — *fix*, *fact-check*, *expand*,
-*move*, *idea* or your own types. Notes stay attached to their words while you edit, show up as
-coloured dots in the margin, and can be exported as a list (text or Markdown).
+</details>
 
-**Corkboard.** All scenes as index cards, chapter by chapter. Filter them by status or
-point-of-view character. Drag a card by its title or synopsis to move it. Click once to select,
-double-click a synopsis to edit it or double-click a title to open the scene. Esc finishes
-editing or cancels an active drag.
-Switch to Outline for a table with editable metadata, chapter summaries and a Markdown download.
+<details>
+<summary>See the character graph and world map</summary>
 
-![Corkboard in Rose](docs/screenshots/corkboard.png)
+![Character relationships](docs/screenshots/graph.png)
 
-**Characters, places and peoples.** Keep a profile for every character, location and race. The
-**character graph** shows who is related to whom — family, friends, rivals, love — and the
-**world map** puts your locations on a map image of your own, with travel routes and drawing
-layers. Double-click a location in the list to rename it or set its color, even before
-placing it. Click a placed pin once to see its details and route actions. Choose **Use location type** to restore automatic coloring. Both the map and the
-graph export to PNG. Desktop builds use a system Save dialog. Browsers without a system
-file picker ask before downloading.
+![Locations and routes on a map in Forest](docs/screenshots/map.png)
 
-![Character graph](docs/screenshots/graph.png)
+</details>
 
-![World map in Forest](docs/screenshots/map.png)
+<details>
+<summary>See reading mode</summary>
 
-**Compile the book.** Choose the scenes and their order, add part titles and section breaks, a
-title page and a table of contents, then export **PDF, EPUB (e-readers), DOCX (Word), FB2, HTML or
-TXT**. FB2 supports an annotation and an optional JPEG or PNG cover up to 5 MiB. The app builds these files itself — nothing else needs to be installed. Your settings can
-be saved as presets for the next time.
+![A read-only scene with its own text size and navigation](docs/screenshots/reader.png)
 
-![Compile](docs/screenshots/compile.png)
+</details>
 
-**English and Russian interface — and any language in your books.** The interface follows your
-system language, or pick it in *Settings*. Word counts, keyboard shortcuts and every export work
-with Cyrillic and any other script. Chapter headings and the table of contents in exported books
-are in English or Russian, detected from the text or chosen by hand, whatever the interface
-language.
+## Save and recover your work
 
-## Your work is safe
+Once your book has a file, NovelCraft saves changes every 30 seconds. **Ctrl+S** saves immediately. Keep a separate copy of the `.novel` file when moving to another computer.
 
-- A novel is **one `.novel` file**, saved wherever you choose. It is plain text (JSON), so it can
-  be backed up, synced or put under version control like any other document.
-- While you have unsaved changes, NovelCraft **saves to that file on its own every 30 seconds**.
-  `Ctrl+S` saves right away.
-- If another window or a sync service changes the file, the desktop app pauses autosave.
-  Reload the disk version, keep your edits or save a separate copy under a new name.
-  Cancel leaves autosave paused. Click the conflict indicator or press `Ctrl+S` to decide later.
-  When you replace a version, you can recover it from **File ▸ Restore from Backup…**.
-- If the computer crashes, the next launch **offers to restore** what you were writing.
-- Saving also keeps **earlier versions** of the file (up to one every 10 minutes, for 30 days).
-  **File ▸ Restore from Backup…** brings one back — and that can be undone too.
-- A `.novel` from someone else is safe to open: anything in it that could run code is removed.
+- **Want an earlier paragraph?** Open **Scene → Scene history**. Compare the current text on the left with the saved version on the right. Restore just the passage you want, or name a version before rewriting.
+- **Need an older copy of the whole book?** Choose **Restore from Backup** on the start screen or in the file menu. After an unexpected shutdown, check the recovery prompt on the next launch.
+- **The file changed on disk?** Autosave pauses. If you’re unsure which version to keep, save your work as a separate copy before comparing the two.
 
-Details — where these files live on each system and what the format looks like — are in the
-[development guide](docs/DEVELOPMENT.md#where-data-lives).
+## Export your book
 
-## Keyboard shortcuts
+Click **Compile book**, select the scenes to include and check the preview. Add a title page or a table of contents if you need one.
 
-`Ctrl` on Windows/Linux, `Cmd` on macOS.
+| For… | Choose… |
+| --- | --- |
+| Editing in Word | DOCX |
+| E-readers | EPUB or FB2 |
+| Printing or sharing a fixed layout | PDF |
+| A web page or plain text | HTML or TXT |
 
-| Action | Shortcut |
-|--------|----------|
-| Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
-| New / Open | `Ctrl+N` / `Ctrl+O` |
-| Search and commands | `Ctrl+K` |
-| Find / Replace | `Ctrl+F` / `Ctrl+H` |
-| Previous / next scene | `Ctrl+PageUp` / `Ctrl+PageDown` |
-| Rename / delete the focused tree item | `F2` / `Delete` |
-| Move a tree item up / down | `Alt+↑` / `Alt+↓` |
-| Bold / Italic | `Ctrl+B` / `Ctrl+I` |
-| Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` |
-| Focus mode | `Ctrl+Shift+F` (`Esc` to leave) |
-| Add a margin note to the selection | `Ctrl+Shift+M` |
-| Previous / next note (while a note is open) | `Ctrl+↑` / `Ctrl+↓` |
-| Character graph | `Ctrl+G` |
-| Hide / show the left or right panel | `Ctrl+\` / `Ctrl+/` |
-| Close the open window (graph, map, corkboard, compile, note) | `Esc` |
+Keep your `.novel` file for future edits. It holds the working notes, scene history and project details.
 
-Shortcuts work on any keyboard layout: on a Russian layout `Ctrl+S` is the same key as `Ctrl+Ы`.
+<details>
+<summary>See the export preview</summary>
 
-## Building it yourself
+![Book preview and export options](docs/screenshots/compile.png)
 
-You need [Rust](https://rustup.rs) 1.89 or newer, [Node.js](https://nodejs.org) 20.11 or newer, and the
-[system packages Tauri needs](https://v2.tauri.app/start/prerequisites/). Then:
+</details>
 
-```bash
-npm install
-npm run build
-```
+## Writing shortcuts
 
-The installers appear under `src-tauri/target/release/bundle/`. Running from source, the tests,
-the file format and everything else technical are in the **[development guide](docs/DEVELOPMENT.md)**.
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Search and commands | Ctrl+K | Cmd+K |
+| Find or replace | Ctrl+F / Ctrl+H | Cmd+F / Cmd+H |
+| Save a copy | Ctrl+Shift+S | Cmd+Shift+S |
+| Attach a note to selected text | Ctrl+Shift+M | Cmd+Shift+M |
+| Enter focus mode | Ctrl+Shift+F | Cmd+Shift+F |
+| Leave a quote / continue a quote | Enter / Shift+Enter | Enter / Shift+Enter |
+| Leave focus or reading mode | Esc | Esc |
 
-## License
+In the visual editor, type two hyphens to insert an em dash. Undo once to keep the hyphens. To remove quotation formatting, select any part of the quoted lines and click the quote button again.
 
-[MIT License with the Commons Clause](LICENSE). © 2026 UnKnownHelp69.
+## Your writing belongs to you
 
-- **Free to use** — personally or professionally — and free to copy, modify and share, as long
-  as nothing is charged for it.
-- **Not for sale:** you may not sell NovelCraft, a modified version of it, or a paid service or
-  support whose value comes mainly from it. Copies and modified versions must keep the license,
-  Commons Clause included.
-- **Your writing is yours.** The license covers the program only. What you write and export with
-  it — texts, books, PDF/EPUB/DOCX files — belongs to you, and you may publish and sell it freely.
+You can publish and sell what you write. NovelCraft is free to use under the [MIT License with the Commons Clause](LICENSE), which restricts selling the software itself.
 
-Because of the selling restriction this is a *source-available* license, not an OSI open-source
-one. Versions published before this change remain available under the plain MIT License.
-
----
-
-NovelCraft was built together with AI coding agents.
+[Report a problem](https://github.com/UnKnownHelp69/novel-craft/issues) · [Development guide](docs/DEVELOPMENT.md)

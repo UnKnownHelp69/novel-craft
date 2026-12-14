@@ -54,6 +54,16 @@ recent opened or downloaded manuscripts so the library can resume them. The × o
 removes its cached copy. The browser has no desktop backups. Its recovery copy uses
 `localStorage`, which can run out of space for novels containing large images.
 
+## User themes
+
+The appearance panel stores pairs in `novelcraft:prefs` under `customThemes`. The app assigns
+a local ID on creation. Exported JSON contains `format: "novelcraft-theme"`, `version: 1`,
+`name`, `dark` and `light`. The parser in `src/js/lib/theme-file.js` copies only the ten
+known RGB colours from each palette and ignores file-supplied IDs. The import limit is 16 KiB.
+Both modes must meet a 4.5:1 contrast ratio for body text on the main surfaces and button text
+on the accent. Preview colours stay inside the dialog until the pair is saved. The theme,
+panel spacing, UI font and paragraph gap never travel with a manuscript.
+
 ## Adding a theme
 
 1. Add a stable key to `src/js/lib/themes.js`. Copy the structure of `gold`, including all

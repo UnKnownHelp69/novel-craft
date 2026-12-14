@@ -216,6 +216,7 @@ fn base_name(path: &str) -> String {
 #[tauri::command]
 async fn pick_open(
     manuscript: Option<bool>,
+    theme: Option<bool>,
     app: tauri::AppHandle,
     window: tauri::Window,
     granted: State<'_, GrantedPaths>,
@@ -229,7 +230,9 @@ async fn pick_open(
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         let _ = &window;
-        let dialog = if manuscript.unwrap_or(false) {
+        let dialog = if theme.unwrap_or(false) {
+            dialog.add_filter("NovelCraft theme", &["json"])
+        } else if manuscript.unwrap_or(false) {
             dialog.add_filter("DOCX, Markdown, TXT", &["docx", "md", "markdown", "txt"])
         } else {
             dialog.add_filter("NovelCraft project", &["novel"])
@@ -286,17 +289,30 @@ fn read_manuscript(
     granted: State<'_, GrantedPaths>,
     path: String,
 ) -> Result<tauri::ipc::Response, String> {
-    use std::io::Read;
-    const MAX: u64 = 32 * 1024 * 1024;
     let path = check_path(&app, &granted, &path)?;
+    read_bounded(path, 32 * 1024 * 1024).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
+fn read_theme(
+    app: tauri::AppHandle,
+    granted: State<'_, GrantedPaths>,
+    path: String,
+) -> Result<String, String> {
+    let path = check_path(&app, &granted, &path)?;
+    String::from_utf8(read_bounded(path, 16 * 1024)?).map_err(|e| e.to_string())
+}
+
+fn read_bounded(path: PathBuf, max: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
     let mut bytes = vec![];
     fs::File::open(path)
-        .and_then(|f| f.take(MAX + 1).read_to_end(&mut bytes))
+        .and_then(|f| f.take(max + 1).read_to_end(&mut bytes))
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX {
+    if bytes.len() as u64 > max {
         return Err("too large".into());
     }
-    Ok(tauri::ipc::Response::new(bytes))
+    Ok(bytes)
 }
 
 #[tauri::command]
@@ -1089,6 +1105,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pick_open,
             read_manuscript,
+            read_theme,
             pick_save,
             read_text,
             read_novel,
