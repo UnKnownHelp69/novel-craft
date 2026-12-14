@@ -460,6 +460,30 @@ test('desktop reading, timeline and analysis use the open book without editing i
   assert.deepEqual(result, { label: '15:30', readOnly: true, text: 'Sea sea.', selected: 'Sea sea', dirty: false });
 });
 
+test('desktop opens a chapter alongside a local PDF in the packaged WebView', { skip }, async () => {
+  await startApp();
+  const result = await execAsync(`const done = arguments[arguments.length - 1];
+    (async () => {
+      const el = id => document.getElementById(id);
+      if (!el('modalOverlay').classList.contains('hidden')) el('modalCancel').click();
+      const book = app.newNovel('Desk');
+      book.chapters[0].scenes.push(app.blankScene(1));
+      app.setCurrentNovel(book, null);
+      el('sequenceButton').click();
+      document.querySelector('.sequence-chapter input').click();
+      el('sequenceOpen').click();
+      el('referenceButton').click();
+      const { bytes } = await app.renderBookPdf([{ type: 'scene', html: '<p>Тест</p>' }], {});
+      const host = document.querySelector('.ref-content');
+      const release = app.previewPdf(new File([bytes], 'Local.pdf'), host);
+      for (let i = 0; i < 80 && !host.querySelector('canvas'); i++) await new Promise(r => setTimeout(r, 100));
+      const status = host.querySelector('canvas') ? 'ready' : host.textContent;
+      release();
+      return [document.querySelectorAll('.sequence-title').length, status, app.dirty];
+    })().then(done, error => done(String(error)));`);
+  assert.deepEqual(result, [2, 'ready', false]);
+});
+
 test('desktop imports a pair through the native picker and saves both modes locally', {
   skip: skip || (!has('xdotool') && 'xdotool is not installed')
 }, async () => {

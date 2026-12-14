@@ -1,4 +1,5 @@
 import { paint, ui } from './ui.js';
+import { syncSequence } from './sequence.js';
 /* The scene/chapter tree in the left panel. A chapter is a container of scenes. A scene is
    the writing unit that the editor edits; it carries content, per-scene metadata, and margin
    notes. */
@@ -76,6 +77,7 @@ export function renumber() {
    pointer gesture still needs its row (between the two presses of a double-click on a chapter:
    see setChapterCollapsed). Also rewrites every `order` to match the array positions. */
 export function renderTree() {
+  syncSequence();
   chapterList.replaceChildren();
   if (!novel) return;
   renumber();

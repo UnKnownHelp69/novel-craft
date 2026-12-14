@@ -6,6 +6,7 @@
   <title>NovelCraft</title>
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="desk.css" />
 </head>
 <body class="no-novel">
   <header id="topbar" data-tauri-drag-region>
@@ -113,6 +114,7 @@
       <div id="chaptersSection">
         <div class="panel-head">
           <span class="eyebrow" data-i18n="studio.manuscript"></span>
+          <button id="sequenceButton" class="icon-btn" data-icon="layers" data-i18n-title="desk.sequence" data-i18n-aria-label="desk.sequence"></button>
           <button id="btnAddChapter" class="icon-btn" data-icon="plus" data-i18n-title="ui.tree.addChapter" data-i18n-aria-label="ui.tree.addChapter"></button>
         </div>
         <ul id="chapterList" class="chapter-list tree-list" role="tree" data-i18n-aria-label="ui.tree.chapters"></ul>
@@ -124,6 +126,10 @@
       </button>
     </aside>
     <main id="editorArea">
+      <div id="sequenceBar" hidden>
+        <button id="sequenceEdit" data-icon="layers"></button>
+        <button id="sequenceClose" class="icon-btn" data-icon="x" data-i18n-title="desk.single" data-i18n-aria-label="desk.single"></button>
+      </div>
       <div class="editor-scroll">
         <div id="editorWrap">
           <header id="sceneHeader">
@@ -152,6 +158,7 @@
         </button>
         <span id="focusCount"></span>
         <div class="spacer"></div>
+        <button class="fmt-btn" id="referenceButton" data-icon="panel-right" data-i18n-title="desk.reference" data-i18n-aria-label="desk.reference"></button>
         <button class="fmt-btn" id="btnMarkdownMode" title="Toggle Markdown source" data-i18n-title="ui.fmt.markdown" data-icon="code-xml"></button>
         <span id="editorLanguage"></span>
         <button id="statusSave" data-i18n-title="ui.topbar.saveTitle"><span id="saveIndicator" role="status"></span><time id="savedTime"></time></button>

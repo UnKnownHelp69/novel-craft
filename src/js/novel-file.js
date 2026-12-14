@@ -51,6 +51,7 @@ export function flushNovel() { if (novel) saveCurrentScene(); }   // editor -> c
    isLoadingContent is held for the whole pass, so nothing it fills in marks the novel dirty. */
 export function refreshUI(sceneId = null) {
   const has = !!novel;
+  if (!has) document.dispatchEvent(new Event('bookchange'));
   document.body.classList.toggle('no-novel', !has);
   setLoadingContent(true);
   editor.setAttribute('contenteditable', has ? 'true' : 'false');
@@ -314,6 +315,7 @@ export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revis
   if (graphOpen) closeGraph();
   if (mapOpen) closeMap();
   beginBrowserBook();
+  document.dispatchEvent(new Event('bookchange'));
   setNovel(loaded);
   setCurrentFilePath(path || null, revision);
   // Compile state belongs to the previous novel (its order, title, author); openCompile()
