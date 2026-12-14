@@ -5,10 +5,7 @@ name: Release
 # ci.yml, on pull requests). The checklist, including why a version must be triggered by
 # a tag push OR "Run workflow" but never both, is RELEASING.md.
 #
-# Not code-signed (no certificates, no notarization), so Windows SmartScreen and macOS
-# Gatekeeper warn on the first install. Updates ARE signed, with the updater key in the
-# TAURI_SIGNING_PRIVATE_KEY secret (see RELEASING.md); the app checks the signatures against the
-# public key in tauri.conf.json before installing anything.
+# Platform signing is opt-in. The independent updater signature is always required.
 on:
   push:
     tags: ['v*.*.*']
@@ -153,6 +150,51 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Validate Apple signing and notarization credentials
+        if: runner.os == 'macOS' && vars.SIGN_MACOS == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${APPLE_CERTIFICATE:?}" "${APPLE_CERTIFICATE_PASSWORD:?}" "${APPLE_SIGNING_IDENTITY:?}"
+          : "${APPLE_ID:?}" "${APPLE_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
+          # Leave variables entirely unset on unsigned builds. Tauri also
+          # considers an empty signing identity to be a supplied identity.
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            marker="$(uuidgen)"
+            printf '%s<<%s\n%s\n%s\n' "$name" "$marker" "${!name}" "$marker" >> "$GITHUB_ENV"
+          done
+
+      - name: Configure Authenticode
+        if: runner.os == 'Windows' && vars.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP signing.pfx
+          try {
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $certs = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            $cert = $certs | Where-Object HasPrivateKey | Select-Object -First 1
+            if (!$cert -or $cert.NotAfter -lt (Get-Date)) { throw 'No valid signing identity' }
+            $config = Get-Content src-tauri/tauri.release.conf.json -Raw | ConvertFrom-Json -AsHashtable
+            $config.bundle.windows = @{
+              certificateThumbprint = $cert.Thumbprint
+              digestAlgorithm = 'sha256'
+              timestampUrl = 'http://timestamp.digicert.com'
+              tsp = $true
+            }
+            $config | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.release.conf.json
+          } finally {
+            Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          }
+
       - name: Build and attach to draft release
         uses: tauri-apps/tauri-action@v1
         env:
@@ -166,6 +208,29 @@ jobs:
           uploadUpdaterJson: false
           # Update packages are only built for releases: PR builds have no signing key.
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+      - name: Verify the signed and notarized application
+        if: runner.os == 'macOS' && vars.SIGN_MACOS == 'true'
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/NovelCraft.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose "$app"
+
+      - name: Verify Authenticode signatures
+        if: runner.os == 'Windows' && vars.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          foreach ($pattern in 'novelcraft.exe', 'bundle/nsis/*.exe', 'bundle/msi/*.msi') {
+            $files = Get-ChildItem "src-tauri/target/release/$pattern"
+            if (!$files) { throw "Missing $pattern" }
+            foreach ($file in $files) {
+              $signature = Get-AuthenticodeSignature $file.FullName
+              if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+                throw "Invalid signature or missing timestamp on $file"
+              }
+            }
+          }
 
   updater-manifest:
     name: Finalize updater download URLs
