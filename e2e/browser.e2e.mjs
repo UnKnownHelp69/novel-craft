@@ -646,3 +646,17 @@ test('failed save after undo retains the previous disk baseline', async () => {
     assert.equal(await page.evaluate(() => app.dirty), true);
   } finally { await close(); }
 });
+
+test('an unreadable recovery copy survives subsequent backup and clear operations', async () => {
+  const { page, close } = await appPage({ initScript: () => localStorage.setItem('novelcraft:autosave', '{broken') });
+  try {
+    await page.waitForSelector('#modalOverlay:not(.hidden)');
+    await page.click('#modalOk');
+    await page.evaluate(() => {
+      app.setCurrentNovel({ title: 'New' });
+      app.localBackup();
+      app.clearBackup();
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('novelcraft:autosave')), '{broken');
+  } finally { await close(); }
+});

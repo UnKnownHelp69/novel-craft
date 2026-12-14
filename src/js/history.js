@@ -1,4 +1,4 @@
-import { checkpoint } from './lib/versions.js';
+import { checkpoint, trimAutomaticHistory } from './lib/versions.js';
 /* Bounded undo history for the open novel. Snapshots share unchanged branches and
    strings. Ordinary typing copies only the edited scene and its path to the root. */
 import { currentSceneId, novel, setDirty, setNovel } from './state.js';
@@ -107,6 +107,11 @@ function captureSavePoint() {
   entry.model = snapshot(novel, entry.model);
   return entry;
 }
+// Compare the live tree with the immutable save point. This also catches
+// changes made by flushNovel() without serializing every image a second time.
+export function matchesWrite(point) {
+  return !!point && snapshot(novel, point.model) === point.model;
+}
 export function beginHistoryWrite() {
   pendingWrite = captureSavePoint();
   return pendingWrite;
@@ -131,10 +136,11 @@ export function recordHistory(scene) {
   if (!novel || index < 0) return;
   const previous = entries[index].model;
   // Only checkpoint the first content change after a save, including bulk edits.
+  let added = false;
   if (novel.settings.autoVersions !== false) {
     const remember = sc => {
       const baseline = savedScenes.get(sc.id);
-      if (baseline && baseline.content !== sc.content) checkpoint(sc, baseline);
+      if (baseline && baseline.content !== sc.content && checkpoint(sc, baseline)) added = true;
     };
     if (scene) remember(scene);
     else {
@@ -144,7 +150,8 @@ export function recordHistory(scene) {
       }
     }
   }
-  const model = scene ? sceneSnapshot(scene, previous) : snapshot(novel, previous);
+  const pruned = added && trimAutomaticHistory(novel);
+  const model = scene && !pruned ? sceneSnapshot(scene, previous) : snapshot(novel, previous);
   if (model === previous) return;
   const now = performance.now();
   const extend = scene && group?.scene === scene && group.mode === mdMode && now - group.time < 750;

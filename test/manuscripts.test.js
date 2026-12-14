@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkpoint, hunks } from '../src/js/lib/versions.js';
+import { trimAutomaticHistory, checkpoint, hunks } from '../src/js/lib/versions.js';
 import { typographyChanges } from '../src/js/lib/typography.js';
 import { wordArchive, IMPORT_LIMIT } from '../src/js/lib/word-archive.js';
 import { buildFb2 } from '../src/js/lib/fb2.js';
@@ -66,4 +66,16 @@ test('FB2 escapes metadata and preserves images, emphasis and paragraph boundari
   assert.match(xml, /<coverpage><image l:href="#img0"\/><\/coverpage>/);
   assert.match(xml, /<emphasis>X<\/emphasis><\/p><p><emphasis>Y<\/emphasis><image l:href="#img1"/);
   assert.equal(xml.match(/<binary /g).length, 2);
+});
+
+test('automatic history shares a UTF-8 byte budget across chapters, preserving named points', () => {
+  const older = { content: 'Я'.repeat(100), at: '2025' };
+  const newer = { content: 'hello', markdownContent: 'Я'.repeat(100), at: '2026' };
+  const manual = { ...older, name: 'My draft' };
+  const a = { versions: [manual, older] }, b = { versions: [newer] };
+  const book = { chapters: [{ scenes: [a] }, { scenes: [b] }] };
+  assert.ok(trimAutomaticHistory(book, 350));
+  assert.deepEqual(a.versions, [manual]);
+  assert.deepEqual(b.versions, [newer]);
+  assert.ok(!trimAutomaticHistory(book, 350));
 });
