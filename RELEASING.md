@@ -91,12 +91,26 @@ On the Releases page, open the draft → **Edit**:
       Publishing it as a regular release is what rolls the update out.
 - [ ] **Publish release.** Until then only collaborators can see the draft.
 
-## Known limitations (not bugs)
+## Platform signatures
 
-- **Unsigned builds.** No code-signing certificate or notarization is set up, so Windows SmartScreen
-  warns on first launch (*More info → Run anyway*) and macOS Gatekeeper refuses a double-click
-  (right-click the app → *Open*). Fixing this means adding signing secrets and the matching
-  `tauri-action` settings — a separate project.
+The release workflow can sign installers independently of updater signatures.
+Configure these under **Settings → Secrets and variables → Actions**. Keep
+private material in encrypted secrets. Use GitHub-hosted release runners.
+
+| Repository variable | Required Actions secrets |
+| --- | --- |
+| `SIGN_MACOS=true` | `APPLE_CERTIFICATE` (base64 Developer ID Application .p12 with its private key), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID` |
+| `SIGN_WINDOWS=true` | `WINDOWS_CERTIFICATE` (base64 code-signing PFX with private key), `WINDOWS_CERTIFICATE_PASSWORD` |
+
+For Windows this flow needs an exportable certificate. Hardware or cloud keys need a signing service adapter.
+The build checks Authenticode and timestamps for the executable and both installers.
+On macOS Tauri submits the application to Apple. The workflow checks the signature,
+stapled notarization ticket and Gatekeeper assessment on the universal app.
+A failure blocks updater metadata. Discard failed artifacts from the draft before publishing.
+Absent flags leave platform signing disabled. PR previews never use release credentials.
+
+## Compatibility
+
 - **Updates start with the first release made after the updater was added.** Copies of 1.1.0 and
   earlier have no updater, so their users download one release by hand; from then on the app
   offers each new regular release itself.

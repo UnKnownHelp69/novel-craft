@@ -271,6 +271,18 @@ test('typing stays responsive in a 30,000-word scene', async () => {
   } finally { await close(); }
 });
 
+test('PDF export remains available in a WebView without module workers', async () => {
+  const { page, close } = await appPage({ csp: true });
+  try {
+    const header = await page.evaluate(async () => {
+      window.Worker = undefined;
+      const { bytes } = await app.renderBookPdf([{ type: 'scene', html: '<p>Тест</p>' }], {});
+      return new TextDecoder().decode(bytes.subarray(0, 5));
+    });
+    assert.equal(header, '%PDF-');
+  } finally { await close(); }
+});
+
 test('the app runs under the desktop CSP without violations', async () => {
   const { page, errors, close } = await appPage({ csp: true });
   try {
@@ -289,12 +301,17 @@ test('the app runs under the desktop CSP without violations', async () => {
       app.openMap(); app.closeMap();
       app.openCompile(); document.getElementById('compPreviewBtn').click();
     });
+    let workerStarted = false, fallback = false;
+    page.on('worker', worker => { if (worker.url().endsWith('/pdf-worker.js')) workerStarted = true; });
+    page.on('console', msg => { if (msg.text().includes('foreground PDF')) fallback = true; });
     const signature = { pdf: '%PDF-', epub: 'PK', docx: 'PK', html: '<!DOCTYPE html>', txt: 'ТЕСТ' };
     for (const [kind, head] of Object.entries(signature)) {
       const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.evaluate(k => app.doCompExport(k), kind)]);
       const bytes = await readFile(await download.path());
       assert.strictEqual(bytes.subarray(0, Buffer.byteLength(head)).toString('utf8'), head, kind + ' export');
     }
+    assert.ok(workerStarted && !fallback, 'PDF ran in its own worker');
+    assert.equal(await page.locator('#compExportBtn').isDisabled(), false);
     const state = await page.evaluate(() => ({
       violations: window.__csp,
       highlightRules: document.getElementById('noteHiliteStyles').sheet.cssRules.length,
@@ -510,15 +527,16 @@ test('a delayed save keeps newer recovery data and cannot switch another novel�
   const { page, close } = await appPage({ initScript: () => {
     window.writes = [];
     window.recovery = [];
-    window.__TAURI__ = {
-      event: { listen: async () => {} },
-      window: { getCurrentWindow: () => ({ onCloseRequested() {}, onResized() {} }) },
-      core: { async invoke(cmd, args) {
+    window.isTauri = true;
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' } },
+      transformCallback: () => 1,
+      async invoke(cmd, args) {
         if (cmd === 'save_novel') return new Promise(resolve => window.writes.push(resolve));
         if (cmd === 'autosave') window.recovery.push(JSON.parse(args.content));
         if (cmd === 'clear_autosave') window.recovery.length = 0;
         return null;
-      } }
+      }
     };
   } });
   try {
@@ -545,10 +563,11 @@ function delayedFilePage() {
   return appPage({ initScript: () => {
     window.reads = {};
     window.writes = [];
-    window.__TAURI__ = {
-      event: { listen: async () => {} },
-      window: { getCurrentWindow: () => ({ onCloseRequested() {}, onResized() {} }) },
-      core: { async invoke(cmd, args) {
+    window.isTauri = true;
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' } },
+      transformCallback: () => 1,
+      async invoke(cmd, args) {
         if (cmd === 'read_novel') return new Promise(resolve => reads[args.path] = content => resolve({ content, revision: 'original' }));
         if (cmd === 'read_backup') return new Promise(resolve => reads[args.path] = resolve);
         if (cmd === 'save_novel') return new Promise((resolve, reject) => writes.push({ content: args.content, resolve, reject }));
@@ -556,7 +575,7 @@ function delayedFilePage() {
         if (cmd === 'autosave') window.recovery = JSON.parse(args.content).novel;
         if (cmd === 'clear_autosave') window.recovery = null;
         return null;
-      } }
+      }
     };
   } });
 }

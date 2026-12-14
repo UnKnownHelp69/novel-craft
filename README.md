@@ -2,6 +2,8 @@
 
 Write your novel one scene at a time. Keep the manuscript, notes, character profiles and maps together in a single `.novel` file on your computer. You can write offline without an account.
 
+**Writing scenes out of order?** Draft the last chapter first. Give each scene a story date and compare the timeline with the order your reader sees. Move a scene on the board and its notes and version history move with it. When you need feedback, compile just the chapters you want to share.
+
 **[Download NovelCraft](https://github.com/UnKnownHelp69/novel-craft/releases/latest)** · [Get started](#start-your-book) · [Make it yours](#make-it-yours) · [Recover your work](#save-and-recover-your-work) · [Export](#export-your-book)
 
 ![The manuscript tree, a scene in the editor and notes linked to selected phrases](docs/screenshots/editor.png)
@@ -134,6 +136,6 @@ In the visual editor, type two hyphens to insert an em dash. Undo once to keep t
 
 ## Your writing belongs to you
 
-You can publish and sell what you write. NovelCraft is free to use under the [MIT License with the Commons Clause](LICENSE), which restricts selling the software itself.
+You can publish and sell what you write. NovelCraft is free to use and **source-available** under the [MIT License with the Commons Clause](LICENSE). The clause restricts selling the software and certain services based on it. This restriction falls outside the OSI definition of open source.
 
-[Report a problem](https://github.com/UnKnownHelp69/novel-craft/issues) · [Development guide](docs/DEVELOPMENT.md)
+[Report a problem](https://github.com/UnKnownHelp69/novel-craft/issues) · [Contribute](CONTRIBUTING.md) · [Development guide](docs/DEVELOPMENT.md)

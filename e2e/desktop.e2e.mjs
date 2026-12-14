@@ -64,7 +64,7 @@ async function wd(method, path, body) {
 const exec = (script, args = []) => wd('POST', `/session/${session}/execute/sync`, { script, args });
 const execAsync = (script, args = []) => wd('POST', `/session/${session}/execute/async`, { script, args });
 const invoke = (cmd, args) => execAsync(`const done = arguments[arguments.length - 1];
-  window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(v => done({ ok: true, v }), e => done({ ok: false, e: String(e) }));`, [cmd, args]);
+  app.invoke(arguments[0], arguments[1]).then(v => done({ ok: true, v }), e => done({ ok: false, e: String(e) }));`, [cmd, args]);
 
 /* (Re)start the app in a fresh WebDriver session. Each native file-dialog test gets its own
    app process: under Xvfb (no window manager) GTK file dialogs opened one after another in
@@ -74,6 +74,7 @@ async function startApp() {
   if (session) { await wd('DELETE', `/session/${session}`).catch(() => {}); session = null; }
   const created = await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: BIN } } } });
   session = created.sessionId;
+  assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);   // startup: recent menu, recovery check, last-file load
   await execAsync(`const done = arguments[arguments.length - 1]; (${exposeApp})(arguments[0]).then(() => done(1));`, [APP_MODULES]);
 }
@@ -171,7 +172,7 @@ test('CSP blocks inline handlers but the app keeps working under it', { skip }, 
   assert.ok(st.violations.some(v => v.startsWith('script-src')), 'the blocked handler should be reported');
   assert.ok(st.rules > 0, 'injected <style> rules must still apply');
   assert.notStrictEqual(st.attr, '', 'style attributes must still apply');
-  const glyphs = await execAsync(`const done = arguments[arguments.length - 1]; app.loadPdfFont('F1').then(f => done(f.numGlyphs), e => done('ERR ' + e.message));`);
+  const glyphs = await execAsync(`const done = arguments[arguments.length - 1]; app.loadPdfFont('Regular').then(f => done(f.byteLength), e => done('ERR ' + e.message));`);
   assert.ok(typeof glyphs === 'number' && glyphs > 0, 'PDF font fetch (connect-src): ' + glyphs);
 });
 

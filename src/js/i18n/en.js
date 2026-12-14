@@ -795,6 +795,7 @@ export default {
   'compile.exported': 'Exported {name}',
   'compile.nothingToCompile': 'Nothing to compile',
   'compile.fontReadError': 'could not read the embedded font {url} ({error})',
+  'compile.renderingPdf': 'Creating PDF…',
   'compile.pdfFailed': 'PDF export failed. {error}',
   'compile.pdfMissingChars': { one: 'PDF: {n} character is missing from the embedded font and rendered blank: {list}', other: 'PDF: {n} characters are missing from the embedded font and rendered blank: {list}' },
   // updates

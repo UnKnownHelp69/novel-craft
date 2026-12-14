@@ -4,7 +4,7 @@
    paths at the same time, so loading one passes check_path. Menu clicks are ignored while
    a native file dialog is pending. */
 import { handlesHistory, stepHistory } from './history.js';
-import { hasTauri, listen, nativeDialogOpen, TAURI } from './bridge.js';
+import { hasTauri, listen, nativeDialogOpen, getCurrentWindow } from './bridge.js';
 import { $ } from './dom.js';
 import { guardUnsaved, loadFromPath } from './novel-file.js';
 import { focusMode, setFocus } from './panels.js';
@@ -56,7 +56,7 @@ export function init() {
     /* OS-level close (Alt+F4, taskbar, native title bar) goes through the unsaved-changes
        dialog too. The window is then closed by close_window, which destroys it without
        raising another CloseRequested. */
-    const win = TAURI.window.getCurrentWindow();
+    const win = getCurrentWindow();
     win.onCloseRequested(ev => {
       ev.preventDefault();
       requestClose();
