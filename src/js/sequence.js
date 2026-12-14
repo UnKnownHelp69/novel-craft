@@ -7,18 +7,11 @@ import { selectScene } from './tree.js';
 import { mdMode, toggleMarkdownMode } from './editor.js';
 import { action, bookDialog, element } from './book-dialog.js';
 import { t } from './i18n/index.js';
+import { icon } from './icons.js';
 import { manuscript } from './studio.js';
-import { parseInert, sanitizeChildren } from './lib/html.js';
+import { mountScene } from './lib/html.js';
 
 let selection = new Set();
-
-export function showProse(host, html) {
-  const root = parseInert(html);
-  sanitizeChildren(root);
-  const fragment = document.createDocumentFragment();
-  while (root.firstChild) fragment.append(root.firstChild);
-  host.replaceChildren(fragment);
-}
 
 function choose() {
   if (!novel) return;
@@ -79,6 +72,14 @@ function single() {
   syncSequence();
 }
 
+function caretAt(point) {
+  const { clientX: x, clientY: y } = point;
+  const position = document.caretPositionFromPoint?.(x, y);
+  const hit = position ? null : document.caretRangeFromPoint?.(x, y);
+  const node = position?.offsetNode ?? hit?.startContainer;
+  if (node && editor.contains(node)) return { node, offset: position?.offset ?? hit.startOffset };
+}
+
 function activate(id, point = null, end = false) {
   const scroll = $('.editor-scroll');
   const y = scroll.scrollTop;
@@ -89,13 +90,29 @@ function activate(id, point = null, end = false) {
   range.selectNodeContents(editor);
   range.collapse(!end);
   if (point) {
-    const { clientX: x, clientY: y } = point;
-    const position = document.caretPositionFromPoint?.(x, y);
-    const hit = position ? null : document.caretRangeFromPoint?.(x, y);
-    const node = position?.offsetNode ?? hit?.startContainer;
-    if (node && editor.contains(node)) {
-      range.setStart(node, position?.offset ?? hit.startOffset);
+    const hit = caretAt(point);
+    if (hit) {
+      range.setStart(hit.node, hit.offset);
       range.collapse(true);
+    }
+    // The pointer started on the neighbouring scene that was just replaced.
+    // Forward its drag to the active editor for a one-gesture selection.
+    if (point.pointerType === 'mouse') {
+      const drag = e => {
+        if (e.pointerId !== point.pointerId) return;
+        const end = caretAt(e);
+        if (end) getSelection().extend(end.node, end.offset);
+      };
+      const stop = () => {
+        document.removeEventListener('pointermove', drag);
+        document.removeEventListener('pointerup', stop);
+        document.removeEventListener('pointercancel', stop);
+        window.removeEventListener('blur', stop);
+      };
+      document.addEventListener('pointermove', drag);
+      document.addEventListener('pointerup', stop);
+      document.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
     }
   } else {
     editor.scrollIntoView({ block: end ? 'end' : 'start' });
@@ -107,6 +124,7 @@ function activate(id, point = null, end = false) {
 
 export function syncSequence() {
   const wrap = $('#editorWrap');
+  if (!selection.size && !wrap.classList.contains('sequence')) return;
   for (const item of $$('.sequence-part', wrap)) item.remove();
   const ordered = novel && !mdMode && selection.has(currentSceneId) ? scenes() : [];
   const active = ordered.length > 1;
@@ -115,7 +133,7 @@ export function syncSequence() {
   if (!active) { selection.clear(); return; }
   selection = new Set(ordered.map(s => s.id));
   const title = t('desk.selected', { n: ordered.length });
-  $('#sequenceEdit').replaceChildren(title);
+  $('#sequenceEdit').replaceChildren(icon('layers'), title);
   const before = document.createDocumentFragment(), after = document.createDocumentFragment();
   let side = before;
   for (const scene of ordered) {
@@ -130,7 +148,7 @@ export function syncSequence() {
     prose.dataset.scene = scene.id;
     prose.tabIndex = 0;
     prose.setAttribute('aria-label', scene.title);
-    showProse(prose, scene.content);
+    mountScene(prose, scene.content);
     prose.onpointerdown = event => {
       if (event.button !== 0) return;
       event.preventDefault();

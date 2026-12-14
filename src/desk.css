@@ -15,7 +15,7 @@ body:not(.corkboard-mode,.focus) #sequenceBar:not([hidden]) {
   display:flex; align-items:center; justify-content:space-between;
   padding:4px 14px; border-bottom:1px solid var(--line); font-size:13px;
 }
-#sequenceEdit { color:var(--accent); padding:6px; }
+#sequenceEdit { display:flex; align-items:center; gap:8px; color:var(--accent); padding:6px; }
 #sequenceEdit:hover { text-decoration:underline; }
 #sequenceBar[hidden],.focus #sequenceBar,.corkboard-mode #sequenceBar,
 .sequence #sceneHeader { display:none; }
