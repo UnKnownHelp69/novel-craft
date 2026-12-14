@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 /* A ZIP reader that trusts only what an archive *declares* about itself.
  *
  * Shared by test/zip-writer.test.js (which pins makeZip() itself) and
@@ -79,8 +80,10 @@ export function readZip(buf) {
       name: dec.decode(buf.subarray(lo + LOCAL_FIXED, lo + LOCAL_FIXED + localNameLen))
     };
     const dataStart = lo + LOCAL_FIXED + localNameLen + localExtraLen;
-    const data = buf.subarray(dataStart, dataStart + local.compressedSize);
+    const packed = buf.subarray(dataStart, dataStart + local.compressedSize);
 
+    assert.ok([0, 8].includes(local.method));
+    const data = local.method === 8 ? inflateRawSync(packed) : packed;
     entries.push({ central, local, data, dataStart });
     p += CENTRAL_FIXED + nameLen + extraLen + commentLen;
   }

@@ -9,7 +9,7 @@ export function wordFixture() {
     '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Берег</w:t></w:r></w:p>' +
     '</w:body></w:document>');
   const packed = deflateRawSync(data);
-  const zip = Buffer.from(makeZip([{ name, bytes: packed }]));
+  const zip = Buffer.from(makeZip([{ name, bytes: packed, store: true }]));
   const central = 30 + name.length + packed.length;
   zip.writeUInt16LE(8, 8);
   zip.writeUInt16LE(8, central + 10);
