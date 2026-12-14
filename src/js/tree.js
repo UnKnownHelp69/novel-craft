@@ -1,9 +1,10 @@
+import { paint, ui } from './ui.js';
 /* The scene/chapter tree in the left panel. A chapter is a container of scenes. A scene is
    the writing unit that the editor edits; it carries content, per-scene metadata, and margin
    notes. */
 import { $, $$, chapterList, editor, mdEditor } from './dom.js';
-import { countWords, escAttr, uuid } from './lib/text.js';
-import { stripHtml } from './lib/html.js';
+import { countWords, uuid } from './lib/text.js';
+import { mountScene, stripHtml } from './lib/html.js';
 import { blankChapter, blankScene } from './lib/model.js';
 import {
   currentChapterId, currentSceneId, dirty, isLoadingContent, novel, setCurrentChapterId,
@@ -85,15 +86,14 @@ export function renderTree() {
     const chLi = document.createElement('li');
     chLi.className = 'tree-chapter' + (c.collapsed ? ' collapsed' : '') + (c.id === currentChapterId ? ' active' : '');
     chLi.dataset.chapterId = c.id;
-    chLi.innerHTML =
-      `<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
-         <button class="tc-caret" title="${escAttr(t('tree.expandCollapse'))}">${icon('chevron-down')}</button>
+    paint(chLi, ui`<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
+         <button class="tc-caret" title="${t('tree.expandCollapse')}">${icon('chevron-down')}</button>
          <span class="tc-num">${ci + 1}.</span>
          <span class="tc-title"></span>
          <span class="tc-words">${fmtNumber(c.wordCount)}</span>
-         <button class="tc-add" title="${escAttr(t('tree.addSceneToChapter'))}">${icon('plus')}</button>
+         <button class="tc-add" title="${t('tree.addSceneToChapter')}">${icon('plus')}</button>
        </div>
-       <ul role="group" class="tc-scenes"></ul>`;
+       <ul role="group" class="tc-scenes"></ul>`);
     $('.tc-row', chLi).dataset.chapterId = c.id;
     $('.tc-title', chLi).textContent = c.title;
     const sceneUl = $('.tc-scenes', chLi);
@@ -106,10 +106,9 @@ export function renderTree() {
       li.tabIndex = 0;
       li.setAttribute('role', 'treeitem');
       li.setAttribute('aria-selected', String(s.id === currentSceneId));
-      li.innerHTML =
-        `<span class="ts-title"></span>
+      paint(li, ui`<span class="ts-title"></span>
          <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
-         <span class="ts-status" style="--sc:${st[2]}" title="${escAttr(t(st[1]))}"></span>`;
+         <span class="ts-status" style="--sc:${st[2]}" title="${t(st[1])}"></span>`);
       li.querySelector('.ts-title').textContent = s.title;
       sceneUl.appendChild(li);
     });
@@ -146,9 +145,9 @@ export function loadSceneIntoEditor() {
   const wasLoading = isLoadingContent;   // restored, not cleared: refreshUI() holds the flag across its whole pass
   setLoadingContent(true);
   const s = currentScene();
-  if (!s) { editor.innerHTML = ''; mdEditor.value = ''; }
+  if (!s) { editor.replaceChildren(); mdEditor.value = ''; }
   else if (mdMode) mdEditor.value = sourceForScene(s);
-  else { editor.innerHTML = s.content || ''; reconcileNotes(s); }
+  else { mountScene(editor, s.content); reconcileNotes(s); }
   $('.editor-scroll').scrollTop = 0;
   mdEditor.scrollTop = 0;
   updateBreadcrumb();
@@ -346,7 +345,7 @@ export function setAllCollapsed(v) { if (!novel) return; novel.chapters.forEach(
 export function updateBreadcrumb() {
   const bc = $('#breadcrumb');
   if (!bc) return;
-  bc.innerHTML = '';
+  bc.replaceChildren();
   const c = currentChapter(), s = currentScene();
   if (!novel || !c) return;
   const sep = () => { const x = document.createElement('span'); x.className = 'bc-sep'; x.textContent = '›'; return x; };
@@ -375,7 +374,7 @@ export function updateBreadcrumb() {
 /* ---- scene metadata bar ---- */
 export function fillSelect(sel, opts, val) {
   if (!sel) return;
-  sel.innerHTML = '';
+  sel.replaceChildren();
   opts.forEach(([v, t]) => {
     const o = document.createElement('option');
     o.value = v; o.textContent = t;

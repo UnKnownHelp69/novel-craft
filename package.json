@@ -28,10 +28,12 @@
     "@pdf-lib/fontkit": "1.1.1",
     "@tauri-apps/api": "2.11.1",
     "@tauri-apps/cli": "^2",
+    "dompurify": "3.5.1",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "fflate": "0.8.4",
     "globals": "17.15.0",
+    "lit-html": "3.3.3",
     "pdf-lib": "1.17.1",
     "playwright-core": "1.56.1",
     "typescript": "5.9.3"

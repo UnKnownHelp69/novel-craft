@@ -1,3 +1,4 @@
+import { purify } from '../vendor/ui.js';
 import { buildFb2 } from './lib/fb2.js';
 /* Building the compiled book: the preview, HTML and TXT, and the PDF, EPUB and DOCX
    exporters. Their format builders, which need no DOM, live in lib/. */
@@ -135,8 +136,19 @@ function compileCSS() {
 
 export function renderCompPreview() {
   const host = $('#compPreview');
-  host.innerHTML = `<style>${compileCSS()}</style>` +
-    `<div class="${compDocClasses()}" style="${compDocStyle()}">${docBodyHTML(false)}</div>`;
+  const style = document.createElement('style');
+  style.textContent = compileCSS();
+  const body = document.createElement('div');
+  body.className = compDocClasses();
+  body.style.cssText = compDocStyle();
+  // Preserve the book's internal table of contents and inline raster images.
+  body.append(purify.sanitize(docBodyHTML(false), {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'template'],
+    ALLOWED_URI_REGEXP: /^#h[0-9]+$/
+  }));
+  host.replaceChildren(style, body);
 }
 
 /* ---- exporters ---- */

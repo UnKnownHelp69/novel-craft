@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { mkdir, copyFile } from 'node:fs/promises';
 
 const entries = {
+  ui: "export { html, render } from 'lit-html'; export { default as purify } from 'dompurify';",
   tauri: `export { invoke, isTauri } from '@tauri-apps/api/core';
     export { listen } from '@tauri-apps/api/event';
     export { getCurrentWindow } from '@tauri-apps/api/window';`,
@@ -18,7 +19,7 @@ for (const [name, contents] of Object.entries(entries)) {
     outfile: 'src/vendor/' + name + '.js', legalComments: 'eof'
   });
 }
-for (const name of ['fflate', '@tauri-apps/api', 'pdf-lib', '@pdf-lib/standard-fonts', '@pdf-lib/upng', 'pako', 'tslib']) {
+for (const name of ['lit-html', 'dompurify', 'fflate', '@tauri-apps/api', 'pdf-lib', '@pdf-lib/standard-fonts', '@pdf-lib/upng', 'pako', 'tslib']) {
   const license = name === '@tauri-apps/api' ? 'LICENSE_MIT' :
     ['pdf-lib', '@pdf-lib/standard-fonts'].includes(name) ? 'LICENSE.md' : name === 'tslib' ? 'LICENSE.txt' : 'LICENSE';
   await copyFile('node_modules/' + name + '/' + license, 'src/vendor/' + name.replace('/', '-') + '.txt');

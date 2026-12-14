@@ -498,7 +498,7 @@ export async function renderRecentMenu() {
   const menu = $('#recentMenu');
   const list = await getRecent();
   await renderLibrary(list);
-  menu.innerHTML = '';
+  menu.replaceChildren();
   if (!list.length) {
     const b = document.createElement('button');
     b.className = 'rm-empty';
@@ -509,7 +509,7 @@ export async function renderRecentMenu() {
   }
   list.slice(0, 5).forEach(p => {
     const b = document.createElement('button');
-    b.innerHTML = icon('book-text');
+    b.replaceChildren(icon('book-text'));
     b.append(baseName(p));
     b.title = p;
     b.addEventListener('click', () => {

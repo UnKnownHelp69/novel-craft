@@ -1,8 +1,9 @@
+import { paint, ui } from './ui.js';
 import { characters, inUnit } from './lib/volume.js';
 /* The Compile dialog: what goes into the book, in what order, with which settings and
    presets. compile-export.js turns the result into documents. */
 import { $, $$ } from './dom.js';
-import { esc, escAttr, uuid } from './lib/text.js';
+import { uuid } from './lib/text.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
 import { findScene, saveCurrentScene } from './tree.js';
@@ -78,53 +79,52 @@ function renderComp() {
 function renderCompAvailable() {
   const host = $('#compAvailable');
   const q = ($('#compSearch').value || '').trim().toLowerCase();
-  host.innerHTML = '';
+  host.replaceChildren();
   novel.chapters.forEach(c => {
     const scenes = (c.scenes || []).filter(s => !q || (s.title || '').toLowerCase().includes(q) || (c.title || '').toLowerCase().includes(q));
     if (!scenes.length) return;
     const grp = document.createElement('div');
     grp.className = 'ca-group';
-    grp.innerHTML = `<div class="ca-chap">${esc(c.title)}</div>`;
+    paint(grp, ui`<div class="ca-chap">${c.title}</div>`);
     scenes.forEach(s => {
       const row = document.createElement('div');
       row.className = 'ca-scene';
       row.dataset.sceneId = s.id;
       row.dataset.chapterId = c.id;
-      row.innerHTML = `<span class="ca-t">${esc(s.title)}</span><span class="ca-w">${s.wordCount || 0}</span><button class="ca-add" title="${escAttr(t('compile.addToCompilation'))}">＋</button>`;
+      paint(row, ui`<span class="ca-t">${s.title}</span><span class="ca-w">${s.wordCount || 0}</span><button class="ca-add" title="${t('compile.addToCompilation')}">＋</button>`);
       $('.ca-add', row).onclick = e => { e.stopPropagation(); comp.items.push({ id: uuid(), type: 'scene', sceneId: s.id, chapterId: c.id }); renderComp(); };
       grp.appendChild(row);
     });
     host.appendChild(grp);
   });
-  if (!host.children.length) host.innerHTML = `<div class="map-empty">${esc(t('compile.noScenesMatch'))}</div>`;
+  if (!host.children.length) paint(host, ui`<div class="map-empty">${t('compile.noScenesMatch')}</div>`);
 }
 
 /* Rows carry their index into comp.items (data-idx); every change re-renders the list. */
 function renderCompOrder() {
   const host = $('#compOrder');
-  host.innerHTML = '';
-  if (!comp.items.length) { host.innerHTML = `<div class="co-empty">${esc(t('compile.orderEmpty'))}</div>`; return; }
+  host.replaceChildren();
+  if (!comp.items.length) { paint(host, ui`<div class="co-empty">${t('compile.orderEmpty')}</div>`); return; }
   comp.items.forEach((it, idx) => {
     const row = document.createElement('div');
     row.dataset.idx = idx;
     if (it.type === 'part') {
       row.className = 'co-item co-part';
-      row.innerHTML = `<span class="co-handle">⠿</span><span class="co-part-t">${esc(it.title || 'Part')}</span><button class="co-x" title="${escAttr(t('compile.remove'))}">✕</button>`;
+      paint(row, ui`<span class="co-handle">⠿</span><span class="co-part-t">${it.title || 'Part'}</span><button class="co-x" title="${t('compile.remove')}">✕</button>`);
       $('.co-part-t', row).ondblclick = () => promptModal(t('compile.partTitle'), t('compile.partTitleText'), it.title, v => { it.title = v || it.title; renderComp(); });
     } else if (it.type === 'break') {
       row.className = 'co-item co-break';
-      row.innerHTML = `<span class="co-handle">⠿</span><span class="co-break-t">${esc(t('compile.sectionBreak'))}</span><button class="co-x" title="${escAttr(t('compile.remove'))}">✕</button>`;
+      paint(row, ui`<span class="co-handle">⠿</span><span class="co-break-t">${t('compile.sectionBreak')}</span><button class="co-x" title="${t('compile.remove')}">✕</button>`);
     } else {
       const f = findScene(it.sceneId);
       const words = f ? (f.scene.wordCount || 0) : 0;
       const ci = f ? novel.chapters.indexOf(f.chapter) + 1 : '?';
       row.className = 'co-item co-scene';
-      row.innerHTML =
-        `<span class="co-handle">⠿</span>
-         <span class="co-title" title="${escAttr(t('compile.renameHint'))}">${esc(it.title || (f ? f.scene.title : t('compile.missing')))}</span>
-         <span class="co-src">${esc(t('compile.fromChapter', { n: ci }))}</span>
+      paint(row, ui`<span class="co-handle">⠿</span>
+         <span class="co-title" title="${t('compile.renameHint')}">${it.title || (f ? f.scene.title : t('compile.missing'))}</span>
+         <span class="co-src">${t('compile.fromChapter', { n: ci })}</span>
          <span class="co-w">${words}</span>
-         <button class="co-x" title="${escAttr(t('compile.removeFromCompilation'))}">✕</button>`;
+         <button class="co-x" title="${t('compile.removeFromCompilation')}">✕</button>`);
       // it.title is an explicit override only; typing the scene's own title drops it again
       $('.co-title', row).ondblclick = () => promptModal(t('compile.renameTitle'), t('compile.renameBody'), it.title || (f ? f.scene.title : ''), v => {
         if (v) { if (f && v === f.scene.title) delete it.title; else it.title = v; }
@@ -210,21 +210,20 @@ function initCompEvents() {
 function renderCompSettings() {
   const s = comp.settings;
   const host = $('#compSettingsBody');
-  const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  const opt = (v, label, cur) => ui`<option value="${v}" ?selected=${v === cur}>${label}</option>`;
   // [value, label key] option lists, translated here at render time
-  const opts = (list, cur) => list.map(([v, k]) => opt(v, t(k), cur)).join('');
-  const L = k => esc(t(k));
-  host.innerHTML =
-    `<div class="cs-group">${L('compile.groupFormatting')}</div>
+  const opts = (list, cur) => list.map(([v, k]) => opt(v, t(k), cur));
+  const L = t;
+  paint(host, ui`<div class="cs-group">${L('compile.groupFormatting')}</div>
      <label class="field-label">${L('compile.language')}</label>
-     <select class="control" data-cs="language">${[['', t('compile.autoDetect')], ...NOVEL_LANGUAGES].map(([v, label]) => opt(v, label, s.language || '')).join('')}</select>
+     <select class="control" data-cs="language">${[['', t('compile.autoDetect')], ...NOVEL_LANGUAGES].map(([v, label]) => opt(v, label, s.language || ''))}</select>
      <label class="field-label">${L('compile.font')}</label>
      <select class="control" data-cs="font">
-       ${COMP_FONT_OPTIONS.map(([v, label]) => opt(v, label, s.font)).join('')}
+       ${COMP_FONT_OPTIONS.map(([v, label]) => opt(v, label, s.font))}
      </select>
      <div class="rf-row">
-       <div class="rf-col"><label class="field-label">${L('compile.fontSize')}</label><select class="control" data-cs="fontSize">${[10, 11, 12, 14].map(v => opt(v, t('compile.pointSize', { n: v }), s.fontSize)).join('')}</select></div>
-       <div class="rf-col"><label class="field-label">${L('compile.lineSpacing')}</label><select class="control" data-cs="lineSpacing">${[[1, t('compile.spacingSingle')], [1.5, '1.5'], [2, t('compile.spacingDouble')]].map(([v, label]) => opt(v, label, s.lineSpacing)).join('')}</select></div>
+       <div class="rf-col"><label class="field-label">${L('compile.fontSize')}</label><select class="control" data-cs="fontSize">${[10, 11, 12, 14].map(v => opt(v, t('compile.pointSize', { n: v }), s.fontSize))}</select></div>
+       <div class="rf-col"><label class="field-label">${L('compile.lineSpacing')}</label><select class="control" data-cs="lineSpacing">${[[1, t('compile.spacingSingle')], [1.5, '1.5'], [2, t('compile.spacingDouble')]].map(([v, label]) => opt(v, label, s.lineSpacing))}</select></div>
      </div>
      <div class="rf-row">
        <div class="rf-col"><label class="field-label">${L('compile.alignment')}</label><select class="control" data-cs="align">${opts([['left', 'compile.alignLeft'], ['justify', 'compile.alignJustify']], s.align)}</select></div>
@@ -236,28 +235,28 @@ function renderCompSettings() {
      <div class="cs-group">${L('compile.groupContent')}</div>
      <label class="field-label">${L('compile.sceneChapterTitles')}</label>
      <select class="control" data-cs="sceneTitles">${opts([['yes', 'compile.titlesBoth'], ['chapters', 'compile.titlesChapters'], ['no', 'compile.titlesNone']], s.sceneTitles)}</select>
-     <label class="toggle-row"><input type="checkbox" data-cs="includeParts"${s.includeParts ? ' checked' : ''}> <span>${L('compile.includeParts')}</span></label>
+     <label class="toggle-row"><input type="checkbox" data-cs="includeParts" ?checked=${s.includeParts}> <span>${L('compile.includeParts')}</span></label>
      <label class="field-label">${L('compile.sceneSeparator')}</label>
-     <select class="control" data-cs="sceneSeparator">${[['***', '* * *'], ['blank', t('compile.sepBlank')], ['custom', t('compile.sepCustom')]].map(([v, label]) => opt(v, label, s.sceneSeparator)).join('')}</select>
-     ${s.sceneSeparator === 'custom' ? `<input type="text" class="control" data-cs="sceneSepCustom" value="${escAttr(s.sceneSepCustom || '')}" placeholder="${escAttr(t('compile.sepCustomPlaceholder'))}">` : ''}
+     <select class="control" data-cs="sceneSeparator">${[['***', '* * *'], ['blank', t('compile.sepBlank')], ['custom', t('compile.sepCustom')]].map(([v, label]) => opt(v, label, s.sceneSeparator))}</select>
+     ${s.sceneSeparator === 'custom' ? ui`<input type="text" class="control" data-cs="sceneSepCustom" value="${s.sceneSepCustom || ''}" placeholder="${t('compile.sepCustomPlaceholder')}">` : ''}
      <label class="field-label">${L('compile.numberChapters')}</label>
-     <select class="control" data-cs="numberChapters">${[['arabic', t('compile.numberArabic')], ['plain', '1.'], ['none', t('compile.none')]].map(([v, label]) => opt(v, label, s.numberChapters)).join('')}</select>
+     <select class="control" data-cs="numberChapters">${[['arabic', t('compile.numberArabic')], ['plain', '1.'], ['none', t('compile.none')]].map(([v, label]) => opt(v, label, s.numberChapters))}</select>
 
      <div class="cs-group">${L('compile.groupTitlePage')}</div>
-     <label class="toggle-row"><input type="checkbox" data-cs="titlePage"${s.titlePage ? ' checked' : ''}> <span>${L('compile.includeTitlePage')}</span></label>
-     <label class="field-label">${L('compile.title')}</label><input type="text" class="control" data-cs="titleText" value="${escAttr(s.titleText || '')}">
-     <label class="field-label">${L('compile.subtitle')}</label><input type="text" class="control" data-cs="subtitle" value="${escAttr(s.subtitle || '')}">
-     <label class="field-label">${L('compile.author')}</label><input type="text" class="control" data-cs="author" value="${escAttr(s.author || '')}">
-     <label class="field-label">${L('compile.date')}</label><input type="text" class="control" data-cs="dateText" value="${escAttr(s.dateText || '')}" placeholder="${escAttr(t('compile.datePlaceholder'))}">
+     <label class="toggle-row"><input type="checkbox" data-cs="titlePage" ?checked=${s.titlePage}> <span>${L('compile.includeTitlePage')}</span></label>
+     <label class="field-label">${L('compile.title')}</label><input type="text" class="control" data-cs="titleText" value="${s.titleText || ''}">
+     <label class="field-label">${L('compile.subtitle')}</label><input type="text" class="control" data-cs="subtitle" value="${s.subtitle || ''}">
+     <label class="field-label">${L('compile.author')}</label><input type="text" class="control" data-cs="author" value="${s.author || ''}">
+     <label class="field-label">${L('compile.date')}</label><input type="text" class="control" data-cs="dateText" value="${s.dateText || ''}" placeholder="${t('compile.datePlaceholder')}">
 
      <div class="cs-group">FictionBook 2</div>
      <label class="field-label" for="compAnnotation">${L('fb2.annotation')}</label>
-     <textarea id="compAnnotation" class="control" data-cs="annotation" rows="3">${esc(String(s.annotation || ''))}</textarea>
+     <textarea id="compAnnotation" class="control" data-cs="annotation" rows="3" .value=${String(s.annotation || '')}></textarea>
      <label class="field-label" for="compCover">${L('fb2.cover')}</label>
      <input type="file" id="compCover" accept="image/png,image/jpeg">
-     <button id="clearCover" class="tbtn" ${comp.cover ? '' : 'hidden'}>${L('fb2.remove')}</button>
+     <button id="clearCover" class="tbtn" ?hidden=${!comp.cover}>${L('fb2.remove')}</button>
      <div class="cs-group">${L('compile.groupToc')}</div>
-     <label class="toggle-row"><input type="checkbox" data-cs="toc"${s.toc ? ' checked' : ''}> <span>${L('compile.includeToc')}</span></label>
+     <label class="toggle-row"><input type="checkbox" data-cs="toc" ?checked=${s.toc}> <span>${L('compile.includeToc')}</span></label>
      <label class="field-label">${L('compile.tocDepth')}</label>
      <select class="control" data-cs="tocDepth">${opts([['chapters', 'compile.tocChapters'], ['scenes', 'compile.tocScenes']], s.tocDepth)}</select>
      <label class="field-label">${L('compile.tocPosition')}</label>
@@ -265,11 +264,11 @@ function renderCompSettings() {
 
      <div class="cs-group">${L('compile.groupPage')}</div>
      <div class="rf-row">
-       <div class="rf-col"><label class="field-label">${L('compile.pageSize')}</label><select class="control" data-cs="pageSize">${[['A4', 'A4'], ['Letter', t('compile.usLetter')]].map(([v, label]) => opt(v, label, s.pageSize)).join('')}</select></div>
+       <div class="rf-col"><label class="field-label">${L('compile.pageSize')}</label><select class="control" data-cs="pageSize">${[['A4', 'A4'], ['Letter', t('compile.usLetter')]].map(([v, label]) => opt(v, label, s.pageSize))}</select></div>
        <div class="rf-col"><label class="field-label">${L('compile.margins')}</label><select class="control" data-cs="margins">${opts([['narrow', 'compile.marginsNarrow'], ['normal', 'compile.marginsNormal'], ['wide', 'compile.marginsWide']], s.margins)}</select></div>
      </div>
      <label class="field-label">${L('compile.pageNumbering')}</label>
-     <select class="control" data-cs="pageNumber">${opts([['none', 'compile.none'], ['center', 'compile.pageNumCenter'], ['right', 'compile.pageNumRight']], s.pageNumber)}</select>`;
+     <select class="control" data-cs="pageNumber">${opts([['none', 'compile.none'], ['center', 'compile.pageNumCenter'], ['right', 'compile.pageNumRight']], s.pageNumber)}</select>`);
   const target = comp;
   $('#compCover').onchange = e => {
     const file = e.target.files[0];
@@ -317,8 +316,7 @@ function renderCompSettings() {
 function renderPresetSelect() {
   const sel = $('#compPreset');
   const presets = novel.settings.compilationPresets || [];
-  sel.innerHTML = `<option value="__standard">${esc(t('compile.standardPreset'))}</option>` +
-    presets.map(p => `<option value="${escAttr(String(p.id))}">${esc(p.name)}</option>`).join('');
+  paint(sel, ui`<option value="__standard">${t('compile.standardPreset')}</option>${presets.map(p => ui`<option value="${String(p.id)}">${p.name}</option>`)}`);
 }
 export function loadPreset(id) {
   // The language is the novel's own setting, not part of a preset: keep showing the novel's.

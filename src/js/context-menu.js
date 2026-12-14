@@ -1,3 +1,4 @@
+import { paint, ui } from './ui.js';
 /* Context menus. showCtx() places every one in the app (tree, graph, map); the tree's
    scene/chapter menu is built here. */
 import { $, chapterList } from './dom.js';
@@ -6,11 +7,10 @@ import {
   addScene, deleteChapter, deleteScene, duplicateChapter, duplicateScene, moveSceneToChapter,
   renameChapter, renameScene, setAllCollapsed
 } from './tree.js';
-import { esc } from './lib/text.js';
 import { t } from './i18n/index.js';
 
 export const ctx = $('#ctxMenu');
-export function hideCtx() { ctx.classList.add('hidden'); ctx.innerHTML = ''; }
+export function hideCtx() { ctx.classList.add('hidden'); ctx.replaceChildren(); }
 export function ctxItem(label, handler, cls) {
   const b = document.createElement('button');
   b.textContent = label;
@@ -68,7 +68,7 @@ export function init() {
     const chapRow = (e.target instanceof Element && e.target.closest('.tc-row'));
     if (!sceneEl && !chapRow) return;
     e.preventDefault();
-    ctx.innerHTML = '';
+    ctx.replaceChildren();
     if (sceneEl) {
       const id = sceneEl.dataset.sceneId;
       ctx.appendChild(ctxItem(t('common.rename'), () => renameScene(id)));
@@ -78,7 +78,7 @@ export function init() {
       if (others.length) {
         const sub = document.createElement('div');
         sub.className = 'ctx-sub';
-        sub.innerHTML = `<button class="ctx-sub-head">${esc(t('ctx.moveToChapter'))} ▸</button>`;
+        paint(sub, ui`<button class="ctx-sub-head">${t('ctx.moveToChapter')} ▸</button>`);
         const list = document.createElement('div');
         list.className = 'ctx-sub-menu';
         others.forEach(c => list.appendChild(ctxItem(c.title, () => moveSceneToChapter(id, c.id))));

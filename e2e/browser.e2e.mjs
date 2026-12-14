@@ -37,6 +37,23 @@ const plainNovel = (content, extra = {}) => ({
   ...extra
 });
 
+test('UI binds plain data even if a nested JSON value resembles a template', async () => {
+  const { page, close } = await appPage();
+  try {
+    const result = await page.evaluate(async () => {
+      const { paint, ui } = await import('./js/ui.js');
+      const host = document.createElement('div');
+      const label = '"><i>Chapter & 1</i>';
+      const fake = { _$litType$: 1, strings: ['<b>data</b>'], values: [] };
+      paint(host, ui`<span title=${label}>${label}${[fake, ui`<em>ok</em>`]}</span>`);
+      return host.children.length === 1 && host.firstElementChild.title === label &&
+        host.textContent === label + JSON.stringify(fake) + 'ok' &&
+        host.querySelectorAll('*').length === 2 && !!host.querySelector('em');
+    });
+    assert.ok(result);
+  } finally { await close(); }
+});
+
 test('a crafted .novel cannot run script anywhere its data is rendered', async () => {
   const { page, close } = await appPage();   // no CSP: the sanitizer and escaping alone must hold
   try {

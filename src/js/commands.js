@@ -154,7 +154,7 @@ function render() {
     if (!hit && !name.toLocaleLowerCase().includes(term)) return;
     if (results.childElementCount >= 100) return;
     const b = document.createElement('button');
-    b.innerHTML = icon(glyph) + '<span></span><kbd></kbd>';
+    b.replaceChildren(icon(glyph), document.createElement('span'), document.createElement('kbd'));
     $('span', b).textContent = name;
     $('kbd', b).textContent = key;
     b.disabled = shortcuts;

@@ -110,7 +110,7 @@ export async function renderLibrary(paths) {
   if (!recent.length) {
     const empty = document.createElement('div');
     empty.className = 'recent-empty';
-    empty.innerHTML = icon('book-open') + '<h3></h3><p></p>';
+    empty.replaceChildren(icon('book-open'), document.createElement('h3'), document.createElement('p'));
     $('h3', empty).textContent = t('studio.empty');
     $('p', empty).textContent = t('studio.emptyHint');
     host.append(empty);
@@ -147,7 +147,7 @@ export async function renderLibrary(paths) {
     if (!index) {
       const go = document.createElement('span');
       go.className = 'resume';
-      go.innerHTML = icon('pencil');
+      go.replaceChildren(icon('pencil'));
       go.append(t('studio.continue'));
       btn.append(go);
     }
@@ -155,7 +155,7 @@ export async function renderLibrary(paths) {
     if (!hasTauri) {
       const remove = document.createElement('button');
       remove.className = 'icon-btn forget';
-      remove.innerHTML = icon('x');
+      remove.replaceChildren(icon('x'));
       remove.title = t('studio.remove');
       remove.onclick = async () => {
         await browserRecent(store => store.delete(item.id));

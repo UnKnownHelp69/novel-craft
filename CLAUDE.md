@@ -180,10 +180,10 @@ backend. Three layers keep a crafted file from running code:
   again in previews/exports. Parse untrusted HTML only with `parseInert()` (DOMParser) —
   never `document.createElement(...).innerHTML`, which loads images and fires their handlers
   even for detached elements.
-- **Everything interpolated into an HTML template is escaped**: `esc()` for text, `escAttr()`
-  for attribute values, `safeColor()` for colours, `CSS.escape()` inside selectors. Prefer
-  `textContent`/`.value` over templates. Numbers that come from the file are validated in
-  `migrateNovel` (e.g. a scene's `wordCount`).
+- **UI markup uses static tagged templates** (`ui` and `paint` in `src/js/ui.js`) or
+  DOM nodes. Keep dynamic values in text or ordinary attribute positions. Validate URLs,
+  colours and styles separately. Use `mountScene` for rich manuscript text. ESLint rejects
+  direct HTML writes. Generated HTML and EPUB files still require `esc` and `escAttr`.
 - **The CSP** in `tauri.conf.json` forbids inline scripts and event handlers; keep event
   wiring in JS (`addEventListener`/`.onclick =`), never `on*=` attributes.
 - **The backend only touches paths the user chose**: `read_text`/`write_text`/`write_binary`/

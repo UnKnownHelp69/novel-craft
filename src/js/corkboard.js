@@ -1,6 +1,6 @@
+import { paint, ui } from './ui.js';
 /* Corkboard: the scenes of a chapter as index cards, filtered, sorted and reordered by drag. */
 import { $, $$ } from './dom.js';
-import { esc, escAttr } from './lib/text.js';
 import { currentSceneId, novel } from './state.js';
 import { markDirty } from './dirty.js';
 import {
@@ -128,7 +128,7 @@ export function renderCorkboard() {
     group.dataset.chapterId = c.id;
     const scenes = sortScenes(c.scenes.filter(scenePasses));
     const total = scenes.reduce((sum, s) => sum + s.wordCount, 0);
-    group.innerHTML = `<div class="cork-chap">${esc(c.title)} <span class="cork-count">${esc(t('cork.sceneCount', { n: scenes.length }))} · ${esc(t('cork.wordCount', { n: total }))}</span></div>`;
+    paint(group, ui`<div class="cork-chap">${c.title} <span class="cork-count">${t('cork.sceneCount', { n: scenes.length })} · ${t('cork.wordCount', { n: total })}</span></div>`);
     grid.append(group);
     if (outline) {
       const table = document.createElement('table');
@@ -149,7 +149,7 @@ export function renderCorkboard() {
     const ghost = document.createElement('button');
     ghost.className = 'cork-card cork-ghost';
     ghost.dataset.chapterId = c.id;
-    ghost.innerHTML = icon('plus') + esc(t('cork.addScene'));
+    ghost.replaceChildren(icon('plus'), t('cork.addScene'));
     ghost.onclick = () => addOnBoard(c.id);
     cards.append(ghost);
     group.append(cards);
@@ -166,18 +166,17 @@ function buildSceneCard(s, c) {
   const name = charName(s.povCharacter);
   const initials = name.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   const meta = [locName(s.location), s.timeOfDay !== 'unknown' && t(tm[1])].filter(Boolean).join(' · ');
-  card.innerHTML =
-    `<button class="cc-title" title="${escAttr(s.title)} · ${escAttr(t('cork.openInEditor'))}">${esc(s.title)}</button>
+  paint(card, ui`<button class="cc-title" title="${s.title} · ${t('cork.openInEditor')}">${s.title}</button>
      <div class="cc-foot">
-       ${name ? `<span class="initials" title="${escAttr(name)}">${esc(initials)}<span class="pov-name">${esc(name)}</span></span>` : ''}
-       ${meta ? `<span class="cc-meta" title="${escAttr(meta)}">${esc(meta)}</span>` : ''}
-       <span class="cc-words">${esc(t('cork.wordCount', { n: fmtNumber(s.wordCount) }))}</span>
-       <button class="cc-badge" title="${escAttr(t('cork.cycleStatus'))}">${esc(t(st[1]))}</button>
+       ${name ? ui`<span class="initials" title="${name}">${initials}<span class="pov-name">${name}</span></span>` : ''}
+       ${meta ? ui`<span class="cc-meta" title="${meta}">${meta}</span>` : ''}
+       <span class="cc-words">${t('cork.wordCount', { n: fmtNumber(s.wordCount) })}</span>
+       <button class="cc-badge" title="${t('cork.cycleStatus')}">${t(st[1])}</button>
      </div>
      <div class="cc-actions">
-       <button class="cc-edit" title="${escAttr(t('common.rename'))}">${icon('pencil')}</button>
-       <button class="cc-del" title="${escAttr(t('cork.deleteScene'))}">${icon('trash-2')}</button>
-     </div>`;
+       <button class="cc-edit" title="${t('common.rename')}">${icon('pencil')}</button>
+       <button class="cc-del" title="${t('cork.deleteScene')}">${icon('trash-2')}</button>
+     </div>`);
   const summary = synopsis(s);
   $('.cc-title', card).after(summary);
   summary.readOnly = true;

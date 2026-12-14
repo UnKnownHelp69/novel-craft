@@ -8,6 +8,20 @@ Architecture notes and the invariants contributors must not break are in
 NovelCraft is a desktop app built with **Tauri v2** (Rust backend) and plain HTML/CSS/JS in
 native ES modules. Postinstall bundles offline vendor modules with esbuild. One `.novel` file holds one novel.
 
+## Checking a change
+
+After `npm ci`, run `npm run check` and `npm test`. ESLint covers the frontend, scripts and tests.
+TypeScript checks JavaScript in `src/js` and the PDF worker without emitting code.
+The vendor declarations in `types/vendor` describe the offline bundles. Keep those exports in sync
+with `scripts/bundle.mjs`. For Rust, run `cargo fmt --all --check` and
+`cargo clippy --locked --all-targets -- -D warnings` in `src-tauri`.
+
+For UI changes, use DOM properties for plain text and static `ui` templates for lists and controls.
+The renderer binds values as text or attributes. Only template objects made by the renderer may
+supply nested markup. Keep event handlers in JavaScript and validate URL and style values before
+binding. The editor parses rich text separately through the scene allowlist. Run `npm run test:e2e`
+to check both rendering with the desktop CSP and handling of untrusted project data without it.
+
 ## Where data lives
 
 The desktop app keeps everything outside the `.novel` file in two per-user directories named

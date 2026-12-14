@@ -64,12 +64,19 @@ const paths = {
   'library': '<path d="m16 6 4 14" /> <path d="M12 6v14" /> <path d="M8 8v12" /> <path d="M4 4v16" />',
 };
 
+const cache = new Map();
 export function icon(name) {
-  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
+  if (!Object.hasOwn(paths, name)) name = 'book-open';
+  if (!cache.has(name)) {
+    const source = `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
+    const svg = new DOMParser().parseFromString(source, 'text/html').body.firstElementChild;
+    cache.set(name, svg);
+  }
+  return cache.get(name).cloneNode(true);
 }
 
 export function init() {
   for (const el of document.querySelectorAll('[data-icon]')) {
-    el.insertAdjacentHTML('afterbegin', icon(el.getAttribute('data-icon')));
+    el.prepend(icon(el.getAttribute('data-icon')));
   }
 }

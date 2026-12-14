@@ -7,7 +7,7 @@ import { recordWords } from './lib/progress.js';
 import { finishTyping, recordHistory, rememberCaret } from './history.js';
 import { $, chapterList, editor, mdEditor } from './dom.js';
 import { countWords, escAttr } from './lib/text.js';
-import { parseInert, sanitizeSceneHTML, stripHtml, textFromNode, TEXT_BLOCK_TAGS } from './lib/html.js';
+import { mountScene, parseInert, sanitizeSceneHTML, stripHtml, textFromNode, TEXT_BLOCK_TAGS } from './lib/html.js';
 import { nowISO } from './lib/model.js';
 import { isLoadingContent, novel, setLoadingContent } from './state.js';
 import { markDirty, normalizeHTML, savedContent, savedMd } from './dirty.js';
@@ -108,7 +108,7 @@ export function toggleMarkdownMode() {
       s.content = sceneSourceToHtml(mdEditor.value);
     }
     s.markdownContent = mdEditor.value;
-    editor.innerHTML = s.content || '';
+    mountScene(editor, s.content);
     mdEditor.classList.add('hidden');
     editor.classList.remove('hidden');
     $('#btnMarkdownMode').classList.remove('active');
