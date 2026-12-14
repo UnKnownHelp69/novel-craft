@@ -416,8 +416,12 @@ fn autosave(app: tauri::AppHandle, content: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn read_autosave(app: tauri::AppHandle) -> Result<String, String> {
-    fs::read_to_string(working_file(&app)?).map_err(|e| e.to_string())
+fn read_autosave(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    match fs::read_to_string(working_file(&app)?) {
+        Ok(content) => Ok(Some(content)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]
@@ -444,36 +448,9 @@ fn write_binary(
     atomic_write(&path, bytes).map_err(|e| e.to_string())
 }
 
-/// Minimal standard-base64 decoder (avoids pulling in an extra crate). Lenient on purpose:
-/// `=` and whitespace are skipped wherever they appear and trailing bits are dropped; only a
-/// character outside the alphabet fails. The payload comes from the app's own encoder.
 fn b64_decode(s: &str) -> Option<Vec<u8>> {
-    fn val(c: u8) -> Option<u8> {
-        match c {
-            b'A'..=b'Z' => Some(c - b'A'),
-            b'a'..=b'z' => Some(c - b'a' + 26),
-            b'0'..=b'9' => Some(c - b'0' + 52),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    }
-    let mut out = Vec::new();
-    let mut buf: u32 = 0;
-    let mut bits = 0u32;
-    for &c in s.as_bytes() {
-        if c == b'=' || c == b'\n' || c == b'\r' || c == b' ' {
-            continue;
-        }
-        let v = val(c)?;
-        buf = (buf << 6) | v as u32;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buf >> bits) as u8);
-        }
-    }
-    Some(out)
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    STANDARD.decode(s).ok()
 }
 
 /* ---------------- backups ---------------- */
