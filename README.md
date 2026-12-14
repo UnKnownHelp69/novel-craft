@@ -1,6 +1,151 @@
 # NovelCraft
 
-Write your novel one scene at a time. Keep the manuscript, notes, character profiles and maps together in a single `.novel` file on your computer. You can write offline without an account.
+**[RU · Русская версия](#ru)** · **[EN · English version](#en)**
+
+## RU
+
+NovelCraft помогает писать роман по сценам, следить за сюжетом и собирать главы в книгу. Текст, заметки, досье персонажей, карта и история правок хранятся в одном файле `.novel` на вашем компьютере. Можно работать без интернета и регистрации.
+
+Можно начать с финала. Поставьте сценам даты и сравните хронологию событий с порядком глав. Перенесите сцену в другую главу на доске, и вместе с ней переместятся заметки и история версий. Чтобы отправить отрывок редактору, выберите для экспорта только нужные сцены.
+
+**[Скачать NovelCraft](https://github.com/UnKnownHelp69/novel-craft/releases/latest)** · [Начать роман](#начать-роман) · [Настроить редактор](#настроить-редактор) · [Восстановить текст](#сохранение-и-восстановление) · [Собрать книгу](#собрать-книгу)
+
+![Дерево рукописи, редактор сцены и заметки к выделенным фразам](docs/screenshots/editor.png)
+
+### Установка
+
+На [странице последнего релиза](https://github.com/UnKnownHelp69/novel-craft/releases/latest) раскройте **Assets** и скачайте один файл для вашей системы.
+
+| Система | Какой файл выбрать |
+| --- | --- |
+| Windows 10 или 11, 64 бита | Установщик с окончанием `-setup.exe`. Для Windows Installer выберите `.msi`. |
+| Mac с процессором Apple или Intel | Откройте `.dmg` и перетащите NovelCraft в «Программы». |
+| Ubuntu, Debian или Mint | Откройте `.deb` в установщике приложений. |
+| Fedora или openSUSE | Скачайте пакет `.rpm`. |
+| Другие 64-битные дистрибутивы Linux | Скачайте `.AppImage` и разрешите запуск в свойствах файла. |
+
+Windows или macOS могут предупредить, что издатель не подтверждён. Устанавливайте только файлы, которым доверяете, с официальной страницы релизов. Проверить обновления можно при запуске или вручную в настройках.
+
+### Начать роман
+
+1. Нажмите **Новый роман**. Выберите имя и папку для файла `.novel`. Откроется пустая сцена.
+2. Дважды щёлкните по названию романа вверху, чтобы изменить его. Начните писать в центре страницы.
+3. Выделите фразу, чтобы изменить оформление или добавить заметку. Чтобы создать следующую сцену, нажмите **+** рядом с главой.
+4. Нажмите **Ctrl+S** или **Cmd+S** на Mac. В следующий раз откройте роман из списка недавних или перетащите файл в окно приложения.
+
+**Уже есть рукопись?** На стартовом экране выберите **Импорт рукописи**. Проверьте разбиение на главы. Можно создать новый роман или добавить главы в открытый. Исходный документ сохранится без изменений.
+
+| Формат | Начало главы | Начало сцены |
+| --- | --- | --- |
+| Word (`.docx`) | Стиль «Заголовок 1» | Стиль «Заголовок 2» |
+| Markdown или обычный текст | `# Название главы` | `## Название сцены` |
+
+Нажмите **Ctrl+K** или **Cmd+K** на Mac, чтобы открыть **Поиск и команды**. Введите название команды, имя героя, заголовок сцены или фразу из рукописи.
+
+### Настроить редактор
+
+Откройте **Настройки → Оформление** с главного экрана или через шестерёнку внизу слева. У каждой темы есть светлый и тёмный варианты. Можно выбрать «Графит», «Золото», «Лес», «Прилив» или «Роза» и включить переключение вслед за системой.
+
+**Как создать свою тему**
+
+1. Выберите близкую по цветам тему и нажмите **Создать тему**.
+2. Дайте ей имя. Нажмите на образец цвета или введите HEX-код. Настройте отдельно светлый и тёмный варианты.
+3. Проверьте контрастность и пример текста. Нажмите **Сохранить и применить**.
+
+Карандаш открывает редактор своей темы. Кнопки с папкой и стрелкой позволяют импортировать и экспортировать тему в формате JSON. **Сбросить оформление** вернёт тёмный «Графит» и сохранит ваши темы.
+
+![Конструктор тем с образцами цветов, проверкой контраста и примером текста](docs/screenshots/themes.png)
+
+В настройках можно поменять язык интерфейса, шрифт и плотность панелей. В открытом романе доступны ширина колонки и интервалы между строками и абзацами. Настройки оформления остаются на этом компьютере.
+
+Чтобы скрыть боковую панель, потяните разделитель к ближайшему краю окна за предел минимальной ширины. Вернуть панель можно кнопкой в верхней строке.
+
+### Планирование и редактура
+
+| Задача | Где искать |
+| --- | --- |
+| Переставить сцены | **Доска сцен**. Перетащите карточку. Дважды щёлкните по синопсису для правки или по названию для перехода к тексту. План можно смотреть в виде таблицы. |
+| Сверить события по датам | **Хронология**. Укажите даты и время. Отфильтруйте сцены по герою или месту. Порядок глав останется прежним. |
+| Проследить связи и маршруты | **Граф персонажей** и **Карта мира**. Оба вида можно сохранить в PNG. |
+| Спланировать работу | Нажмите **Цель романа** под списком глав. Выберите слова, знаки или авторские листы, задайте срок и выходные. |
+| Найти повторы и длинные предложения | **Анализ текста**. Выберите сцену, главу или роман. Нажмите на результат для перехода к фрагменту. Подсчёт предложений приблизительный. |
+| Перечитать черновик | **Режим чтения**. Стрелки влево и вправо переключают сцены. Нажмите **Esc** для выхода или **К редактированию** для возврата к тексту. |
+
+<details>
+<summary>Доска сцен и хронология</summary>
+
+![Карточки сцен по главам в теме «Роза»](docs/screenshots/corkboard.png)
+
+![События в хронологическом порядке](docs/screenshots/timeline.png)
+
+</details>
+
+<details>
+<summary>Персонажи, карта и режим чтения</summary>
+
+![Связи персонажей](docs/screenshots/graph.png)
+
+![Места и маршруты в теме «Лес»](docs/screenshots/map.png)
+
+![Страница в режиме чтения](docs/screenshots/reader.png)
+
+</details>
+
+### Сохранение и восстановление
+
+После выбора файла NovelCraft сохраняет изменения каждые 30 секунд. **Ctrl+S** сохраняет сразу. Перед переносом на другой компьютер сделайте отдельную копию файла `.novel`.
+
+- **Вернуть один абзац.** Откройте **Сцена → История сцены**. Слева текущий текст, справа сохранённая версия. Можно вернуть отдельный фрагмент или перед большой правкой создать именованную версию. Для автоматических версий отведено 8 МиБ на роман и до десяти версий на сцену. Именованные версии хранятся до удаления.
+- **Восстановить весь роман.** Выберите **Восстановить из резервной копии** на стартовом экране или в меню файла. После аварийного завершения проверьте предложение о восстановлении при следующем запуске.
+- **На диске появилась другая версия.** Автосохранение приостановится. Если сомневаетесь, сохраните свою работу в отдельный файл и сравните обе копии.
+
+### Собрать книгу
+
+Нажмите **Собрать книгу**, отметьте нужные сцены и проверьте предпросмотр. При желании добавьте титульную страницу и оглавление.
+
+| Для чего | Формат |
+| --- | --- |
+| Правки в Word | DOCX |
+| Электронная книга | EPUB или FB2 |
+| Печать или отправка с сохранением вёрстки | PDF |
+| Страница сайта или простой текст | HTML или TXT |
+
+Оставьте файл `.novel` для дальнейшей работы. В нём сохраняются заметки, история версий и материалы романа.
+
+<details>
+<summary>Предпросмотр книги перед экспортом</summary>
+
+![Настройки экспорта и предпросмотр книги](docs/screenshots/compile.png)
+
+</details>
+
+### Горячие клавиши
+
+| Действие | Windows и Linux | macOS |
+| --- | --- | --- |
+| Поиск и команды | Ctrl+K | Cmd+K |
+| Найти или заменить | Ctrl+F / Ctrl+H | Cmd+F / Cmd+H |
+| Сохранить копию | Ctrl+Shift+S | Cmd+Shift+S |
+| Заметка к выделению | Ctrl+Shift+M | Cmd+Shift+M |
+| Режим фокуса | Ctrl+Shift+F | Cmd+Shift+F |
+| Выйти из цитаты или продолжить её | Enter / Shift+Enter | Enter / Shift+Enter |
+| Выйти из режима фокуса или чтения | Esc | Esc |
+
+В визуальном редакторе два дефиса превращаются в длинное тире. Одной отменой можно вернуть дефисы. Чтобы убрать цитирование, выделите хотя бы часть нужных строк и ещё раз нажмите кнопку цитаты.
+
+### Права на текст
+
+Вы можете публиковать и продавать свои произведения. NovelCraft бесплатен для использования. Исходный код доступен на условиях [MIT с Commons Clause](LICENSE). Дополнительное условие ограничивает продажу самой программы и некоторых услуг на её основе. Такая лицензия не относится к открытым по определению OSI.
+
+[Сообщить о проблеме](https://github.com/UnKnownHelp69/novel-craft/issues) · [Участие в проекте](CONTRIBUTING.md) · [Техническое руководство](docs/DEVELOPMENT.md) · [К началу](#novelcraft)
+
+---
+
+## EN
+
+[RU · Русская версия](#ru) · **EN · English version**
+
+Plan, write and revise your novel in scenes. Keep the manuscript, notes, character profiles and maps together in a single `.novel` file on your computer. You can write offline without an account.
 
 **Writing scenes out of order?** Draft the last chapter first. Give each scene a story date and compare the timeline with the order your reader sees. Move a scene on the board and its notes and version history move with it. When you need feedback, compile just the chapters you want to share.
 
@@ -8,7 +153,7 @@ Write your novel one scene at a time. Keep the manuscript, notes, character prof
 
 ![The manuscript tree, a scene in the editor and notes linked to selected phrases](docs/screenshots/editor.png)
 
-## Install NovelCraft
+### Install NovelCraft
 
 Open the [latest release](https://github.com/UnKnownHelp69/novel-craft/releases/latest) and expand **Assets**. Choose one file for your computer.
 
@@ -22,7 +167,7 @@ Open the [latest release](https://github.com/UnKnownHelp69/novel-craft/releases/
 
 Windows or macOS may warn that the publisher is unverified. Only install a file you trust from the official release page. Once installed, NovelCraft can check for updates at startup. You can also check manually in **Settings**.
 
-## Start your book
+### Start your book
 
 1. Choose **New Novel** and pick a name and location for the `.novel` file. You’ll see one empty scene.
 2. Double-click the title in the top bar to name your book. Start writing in the centre of the page.
@@ -38,7 +183,7 @@ Windows or macOS may warn that the publisher is unverified. Only install a file 
 
 Press **Ctrl+K** (**Cmd+K** on Mac) to open **Search and commands**. Type a command, a scene title, a character’s name or a phrase from your manuscript.
 
-## Make it yours
+### Make it yours
 
 Open **Settings → Appearance** from the start screen or the gear at the bottom of the left sidebar. Choose Graphite, Gold, Forest, Tide or Rose. Each theme has light and dark colours and can follow your system.
 
@@ -56,7 +201,7 @@ You can also change the interface language (English or Russian), interface font 
 
 To hide a side panel, drag its divider past the minimum width towards the nearest window edge. It closes immediately once you cross the threshold. The matching button on the top bar brings it back.
 
-## Plan and revise
+### Plan and revise
 
 | When you want to… | Open… |
 | --- | --- |
@@ -92,7 +237,7 @@ To hide a side panel, drag its divider past the minimum width towards the neares
 
 </details>
 
-## Save and recover your work
+### Save and recover your work
 
 Once your book has a file, NovelCraft saves changes every 30 seconds. **Ctrl+S** saves immediately. Keep a separate copy of the `.novel` file when moving to another computer.
 
@@ -100,7 +245,7 @@ Once your book has a file, NovelCraft saves changes every 30 seconds. **Ctrl+S**
 - **Need an older copy of the whole book?** Choose **Restore from Backup** on the start screen or in the file menu. After an unexpected shutdown, check the recovery prompt on the next launch.
 - **The file changed on disk?** Autosave pauses. If you’re unsure which version to keep, save your work as a separate copy before comparing the two.
 
-## Export your book
+### Export your book
 
 Click **Compile book**, select the scenes to include and check the preview. Add a title page or a table of contents if you need one.
 
@@ -120,7 +265,7 @@ Keep your `.novel` file for future edits. It holds the working notes, scene hist
 
 </details>
 
-## Writing shortcuts
+### Writing shortcuts
 
 | Action | Windows and Linux | macOS |
 | --- | --- | --- |
@@ -134,8 +279,8 @@ Keep your `.novel` file for future edits. It holds the working notes, scene hist
 
 In the visual editor, type two hyphens to insert an em dash. Undo once to keep the hyphens. To remove quotation formatting, select any part of the quoted lines and click the quote button again.
 
-## Your writing belongs to you
+### Your writing belongs to you
 
 You can publish and sell what you write. NovelCraft is free to use and **source-available** under the [MIT License with the Commons Clause](LICENSE). The clause restricts selling the software and certain services based on it. This restriction falls outside the OSI definition of open source.
 
-[Report a problem](https://github.com/UnKnownHelp69/novel-craft/issues) · [Contribute](CONTRIBUTING.md) · [Development guide](docs/DEVELOPMENT.md)
+[Report a problem](https://github.com/UnKnownHelp69/novel-craft/issues) · [Contribute](CONTRIBUTING.md) · [Development guide](docs/DEVELOPMENT.md) · [Back to top](#novelcraft)
