@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement to a writing workflow
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe where you get stuck and how you work around it today.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What would make this easier?
+      description: A brief example helps us decide how to test the change.
+    validations:
+      required: true
