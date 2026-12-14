@@ -497,7 +497,7 @@ function renderNotesPanel() {
          <div class="nl-top">
            <span class="nl-type">${ty.icon || ''} ${ty.name}</span>
            ${nt.positionLost ? ui`<span class="nl-warn" title="${t('notes.positionInaccurate')}">${svg('triangle-alert')}</span>` : ''}
-           ${nt.resolved ? `<span class="nl-check">✓</span>` : ''}
+           ${nt.resolved ? ui`<span class="nl-check">✓</span>` : ''}
          </div>
          <div class="nl-quote">“${(nt.selectedText || '').slice(0, 40)}${(nt.selectedText || '').length > 40 ? '…' : ''}”</div>
          <div class="nl-body">${nt.id === openNoteId || nt.content.length <= 80 ? nt.content : nt.content.slice(0, 80) + '…'}</div>

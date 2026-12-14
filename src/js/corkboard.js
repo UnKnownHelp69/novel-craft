@@ -128,7 +128,7 @@ export function renderCorkboard() {
     group.dataset.chapterId = c.id;
     const scenes = sortScenes(c.scenes.filter(scenePasses));
     const total = scenes.reduce((sum, s) => sum + s.wordCount, 0);
-    paint(group, ui`<div class="cork-chap">${c.title} <span class="cork-count">${t('cork.sceneCount', { n: scenes.length })} · ${t('cork.wordCount', { n: total })}</span></div>`);
+    paint(group, ui`<div class="cork-chap"><span>${c.title}</span> <span class="cork-count">${t('cork.sceneCount', { n: scenes.length })} · ${t('cork.wordCount', { n: total })}</span></div>`);
     grid.append(group);
     if (outline) {
       const table = document.createElement('table');
