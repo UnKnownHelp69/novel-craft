@@ -120,6 +120,8 @@ fn b64_decode_round_trips_standard_base64() {
     );
     assert_eq!(b64_decode("").unwrap(), b"");
     assert!(b64_decode("not*base64").is_none());
+    assert!(b64_decode("a=").is_none());
+    assert!(b64_decode("aG=VsbG8=").is_none());
 }
 
 #[cfg(unix)]
