@@ -123,7 +123,9 @@ jobs:
   build-matrix:
     name: Build (${{ matrix.platform }})
     needs: quick-check
-    runs-on: ${{ matrix.platform }}
+    # Hosted ARM64 capacity can time out before a Mac job starts. On retry
+    # run the same steps on a standard Intel Mac with the same macOS version.
+    runs-on: ${{ matrix.platform == 'macos-latest' && github.run_attempt > 1 && 'macos-26-intel' || matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
