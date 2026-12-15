@@ -422,3 +422,27 @@ fn separate_instances_never_clear_each_others_recovery_files() {
     let recovered = claim_recovery(&dir).unwrap();
     assert_eq!(fs::read(recovered.path).unwrap(), b"still editing");
 }
+
+#[test]
+fn book_limits_use_disk_bytes_and_reject_large_files_before_overwrite_or_backup() {
+    let dir = scratch("bounded-books");
+    let path = dir.join("old.novel");
+    fs::write(&path, "ёж").unwrap();
+    assert_eq!(read_book(&path, 4).unwrap(), "ёж");
+    assert_eq!(read_book(&path, 3).unwrap_err().to_string(), SIZE_ERROR);
+    assert_eq!(read_bounded(path.clone(), 3).unwrap_err(), "too large");
+    let file = fs::File::create(&path).unwrap();
+    file.set_len(BOOK_BYTES + 1).unwrap();
+    drop(file);
+    assert_eq!(
+        read_book(&path, BOOK_BYTES).unwrap_err().to_string(),
+        SIZE_ERROR
+    );
+    assert_eq!(revision(&path).unwrap_err().to_string(), SIZE_ERROR);
+    assert!(backup_file(&dir, &path, 42, 0, true).is_err());
+    assert!(save_checked(&dir, &path, b"{}", "missing", true).is_err());
+    assert_eq!(fs::metadata(path).unwrap().len(), BOOK_BYTES + 1);
+    assert!(check_size(BOOK_BYTES, BOOK_BYTES).is_ok());
+    assert!(check_size(RECOVERY_BYTES + 1, RECOVERY_BYTES).is_err());
+    fs::remove_dir_all(dir).unwrap();
+}

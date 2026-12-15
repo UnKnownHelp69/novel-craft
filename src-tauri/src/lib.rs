@@ -303,16 +303,44 @@ fn read_theme(
     String::from_utf8(read_bounded(path, 16 * 1024)?).map_err(|e| e.to_string())
 }
 
-fn read_bounded(path: PathBuf, max: u64) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    let mut bytes = vec![];
-    fs::File::open(path)
-        .and_then(|f| f.take(max + 1).read_to_end(&mut bytes))
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > max {
-        return Err("too large".into());
+// Keep legacy files with large embedded attachments readable. Admission of
+// new materials has a much smaller budget in the editor. Recovery also holds
+// the source path, revision and timestamp alongside the book.
+const BOOK_BYTES: u64 = 128 * 1024 * 1024;
+const RECOVERY_BYTES: u64 = BOOK_BYTES + 1024 * 1024;
+const SIZE_ERROR: &str = "novel-too-large";
+
+fn check_size(size: u64, max: u64) -> std::io::Result<()> {
+    if size > max {
+        return Err(std::io::Error::other(SIZE_ERROR));
     }
+    Ok(())
+}
+
+fn read_bytes(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let file = fs::File::open(path)?;
+    check_size(file.metadata()?.len(), max)?;
+    // The file can grow between stat and read.
+    let mut bytes = Vec::new();
+    file.take(max + 1).read_to_end(&mut bytes)?;
+    check_size(bytes.len() as u64, max)?;
     Ok(bytes)
+}
+
+fn read_bounded(path: PathBuf, max: u64) -> Result<Vec<u8>, String> {
+    read_bytes(&path, max).map_err(|error| {
+        if error.to_string() == SIZE_ERROR {
+            "too large".into()
+        } else {
+            error.to_string()
+        }
+    })
+}
+
+fn read_book(path: &Path, max: u64) -> std::io::Result<String> {
+    String::from_utf8(read_bytes(path, max)?)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
 #[tauri::command]
@@ -322,7 +350,7 @@ fn read_text(
     path: String,
 ) -> Result<String, String> {
     let path = check_path(&app, &granted, &path)?;
-    fs::read_to_string(&path).map_err(|e| e.to_string())
+    read_book(&path, BOOK_BYTES).map_err(|e| e.to_string())
 }
 
 /// Write via a temporary file in the same directory, flushed to disk, then renamed over the
@@ -412,12 +440,13 @@ fn set_last_file(
 /// writes to the assigned recovery slot in the config dir, so it needs no allowlist check.
 #[tauri::command]
 fn autosave(app: tauri::AppHandle, content: String) -> Result<(), String> {
+    check_size(content.len() as u64, RECOVERY_BYTES).map_err(|e| e.to_string())?;
     atomic_write(&working_file(&app)?, content).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn read_autosave(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    match fs::read_to_string(working_file(&app)?) {
+    match read_book(&working_file(&app)?, RECOVERY_BYTES) {
         Ok(content) => Ok(Some(content)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
@@ -564,7 +593,7 @@ fn backup_file(
     if !force && times.iter().any(|&t| t <= now && now - t < interval) {
         return Ok(false);
     }
-    backup_contents(&dir, file, now, times, &fs::read(file)?)
+    backup_contents(&dir, file, now, times, &read_bytes(file, BOOK_BYTES)?)
 }
 
 fn backup_contents(
@@ -574,11 +603,12 @@ fn backup_contents(
     mut times: Vec<u64>,
     current: &[u8],
 ) -> std::io::Result<bool> {
+    check_size(current.len() as u64, BOOK_BYTES)?;
     // Any copy, not just the newest: a restored old version that was saved again is kept already.
     let kept = times.iter().any(|t| {
         let f = dir.join(format!("{t}.novel"));
         fs::metadata(&f).is_ok_and(|m| m.len() == current.len() as u64)
-            && fs::read(&f).is_ok_and(|b| b == current)
+            && read_bytes(&f, BOOK_BYTES).is_ok_and(|b| b == current)
     });
     if kept {
         return Ok(false);
@@ -614,9 +644,12 @@ fn digest(bytes: &[u8]) -> String {
 fn revision(path: &Path) -> std::io::Result<String> {
     use sha2::{Digest, Sha256};
     match fs::File::open(path) {
-        Ok(mut file) => {
+        Ok(file) => {
+            use std::io::Read;
+            check_size(file.metadata()?.len(), BOOK_BYTES)?;
             let mut hash = Sha256::new();
-            std::io::copy(&mut file, &mut hash)?;
+            let n = std::io::copy(&mut file.take(BOOK_BYTES + 1), &mut hash)?;
+            check_size(n, BOOK_BYTES)?;
             Ok(format!("{:x}", hash.finalize()))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("missing".into()),
@@ -698,6 +731,7 @@ fn save_checked(
     expected: &str,
     resolving: bool,
 ) -> std::io::Result<String> {
+    check_size(content.len() as u64, BOOK_BYTES)?;
     let _lock = lock_book(root, path)?;
     let next = digest(content);
     ensure_revision(path, expected)?;
@@ -706,7 +740,7 @@ fn save_checked(
     }
     // A user-approved overwrite must preserve exactly the version they accepted.
     if resolving && expected != "missing" {
-        let bytes = fs::read(path)?;
+        let bytes = read_bytes(path, BOOK_BYTES)?;
         let actual = digest(&bytes);
         if actual != expected {
             return Err(std::io::Error::other(format!("conflict:{actual}")));
@@ -801,7 +835,11 @@ fn read_backup(
     if backup_time(&name).is_none() {
         return Err(format!("not a backup: {name}"));
     }
-    fs::read_to_string(backup_dir(&backups_root(&app), &path).join(name)).map_err(|e| e.to_string())
+    read_book(
+        &backup_dir(&backups_root(&app), &path).join(name),
+        BOOK_BYTES,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /* ---------------- window controls ---------------- */

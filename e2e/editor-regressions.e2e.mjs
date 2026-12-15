@@ -784,3 +784,42 @@ test('focus keeps the entire resized split, materials and floating references wh
   assert.ok(Math.abs(await ratio() - initial) < .02);
   assert.equal(await page.locator('#editor').textContent(), 'Return!');
 });
+
+test('analysis jumps to punctuation across inline elements and filters by length', async t => {
+  const page = await openScene(t, '<p>🌊 Что<b>?</b>! Раз. Два.</p>');
+  await page.click('#navAnalysis');
+  await page.locator('.analysis-tabs button').nth(1).click();
+  await page.locator('.length-chart button').first().click();
+  assert.equal(await page.locator('.analysis-hit').count(), 3);
+  await page.locator('.analysis-tabs button').nth(2).click();
+  assert.equal(await page.textContent('.analysis-hit mark'), '?!');
+  await page.click('.analysis-hit');
+  assert.equal(await page.evaluate(() => getSelection().toString()), '?!');
+  assert.equal(await page.textContent('#saveIndicator'), 'Saved');
+});
+
+test('attachment limits skip large files before reading, counting encoded size across imports', async t => {
+  const page = await openTestBook(t, deskBook);
+  await page.click('#navMaterials');
+  await page.evaluate(() => {
+    window.reads = [];
+    const read = FileReader.prototype.readAsDataURL;
+    FileReader.prototype.readAsDataURL = function(file) {
+      window.reads.push(file.size);
+      return read.call(this, file);
+    };
+    window.upload = (...files) => {
+      const dt = new DataTransfer();
+      for (const [name, bytes] of files) dt.items.add(new File([new Uint8Array(bytes)], name));
+      const input = document.querySelector('#materialFiles');
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    };
+    window.upload(['too-big.pdf', 8388609], ['first.pdf', 7 * 1048576]);
+  });
+  await page.waitForSelector('.material-open');
+  await page.evaluate(() => window.upload(['second.pdf', 7 * 1048576], ['notes.md', 64]));
+  await page.waitForSelector('.material-open[title="notes.md"]');
+  assert.deepEqual(await page.evaluate(() => window.reads), [7 * 1048576]);
+  assert.deepEqual(await page.locator('.material-open > span').allTextContents(), ['first.pdf', 'notes.md']);
+});

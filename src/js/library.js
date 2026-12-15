@@ -1,3 +1,4 @@
+import { BOOK_LIMIT, MIB, exceedsBookLimit } from './lib/size-limits.js';
 import { goalMetrics, inUnit } from './lib/volume.js';
 /* Desktop cards cache only display metadata. Opening a card always reads the
    actual file via the backend's recent-file grants. A browser cannot reopen
@@ -93,6 +94,7 @@ export function lastScene(path) {
 async function resume(item) {
   if (hasTauri) return loadFromPath(item.name);
   try {
+    if (exceedsBookLimit(item.data)) return toast(t('file.openLimit', { size: BOOK_LIMIT / MIB }));
     setCurrentNovel(JSON.parse(item.data), null, true, lastScene(item.id) || item.sceneId);
     beginBrowserBook(item.id);
     rememberBook(item.name, item.data);
@@ -118,7 +120,7 @@ export async function renderLibrary(paths) {
   recent.forEach((item, index) => {
     if (!hasTauri) {
       const sceneId = lastScene(item.id);
-      if (sceneId && sceneId !== item.sceneId) {
+      if (sceneId && sceneId !== item.sceneId && !exceedsBookLimit(item.data)) {
         const scenes = JSON.parse(item.data).chapters?.flatMap(c => c.scenes || []);
         item.scene = scenes?.find(s => s.id === sceneId)?.title || item.scene;
       }

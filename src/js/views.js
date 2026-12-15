@@ -10,6 +10,7 @@ import { markDirty } from './dirty.js';
 import { mountScene, parseInert } from './lib/html.js';
 import { textRuns } from './lib/search.js';
 import { chronology } from './lib/timeline.js';
+import { renderAnalysis } from './analysis-report.js';
 import { analyze } from './lib/analysis.js';
 import { goTo } from './commands.js';
 import { loadPrefs, savePrefs } from './settings.js';
@@ -180,31 +181,11 @@ function analysis({ body, footer, entries, jump }) {
       stats.append(metric);
     }
     report.append(stats);
-    if (!result.words) { report.append(element('p', t('analysis.empty'), 'view-hint')); return; }
-    report.append(element('h3', t('analysis.frequent')));
-    const chips = element('div', null, 'word-chips');
-    for (const hit of result.frequent) {
-      const button = element('button', hit.word);
-      button.append(element('b', fmtNumber(hit.count)));
-      button.onclick = () => jump(hit.scene, hit);
-      chips.append(button);
+    if (!result.words && !Object.values(result.groups).some(group => group.count)) {
+      report.append(element('p', t('analysis.empty'), 'view-hint'));
+      return;
     }
-    if (!result.frequent.length) chips.append(element('small', t('analysis.none')));
-    report.append(chips);
-    function findings(label, items, count) {
-      report.append(element('h3', t(label) + ' · ' + fmtNumber(count)));
-      if (!count) report.append(element('small', t('analysis.none')));
-      for (const hit of items) {
-        const button = element('button', null, 'analysis-hit');
-        const title = hit.scene.title + (hit.count ? ' · ' + t('cork.wordCount', { n: hit.count }) : '');
-        button.append(element('small', title), element('span', hit.text));
-        button.onclick = () => jump(hit.scene, hit);
-        report.append(button);
-      }
-      if (items.length < count) report.append(element('small', t('analysis.limit')));
-    }
-    findings('analysis.repeats', result.repeated, result.repeats);
-    findings('analysis.long', result.lengthy, result.long);
+    renderAnalysis(report, result, jump);
   }
   scope.onchange = draw;
   draw();

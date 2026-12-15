@@ -108,6 +108,7 @@ Plain JSON, one novel per file:
     "dailyTarget": 500, "deadline": "2027-01-31", "daysOff": [0, 6], "history": { "2026-12-10": 85 },
     "customNoteTypes": [], "noteTypeColors": {}, "language": null,   // null = auto-detect
     "worldMap": { "backgroundImage": "", "locations": {}, "routes": [], "layers": [], "baseLayers": {} },
+    "materials": [ { "id": "m", "name": "places.md", "type": "md", "data": "# Places" } ],
     "compilationPresets": []
   },
   "chapters": [ {
@@ -141,6 +142,47 @@ an allowlist on load, the webview runs under a strict CSP, and the backend only 
 paths the user picked in a file dialog (or opened in an earlier session, via the recent list / last
 file). The details, which contributors must preserve, are in
 [CLAUDE.md](../CLAUDE.md#security-invariants-dont-regress-these).
+
+### Embedded reference files
+
+The editor limits new files to 8 MiB before reading. The aggregate 16 MiB limit
+counts encoded payloads in `settings.materials`, excluding names and JSON wrappers.
+PDF and image data URLs cost their ASCII prefix plus four bytes per three source
+bytes rounded up to a complete group. Markdown costs the UTF-8 bytes of its JSON
+string contents including escapes. Recheck after asynchronous reads. Existing
+materials remain readable and removable above this budget. Saving, hashing,
+recovery and backups still operate on the whole book.
+
+The desktop backend checks file metadata before reading, then reads at most
+the limit plus one byte to detect growth. The cap for books and backups is
+128 MiB, with 1 MiB extra for recovery metadata. Keep `BOOK_BYTES` in sync
+with `BOOK_LIMIT` in `src/js/lib/size-limits.js`. An oversized existing file
+cannot be replaced through a save or conflict resolution.
+
+## Text analysis
+
+The analyzer runs on demand, locally. It uses text runs with original UTF-16
+offsets so inline formatting survives selection. Token keys use lower case and
+NFC normalization. Word forms remain distinct. Sentence boundaries use punctuation,
+line breaks and a short list of exceptions for initials, titles and decimals.
+Scene boundaries reset local patterns. All matches count, with at most 100
+excerpts per check. The first occurrence of a frequent word is selectable.
+
+| Group | Tools and conventions |
+|---|---|
+| Repetition | Immediate duplicates, words of four or more characters with 1 to 11 words between occurrences, repeated three-word sequences, identical first words from the third consecutive sentence, identical first two words in neighboring paragraphs |
+| Rhythm | Sentences over 30 words, runs of three sentences of up to five words, four or more commas or semicolons, paragraphs over 120 words, sentence-length distribution |
+| Punctuation | Unpaired quotes or brackets within a scene, clusters of question or exclamation marks, ellipses |
+| Vocabulary | Top 12 recurring words of four or more characters and moving-average type-token ratio (MATTR) |
+
+For MATTR, count distinct forms in each sliding 50-word window, divide by 50,
+then average equally across all complete windows within scenes. Shorter scenes
+contribute no windows. The cutoffs are editorial heuristics. Deliberate repetition,
+dialogue and unusual punctuation can all trigger suggestions.
+
+- [Benoit et al. (2018), quanteda](https://doi.org/10.21105/joss.00774) describes tokenization, n-grams and keywords in context.
+- [Covington and McFall (2010), MATTR](https://doi.org/10.1080/09296171003643098) and the [quanteda implementation](https://github.com/quanteda/quanteda.textstats/blob/master/R/textstat_lexdiv.R) provide the moving-window method.
+- [Vajjala and Lucic (2019)](https://aclanthology.org/W19-4437/) examine the relationship between readability and comprehension. NovelCraft shows observable patterns without assigning a quality score.
 
 ## Building from source
 

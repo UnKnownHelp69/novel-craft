@@ -3,7 +3,8 @@ import { novel } from './state.js';
 import { historySession } from './history.js';
 import { markDirty } from './dirty.js';
 import { confirmModal, toast } from './dialogs.js';
-import { t } from './i18n/index.js';
+import { t, fmtNumber } from './i18n/index.js';
+import { MIB, MATERIAL_LIMIT, FILE_LIMIT, usedBytes, materialBytes, dataUrlBytes } from './lib/size-limits.js';
 import { uuid } from './lib/text.js';
 import { icon } from './icons.js';
 import { element } from './book-dialog.js';
@@ -28,6 +29,7 @@ async function readFile(file) {
   const data = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(Error('Read aborted'));
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file.slice(0, file.size, mime));
   });
@@ -37,14 +39,44 @@ async function readFile(file) {
 async function add(files, onAdded = null) {
   const session = historySession;
   const additions = [];
+  let pending = 0, rejected = 0, firstError;
+  const skip = (file, message) => {
+    firstError ||= t(message, { name: file.name, size: FILE_LIMIT / MIB, total: MATERIAL_LIMIT / MIB });
+    rejected++;
+  };
   for (const file of files) {
-    try { additions.push(await readFile(file)); }
-    catch (error) {
+    if (!novel || session !== historySession) return;
+    if (file.size > FILE_LIMIT) { skip(file, 'grid.fileLimit'); continue; }
+    const mime = formats.get(file.name.split('.').pop().toLowerCase());
+    const minimum = mime ? dataUrlBytes(file.size, mime) : file.size;
+    if (minimum + pending + usedBytes(materials()) > MATERIAL_LIMIT) {
+      skip(file, 'grid.budgetLimit');
+      continue;
+    }
+    try {
+      const item = await readFile(file);
+      if (!novel || session !== historySession) return;
+      // Other pickers, undo or deletion can change the total while reading.
+      const bytes = materialBytes(item);
+      if (pending + bytes + usedBytes(materials()) > MATERIAL_LIMIT) {
+        skip(file, 'grid.budgetLimit');
+        continue;
+      }
+      pending += bytes;
+      additions.push(item);
+    } catch (error) {
       console.warn('Material import', error);
-      toast(t('grid.failed', { name: file.name }));
+      skip(file, 'grid.failed');
     }
   }
-  if (!novel || session !== historySession || !additions.length) return;
+  if (!novel || session !== historySession) return;
+  // A concurrent batch could have completed while the last read failed.
+  if (pending + usedBytes(materials()) > MATERIAL_LIMIT) {
+    for (const item of additions) skip(item, 'grid.budgetLimit');
+    additions.length = 0;
+  }
+  if (rejected) toast(firstError + (rejected > 1 ? ' ' + t('grid.skipped', { n: rejected }) : ''));
+  if (!additions.length) return;
   novel.settings.materials = [...materials(), ...additions];
   markDirty();
   renderMaterials();
@@ -63,6 +95,12 @@ function remove(item) {
 }
 
 export function renderMaterials() {
+  const size = usedBytes(materials());
+  const label = $('#materialBudget');
+  const used = size > 0 && size < MIB / 10 ? '<' + fmtNumber(0.1) : fmtNumber(Math.ceil(size * 10 / MIB) / 10);
+  label.textContent = t('grid.budget', { used, total: MATERIAL_LIMIT / MIB, size: FILE_LIMIT / MIB });
+  label.classList.toggle('over-budget', size > MATERIAL_LIMIT);
+  if (size > MATERIAL_LIMIT) label.append(' ' + t('grid.legacy'));
   const list = $('#materialList');
   list.replaceChildren();
   for (const m of materials()) {

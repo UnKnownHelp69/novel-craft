@@ -751,3 +751,23 @@ test('an unreadable recovery copy survives subsequent backup and clear operation
     assert.equal(await page.evaluate(() => localStorage.getItem('novelcraft:autosave')), '{broken');
   } finally { await close(); }
 });
+
+test('older materials over budget survive a round trip and oversized books are refused before reading', async () => {
+  const { page, close, errors } = await appPage({ csp: true });
+  try {
+    const result = await page.evaluate(async () => {
+      const book = app.newNovel('Archive');
+      const data = 'x'.repeat(app.MATERIAL_LIMIT + 1);
+      book.settings.materials = [{ id: 'm', name: 'archive.md', type: 'md', data }];
+      app.setCurrentNovel(book, null);
+      app.showMaterials(true);
+      let read = false;
+      await app.openBrowserFile({ size: app.BOOK_LIMIT + 1, text() { read = true; return '{}'; } });
+      const saved = JSON.parse(app.serializeNovel(app.novel));
+      return [read, saved.title, saved.settings.materials[0].data === data,
+        document.querySelector('#materialBudget').classList.contains('over-budget')];
+    });
+    assert.deepStrictEqual(result, [false, 'Archive', true, true]);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});

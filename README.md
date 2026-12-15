@@ -48,7 +48,9 @@ Windows или macOS могут предупредить, что издател�
 
 Чтобы поставить тексты рядом, перетащите главу или сцену из рукописи к краю редактора. Подсветка покажет место вставки. Можно также нажать **Разделить экран** справа вверху и выбрать раскладку до шести областей. Перетаскивайте заголовки для перестановки и границы для изменения размеров. В режиме фокуса все области остаются на экране.
 
-В разделе **Материалы** слева добавьте PDF, Markdown или изображения. Перетащите файл в редактор, чтобы сверяться с ним во время работы. Вложения сохраняются внутри файла `.novel` и увеличивают его размер.
+В разделе **Материалы** слева добавьте PDF, Markdown или изображения. Перетащите файл в редактор, чтобы сверяться с ним во время работы. Материалы хранятся внутри `.novel`. Можно добавить файлы до **8 МиБ** каждый. Вместе они могут занимать до **16 МиБ** после кодирования. Занятое место видно в панели материалов.
+
+Книга может занимать до **128 МиБ**. Если в старой книге материалы превышают 16 МиБ, они останутся на месте. Чтобы добавить новые, освободите место. Для книги больше 128 МиБ сохраните оригинал и уменьшите копию в предыдущей версии приложения.
 
 ### Настроить редактор
 
@@ -76,7 +78,7 @@ Windows или macOS могут предупредить, что издател�
 | Сверить события по датам | **Хронология**. Укажите даты и время. Отфильтруйте сцены по герою или месту. Порядок глав останется прежним. |
 | Проследить связи и маршруты | **Граф персонажей** и **Карта мира**. Оба вида можно сохранить в PNG. |
 | Спланировать работу | Нажмите **Цель романа** под списком глав. Выберите слова, знаки или авторские листы, задайте срок и выходные. |
-| Найти повторы и длинные предложения | **Анализ текста**. Выберите сцену, главу или роман. Нажмите на результат для перехода к фрагменту. Подсчёт предложений приблизительный. |
+| Проверить повторы, ритм, знаки и словарь | **Анализ текста**. Выберите сцену, главу или роман. Нажмите на фрагмент, чтобы выделить его в редакторе. Границы предложений определяются приблизительно. |
 | Перечитать черновик | **Режим чтения**. Стрелки влево и вправо переключают сцены. Нажмите **Esc** для выхода или **К редактированию** для возврата к тексту. |
 
 <details>
@@ -197,7 +199,9 @@ Choose **Edit multiple scenes** above the manuscript tree. Select a whole chapte
 
 To compare scenes, drag a chapter or scene from the tree to the edge of the editor. The highlight shows where it will open. You can also choose **Split view** at the top right and pick a layout with up to six panes. Drag headings to rearrange panes and dividers to resize them. Focus mode keeps all panes visible.
 
-Use **Reference** on the left to add PDFs, Markdown files or images. Drag a file into the editor to consult it while writing. Attachments travel inside the `.novel` file and increase its size.
+Use **Reference** on the left to add PDFs, Markdown files or images. Drag a file into the editor to consult it while writing. Attachments travel inside the `.novel` file. Each new file can be up to **8 MiB**, with **16 MiB** available for all encoded attachments. The sidebar shows the space used.
+
+Books can be up to **128 MiB**. Older attachments stay in place even if they exceed 16 MiB. Free some space before adding more. For a book over 128 MiB, keep the original and reduce a copy in the previous version of the app.
 
 ### Make it yours
 
@@ -225,7 +229,7 @@ To hide a side panel, drag its divider past the minimum width towards the neares
 | Check when events happen | **Timeline**. Add dates and times, then compare story order with chapter order. Filtering by character or location leaves the manuscript in place. |
 | Keep track of people and places | **Character graph** for relationships or **World map** for locations and routes. Both can be saved as PNG images. |
 | Set a target | **Writing progress** below the chapter list. Pick words, characters or author’s sheets, add a deadline and choose days off. |
-| Catch repeated words and long sentences | **Text analysis**. Check a scene, chapter or book. Click a result to select the passage. Sentence counts are estimates. |
+| Check repetition, rhythm, punctuation and vocabulary | **Text analysis**. Check a scene, chapter or book. Click a result to select the passage. Sentence counts are estimates. |
 | Read a draft without editing | **Reading mode**. Use the left and right arrow keys to move between scenes. Press **Esc** to return or **Edit scene** to work on the page you’re reading. |
 
 <details>
