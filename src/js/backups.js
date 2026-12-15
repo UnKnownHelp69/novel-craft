@@ -1,3 +1,4 @@
+import { BOOK_LIMIT, MIB, isSizeError } from './lib/size-limits.js';
 /* File → Restore from Backup…. Each save of a .novel keeps the previous version of the file
    (save_novel in lib.rs, at most one copy per 10 minutes, pruned to the newest 20 plus one per
    day for 30 days). This lists them for the open file and loads one into the editor as unsaved
@@ -74,7 +75,7 @@ async function restoreBackup(b) {
       toast(t('backups.restored', { date: at }));
     } catch (e) {
       console.error(e);
-      toast(t('backups.restoreFailed'));
+      toast(isSizeError(e) ? t('file.openLimit', { size: BOOK_LIMIT / MIB }) : t('backups.restoreFailed'));
     }
   };
   if (dirty) confirmModal(t('file.unsavedTitle'), t('backups.discardAndLoad', { date: at }), go);

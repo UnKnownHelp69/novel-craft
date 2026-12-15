@@ -1,3 +1,4 @@
+import { BOOK_LIMIT, MIB, exceedsBookLimit, isSizeError } from './lib/size-limits.js';
 import { rememberBook } from './library.js';
 /* Manual and periodic saves share a queue so a slow write cannot overtake a newer one. */
 import { hasTauri, invoke, nativeDialogOpen, pickPath } from './bridge.js';
@@ -39,6 +40,7 @@ async function writeNovel(session, saveAs, automatic, accepted) {
   flushNovel();
   renumber();
   const content = serializeNovel(novel);
+  if (exceedsBookLimit(content)) { toast(t('file.saveLimit', { size: BOOK_LIMIT / MIB })); return false; }
   const point = beginHistoryWrite();
   setSaving();
   try {
@@ -78,6 +80,7 @@ async function writeNovel(session, saveAs, automatic, accepted) {
       return false;
     }
     console.error(e);
+    if (isSizeError(e)) { toast(t('file.openLimit', { size: BOOK_LIMIT / MIB })); return false; }
     if (automatic) { toast(t('save.failed')); return false; }
     if (hasTauri && !saveAs && /access denied/.test(String(e))) {
       toast(t('save.chooseWhere'));
@@ -108,7 +111,9 @@ export function checkDisk() {
       setDiskConflict(null);
       refreshSaveIndicator();
     } else if (revision !== diskConflict) showConflict(revision);
-  }).catch(() => { if (current()) toast(t('conflict.inaccessible')); });
+  }).catch(e => {
+    if (current()) toast(isSizeError(e) ? t('file.openLimit', { size: BOOK_LIMIT / MIB }) : t('conflict.inaccessible'));
+  });
   return queue;
 }
 

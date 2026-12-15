@@ -1,3 +1,4 @@
+import { BOOK_LIMIT, MIB, exceedsBookLimit, isSizeError } from './lib/size-limits.js';
 import { validDate, validTime } from './lib/timeline.js';
 import { hideCtx } from './context-menu.js';
 import { icon } from './icons.js';
@@ -358,6 +359,7 @@ async function handleLibraryFile(data, path, revision) {
     async () => {
       for (const n of novels) {
         const content = serializeNovel(n);
+        if (exceedsBookLimit(content)) { toast(t('file.saveLimit', { size: BOOK_LIMIT / MIB })); return; }
         if (hasTauri) {
           const p = await pickPath('pick_save', { defaultName: (n.title || 'novel') + '.novel' });
           if (p) { 
@@ -431,7 +433,7 @@ export async function loadFromPath(path) {
     return true;
   } catch (e) {
     console.error(e);
-    toast(t('file.openFailed'));
+    toast(isSizeError(e) ? t('file.openLimit', { size: BOOK_LIMIT / MIB }) : t('file.openFailed'));
     return false;
   }
 }
@@ -442,6 +444,7 @@ export function guardUnsaved(action, msg) {
 export async function openBrowserFile(file) {
   const mayReplace = beginFileChange();
   try {
+    if (file.size > BOOK_LIMIT) { toast(t('file.openLimit', { size: BOOK_LIMIT / MIB })); return; }
     const content = await file.text();
     if (!mayReplace()) return;
     const data = parseBook(content);

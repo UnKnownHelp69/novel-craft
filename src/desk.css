@@ -218,3 +218,5 @@ body.materials-open #navMaterials::before { background:var(--accent); }
 .ref-content article > :first-child { margin-top:0; }
 .ref-content article h1 { font:600 clamp(21px,5cqw,30px)/1.35 var(--serif); margin-bottom:.8em; }
 .ref-content article p:has(>br:only-child) { display:none; }
+#materialBudget { margin:12px 16px 0; font-size:12px; line-height:1.55; color:var(--dim); }
+#materialBudget.over-budget { color:var(--danger); }
