@@ -2,7 +2,7 @@ import { novel } from './state.js';
 import { openPalette } from './commands.js';
 import { navigateScene } from './studio.js';
 /* Global keyboard shortcuts. */
-import { handlesHistory, stepHistory } from './history.js';
+import { historyTarget, stepHistory } from './history.js';
 import { $ } from './dom.js';
 import { composingInput, updateToolbarState } from './editor.js';
 import { focusMode, setFocus } from './panels.js';
@@ -30,10 +30,11 @@ function navigateNotes(dir) {
 
 export function init() {
   document.addEventListener('beforeinput', e => {
-    if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && handlesHistory()) {
-      e.preventDefault();
-      stepHistory(e.inputType === 'historyRedo');
-    }
+    if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return;
+    const target = historyTarget();
+    if (target === 'field' && e.target === document.activeElement) return;
+    e.preventDefault();
+    if (target === 'manuscript') stepHistory(e.inputType === 'historyRedo');
   });
   /* One handler for every global shortcut; the first matching line wins, so order matters.
      Escape closes the topmost layer first (backup dialog, graph side panel, graph, corkboard,
@@ -60,13 +61,14 @@ export function init() {
         return;
       }
     }
-    if (e.key !== 'Escape' && $('.modal-overlay:not(.hidden)')) {
-      if (mod && ['n','o','g','s','k','f','h'].includes(key)) e.preventDefault();
+    if (mod && !e.altKey && (key === 'z' || key === 'y')) {
+      const target = historyTarget();
+      if (target !== 'field') e.preventDefault();
+      if (target === 'manuscript') stepHistory(e.shiftKey || key === 'y');
       return;
     }
-    if (mod && !e.altKey && (key === 'z' || key === 'y') && handlesHistory()) {
-      e.preventDefault();
-      stepHistory(e.shiftKey || key === 'y');
+    if (e.key !== 'Escape' && $('.modal-overlay:not(.hidden)')) {
+      if (mod && ['n','o','g','s','k','f','h'].includes(key)) e.preventDefault();
       return;
     }
     if (e.key === 'Escape' && !$('#modalOverlay').classList.contains('hidden')) {

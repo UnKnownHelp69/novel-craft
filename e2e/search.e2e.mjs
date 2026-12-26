@@ -119,3 +119,49 @@ test('bulk replacement treats dollars and brackets literally beyond the displaye
   assert.equal(await page.textContent('#editor'), 'sun '.repeat(500) + 'sun');
   assert.equal(await page.textContent('#editor b'), 'un');
 });
+
+test('undo in the native menu cannot change which occurrence Replace will edit', async t => {
+  const page = await browser.newPage({ locale: 'en-US' });
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    window.isTauri = true;
+    const callbacks = [];
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' } },
+      transformCallback: callback => callbacks.push(callback) - 1,
+      async invoke(cmd, args) {
+        if (cmd === 'plugin:event|listen' && args.event === 'menu') window.menuEvent = callbacks[args.handler];
+        if (cmd === 'take_requested_book') return '/book.novel';
+        if (cmd === 'read_novel') return {
+          content: JSON.stringify({ title: 'Book', chapters: [{ scenes: [{ content: '<p>box one, box two</p>' }] }] }),
+          revision: 'original'
+        };
+        return null;
+      }
+    };
+  });
+  await page.goto(server.url);
+  await page.waitForFunction(() => window.menuEvent && document.querySelector('#editor').textContent === 'box one, box two',
+    null, { timeout: 5000 });
+  await page.fill('#editor', 'box two');
+  await page.keyboard.press('Control+h');
+  await page.fill('#commandQuery', 'box');
+  await page.focus('#replacement');
+  await page.keyboard.type('chest');
+  const menu = payload => page.evaluate(payload => window.menuEvent({ payload }), payload);
+  await menu('undo');
+  assert.equal(await page.inputValue('#replacement'), '');
+  await menu('redo');
+  assert.equal(await page.inputValue('#replacement'), 'chest');
+  await page.focus('#replaceOne');
+  await menu('undo');
+  await page.keyboard.press('Control+z');
+  const blocked = await page.evaluate(() => !document.activeElement.dispatchEvent(new InputEvent('beforeinput',
+    { bubbles: true, cancelable: true, inputType: 'historyUndo' })));
+  assert.equal(blocked, true);
+  assert.equal(await page.textContent('#editor'), 'box two');
+  await page.click('#replaceOne');
+  assert.equal(await page.textContent('#editor'), 'chest two');
+  await menu('undo');
+  assert.equal(await page.textContent('#editor'), 'box two');
+});
