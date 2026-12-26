@@ -34,6 +34,10 @@ export default [
             message: 'Do not write markup to the document.'
           }
         ]),
+        {
+          selector: "TaggedTemplateExpression[tag.name='ui'] > TemplateLiteral > TemplateElement[value.cooked=/(^|[\\s\\x2f])\\.?on[a-z0-9]+\\s*=/i]",
+          message: 'Bind event handlers with addEventListener instead of inline attributes.'
+        },
         { selector: "CallExpression[callee.name='ui']", message: 'Use a static tagged template.' }
       ]
     }
