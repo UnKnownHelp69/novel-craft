@@ -446,3 +446,21 @@ fn book_limits_use_disk_bytes_and_reject_large_files_before_overwrite_or_backup(
     assert!(check_size(RECOVERY_BYTES + 1, RECOVERY_BYTES).is_err());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn desktop_open_accepts_only_one_existing_book_relative_to_the_launching_process() {
+    let dir = scratch("open-argument");
+    let book = dir.join("Мой роман.NoVeL");
+    fs::write(&book, "{}").unwrap();
+    fs::write(dir.join("notes.txt"), "hello").unwrap();
+    fs::create_dir(dir.join("folder.novel")).unwrap();
+    let launch = |args: &[&str]| launch_path(args.iter().map(std::ffi::OsString::from), &dir);
+    assert_eq!(launch(&["app", "Мой роман.NoVeL"]), Some(book.clone()));
+    assert_eq!(launch(&["app", book.to_str().unwrap()]), Some(book));
+    assert_eq!(launch(&["app"]), None);
+    assert_eq!(launch(&["app", "notes.txt"]), None);
+    assert_eq!(launch(&["app", "folder.novel"]), None);
+    assert_eq!(launch(&["app", "missing.novel"]), None);
+    assert_eq!(launch(&["app", "Мой роман.NoVeL", "--flag"]), None);
+    fs::remove_dir_all(dir).unwrap();
+}

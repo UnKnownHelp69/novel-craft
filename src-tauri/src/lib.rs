@@ -103,12 +103,12 @@ fn last_file(app: &tauri::AppHandle) -> Option<String> {
 
 /* ---------------- file access allowlist ---------------- */
 
-/// Paths the user has handed to the app through a native file dialog in this session.
+/// Paths chosen by the user in a native dialog, the file manager or an OS drop.
 ///
 /// The file commands below take a path from the webview, and the webview renders content
 /// from `.novel` files that may come from anyone. So that a script smuggled in through such a
 /// file cannot read or overwrite arbitrary files, every path-taking command only accepts a
-/// path the user chose in a dialog, or one they opened in an earlier session (the recent
+/// path the user chose via the OS, or one they opened in an earlier session (the recent
 /// list and the last file, which only ever receive paths that passed this check).
 #[derive(Default)]
 struct GrantedPaths(Mutex<HashSet<PathBuf>>);
@@ -1120,11 +1120,72 @@ async fn install_update(
     app.restart();
 }
 
+// The renderer can only consume a request. No IPC call or event payload can
+// choose a path to grant. Store the latest request even before JS is listening.
+#[derive(Default)]
+struct RequestedBook(Mutex<Option<PathBuf>>);
+
+fn novel_file(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("novel"))
+        && path.is_file()
+}
+
+fn launch_path(args: impl IntoIterator<Item = std::ffi::OsString>, cwd: &Path) -> Option<PathBuf> {
+    let mut args = args.into_iter().skip(1);
+    let path = PathBuf::from(args.next()?);
+    if args.next().is_some() || path.as_os_str().to_string_lossy().starts_with('-') {
+        return None;
+    }
+    let path = cwd.join(path);
+    (path.is_absolute() && novel_file(&path)).then_some(path)
+}
+
+fn request_book(app: &tauri::AppHandle, path: PathBuf) {
+    if !novel_file(&path) {
+        return;
+    }
+    let pending = app.state::<RequestedBook>();
+    *pending.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    let _ = app.emit("book-requested", ());
+}
+
+#[tauri::command]
+fn take_requested_book(
+    pending: State<'_, RequestedBook>,
+    granted: State<'_, GrantedPaths>,
+) -> Option<PathBuf> {
+    let path = pending.0.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    // Check the resolved target too. A link named book.novel cannot
+    // authorize some other kind of file.
+    let target = dunce::canonicalize(path).ok()?;
+    if !novel_file(&target) || target.to_str().is_none() {
+        return None;
+    }
+    granted.grant(&target);
+    Some(target)
+}
+
 /* ---------------- run ---------------- */
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let book = launch_path(
+        std::env::args_os(),
+        &std::env::current_dir().unwrap_or_default(),
+    );
     tauri::Builder::default()
+        .manage(RequestedBook(Mutex::new(book)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            if let Some(path) = launch_path(args.into_iter().map(Into::into), Path::new(&cwd)) {
+                request_book(app, path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Restores size, position and maximized state between launches; the 1400x900 in
@@ -1150,15 +1211,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 if let [path] = paths.as_slice() {
-                    if path.is_file()
-                        && path
-                            .extension()
-                            .and_then(|e| e.to_str())
-                            .is_some_and(|e| e.eq_ignore_ascii_case("novel"))
-                    {
-                        window.state::<GrantedPaths>().grant(path);
-                        let _ = window.emit("open-dropped-novel", path);
-                    }
+                    request_book(window.app_handle(), path.clone());
                 }
             }
         })
@@ -1166,6 +1219,7 @@ pub fn run() {
             let _ = app.emit("menu", event.id().0.as_str());
         })
         .invoke_handler(tauri::generate_handler![
+            take_requested_book,
             pick_open,
             read_manuscript,
             read_theme,
@@ -1198,8 +1252,20 @@ pub fn run() {
             check_update,
             install_update
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running NovelCraft");
+        .build(tauri::generate_context!())
+        .expect("error while building NovelCraft")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                if let Some(path) = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .find(|p| novel_file(p))
+                {
+                    request_book(_app, path);
+                }
+            }
+        });
 }
 
 #[cfg(test)]

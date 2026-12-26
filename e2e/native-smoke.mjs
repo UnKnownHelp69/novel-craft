@@ -29,8 +29,12 @@ const configDir = process.platform === 'win32' ? process.env.APPDATA :
   process.platform === 'darwin' ? join(homedir(), 'Library/Application Support') :
     process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
 const result = join(configDir, id, 'working.novel');
+const launchBook = join(process.cwd(), root, 'Открытие книги.novel');
+await writeFile(launchBook, JSON.stringify({ title: 'OS launch', chapters: [{ title: 'Chapter', scenes: [
+  { title: 'Opening', content: '<p>Launched with a novel</p>' }
+] }] }));
 const app = spawn(join('src-tauri', 'target', 'release', process.platform === 'win32' ? 'novelcraft.exe' : 'novelcraft'),
-  [], { stdio: 'inherit' });
+  [launchBook], { stdio: 'inherit' });
 try {
   const end = Date.now() + 60000;
   for (;;) {

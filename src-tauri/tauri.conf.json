@@ -39,6 +39,25 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "fileAssociations": [{
+      "ext": ["novel"],
+      "name": "NovelCraft novel",
+      "description": "NovelCraft novel",
+      "role": "Editor",
+      "mimeType": "application/x-novelcraft",
+      "contentTypes": ["com.novelcraft.novel"],
+      "exportedType": { "identifier": "com.novelcraft.novel", "conformsTo": ["public.json"] }
+    }],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/novelcraft.desktop",
+        "files": { "/usr/share/mime/packages/novelcraft.xml": "linux/novelcraft.xml" }
+      },
+      "rpm": {
+        "desktopTemplate": "linux/novelcraft.desktop",
+        "files": { "/usr/share/mime/packages/novelcraft.xml": "linux/novelcraft.xml" }
+      }
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",

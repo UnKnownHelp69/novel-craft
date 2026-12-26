@@ -3,7 +3,7 @@ import { goalMetrics, inUnit } from './lib/volume.js';
 /* Desktop cards cache only display metadata. Opening a card always reads the
    actual file via the backend's recent-file grants. A browser cannot reopen
    paths, so keep its five most recent explicit opens/downloads in IndexedDB. */
-import { hasTauri, listen, nativeDialogOpen, pickPath } from './bridge.js';
+import { hasTauri, invoke, listen, nativeDialogOpen, pickPath } from './bridge.js';
 import { $ } from './dom.js';
 import { currentFilePath, currentSceneId, novel, setCurrentFilePath, setNovel } from './state.js';
 import { baseName, guardUnsaved, loadFromPath, openBrowserFile, refreshUI, renderRecentMenu, setCurrentNovel, updateFilePathIndicator } from './novel-file.js';
@@ -183,6 +183,25 @@ function home() {
   }, t('file.discardAndOpen'));
 }
 
+const blocked = () => nativeDialogOpen || $('dialog[open], .modal-overlay:not(.hidden), #graphOverlay:not(.hidden), #mapOverlay:not(.hidden), #compileOverlay:not(.hidden)');
+
+// Subscribe before consuming the startup request, so a second launch cannot
+// fall into the gap between the initial read and the listener registration.
+// The event carries no path. Only the backend can supply one.
+export async function watchRequestedBooks(mayOpen) {
+  async function receive(initial = false) {
+    const path = await invoke('take_requested_book');
+    if (!path) return false;
+    if (path === currentFilePath || (initial && !mayOpen())) return true;
+    if (blocked()) { toast(t('file.openBusy')); return true; }
+    if (initial) await loadFromPath(path);
+    else guardUnsaved(() => loadFromPath(path), t('file.discardAndOpen'));
+    return true;
+  }
+  await listen('book-requested', () => receive().catch(console.error));
+  return receive(true);
+}
+
 export function init() {
   $('#homeButton').onclick = home;
   $('#dropZone').onclick = () => $('#esOpen').click();
@@ -193,13 +212,11 @@ export function init() {
     if (path && await loadFromPath(path)) openBackups();
   };
   function drop(file) {
-    if (nativeDialogOpen || $('dialog[open], .modal-overlay:not(.hidden), #graphOverlay:not(.hidden), #mapOverlay:not(.hidden), #compileOverlay:not(.hidden)')) return;
-    if (!file || !/\.novel$/i.test(hasTauri ? file : file.name)) return toast(t('file.invalidFile'));
-    guardUnsaved(() => hasTauri ? loadFromPath(file) : openBrowserFile(file), t('file.discardAndOpen'));
+    if (blocked()) return;
+    if (!file || !/\.novel$/i.test(file.name)) return toast(t('file.invalidFile'));
+    guardUnsaved(() => openBrowserFile(file), t('file.discardAndOpen'));
   }
-  if (hasTauri) {
-    listen('open-dropped-novel', e => drop(e.payload));
-  } else {
+  if (!hasTauri) {
     document.addEventListener('dragover', e => {
       if (e.dataTransfer.types.includes('Files')) e.preventDefault();
     });

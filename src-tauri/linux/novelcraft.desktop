@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Comment={{comment}}
+Categories=Office;WordProcessor;
+Exec={{exec}} %f
+StartupWMClass={{icon}}
+Icon={{icon}}
+Terminal=false
+MimeType=application/x-novelcraft;

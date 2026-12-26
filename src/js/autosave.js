@@ -6,13 +6,16 @@ import { forgetSavedHistory, currentRevision, matchesWrite } from './history.js'
 import { markDirty } from './dirty.js';
 import { doSave, checkDisk } from './save.js';
 import {
-  beginFileChange, flushNovel, setCurrentNovel
+  beginFileChange, flushNovel, hasManuscript, setCurrentNovel
 } from './novel-file.js';
 import { confirmModal, toast } from './dialogs.js';
 import { t } from './i18n/index.js';
 
 const LS_KEY = 'novelcraft:autosave';
 let protectedCopy = false, lastBackup = null;
+// Visiting and closing another book after declining recovery must not delete
+// the previous writer session's draft. Only release a copy we restored or wrote.
+let ownsBackup = false;
 function protectCopy(error) {
   protectedCopy = true;
   console.error('Recovery copy unavailable', error);
@@ -33,7 +36,10 @@ export function localBackup() {
   lastBackup = pending;
   const payload = JSON.stringify({ ts: Date.now(), path: currentFilePath, revision: fileRevision, novel });
   if (hasTauri) {
-    invoke('autosave', { content: payload }).then(() => { backupFailed = false; }).catch(e => {
+    invoke('autosave', { content: payload }).then(() => {
+      if (lastBackup === pending) ownsBackup = true;
+      backupFailed = false;
+    }).catch(e => {
       if (lastBackup === pending) lastBackup = null;
       console.error(e);
       if (!backupFailed) toast(t('conflict.backupFailed'));
@@ -42,6 +48,7 @@ export function localBackup() {
   } else {
     try {
       localStorage.setItem(LS_KEY, payload);
+      ownsBackup = true;
       backupFailed = false;
     } catch (error) {
       console.warn('Browser recovery storage', error);
@@ -57,20 +64,21 @@ export function localBackup() {
    discarded). A leftover backup is older than the file, and restoring it would let the
    next autosave overwrite newer saved work with it. */
 export function clearBackup() {
-  if (protectedCopy) return;
+  if (protectedCopy || (!ownsBackup && !lastBackup)) return;
   lastBackup = null;
   if (hasTauri) {
-    invoke('clear_autosave').catch(e => console.error(e));
+    invoke('clear_autosave').then(() => {
+      if (!lastBackup) ownsBackup = false;
+    }).catch(e => console.error(e));
   } else {
-    try { localStorage.removeItem(LS_KEY); } catch (error) { console.warn(error); }
+    try { localStorage.removeItem(LS_KEY); ownsBackup = false; } catch (error) { console.warn(error); }
   }
 }
 
 // Resolves to 'restored' (user restored), 'declined' (user pressed Cancel),
 // or null (no backup to offer).
-export async function checkRecovery() {
+export async function checkRecovery(mayReplace = beginFileChange()) {
   if (novel) return 'declined';
-  const mayReplace = beginFileChange();
   let data, payload;
   try {
     let raw = null;
@@ -88,7 +96,7 @@ export async function checkRecovery() {
       const lib = data.library;
       payload = (lib.novels || []).find(n => n.id === lib.activeNovelId) || (lib.novels || [])[0];
     }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid recovery data');
+    if (!hasManuscript(payload)) throw new Error('Invalid recovery data');
   } catch (error) { return protectCopy(error); }
 
   return new Promise(res => {
@@ -107,7 +115,10 @@ export async function checkRecovery() {
         }
         try {
           if (!mayReplace()) { done('declined'); return; }
-          setCurrentNovel(payload, path, !!path, null, data.revision); forgetSavedHistory(); markDirty();
+          setCurrentNovel(payload, path, !!path, null, data.revision);
+          ownsBackup = true;
+          forgetSavedHistory();
+          markDirty();
           toast(path || !data.path ? t('autosave.recovered') : t('autosave.recoveredUnsaved'));
           done('restored');
         } catch (e) {
