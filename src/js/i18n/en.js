@@ -550,7 +550,7 @@ export default {
   'export.exportedTo': 'Exported to {format}',
   'autosave.tooLarge': 'Novel too large for auto-backup. Save manually!',
   'autosave.recoverTitle': 'Recover unsaved work',
-  'autosave.recoverBody': 'Unsaved changes from a previous session were found. Restore them?',
+  'autosave.recoverBody': 'Restore unsaved changes from your previous session? If you cancel, the next recovery snapshot will replace this one, even when working on another book.',
   'autosave.recovered': 'Recovered',
   'autosave.recoveredUnsaved': 'Novel recovered. Use Save to choose where to keep it.',
   'autosave.protected': 'The recovery copy could not be read. To protect it, new recovery copies are paused until restart. Save manually and check access to working.novel or browser storage.',

@@ -321,6 +321,8 @@ function sanitizeNovelHTML(n) {
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   // An OS file-open event can arrive while a view still refers to the previous book.
+  // Cancel pending confirmations as well. Copies of a book can share entity IDs.
+  if ($('#modalOverlay:not(.hidden)')) $('#modalCancel').click();
   for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) if (dialog instanceof HTMLDialogElement) dialog.close();
   if (novel && dirty) clearBackup();
   hideCtx();
@@ -406,9 +408,13 @@ export function beginFileChange() {
 
 // Validate before migration. Otherwise a malformed scenes array can become
 // a blank chapter, then replace the original manuscript on the next autosave.
-export function hasManuscript(book) {
+export function hasManuscript(book, { allowSkeleton = false } = {}) {
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
-  const scene = value => record(value) && (!('content' in value) || typeof value.content === 'string');
+  // Recovery and backup restores can autosave over the original file. Even an
+  // intentionally blank scene has an explicit empty content string in a snapshot.
+  // Only an explicit open accepts legacy outlines, never a stranded Markdown draft.
+  const scene = value => record(value) && (typeof value.content === 'string' ||
+    (allowSkeleton && !('content' in value) && !value.markdownContent));
   if (!record(book) || !Array.isArray(book.chapters) || !book.chapters.length) return false;
   return book.chapters.every(chapter => {
     if (!record(chapter)) return false;
@@ -421,7 +427,7 @@ function parseBook(content) {
   const data = JSON.parse(content);
   const books = Array.isArray(data?.novels) ? data.novels : [data];
   // Retain support for legacy title-only novels when explicitly opened.
-  if (!books.length || books.some(book => !hasManuscript(book) &&
+  if (!books.length || books.some(book => !hasManuscript(book, { allowSkeleton: true }) &&
       !(typeof book?.title === 'string' && !('chapters' in book)))) throw new Error('Invalid manuscript');
   return data;
 }

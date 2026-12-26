@@ -30,14 +30,18 @@ function desktop(t, reopenLast = false) {
   return start(t, reopenLast => {
     localStorage.setItem('novelcraft:prefs', JSON.stringify({ reopenLast }));
     window.isTauri = true;
+    const callbacks = [];
     window.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      async invoke(cmd) {
+      transformCallback: cb => callbacks.push(cb),
+      async invoke(cmd, args) {
+        if (cmd === 'plugin:event|listen' && args.event === 'book-requested') window.requestBook = callbacks[args.handler - 1];
+        if (cmd === 'take_requested_book') return window.nextPath || null;
         if (cmd === 'get_last_file') return new Promise(resolve => { window.resume = resolve; });
+        if (cmd === 'read_novel' && window.nextPath) return new Promise(resolve => { window.finishRead = resolve; });
         if (cmd === 'read_novel') return { content: '{"title":"Last"}', revision: 'old' };
         if (cmd === 'list_backups') return [{ name: 'copy', created: 1, size: 40 }];
-        if (cmd === 'read_backup') return '{"title":"Invalid","chapters":[{"scenes":[{"content":false}]}]}';
+        if (cmd === 'read_backup') return JSON.stringify(window.backup);
         if (cmd === 'backup_now') window.backedUp = true;
         return null;
       }
@@ -56,12 +60,45 @@ test('reopening the last book cannot take over a manuscript opened while its pat
   assert.equal(await page.evaluate(() => app.dirty), true);
 });
 
-test('a damaged backup is rejected before replacing the current book', async t => {
+test('a late OS open cancels destructive confirmations even when two books share IDs', async t => {
   const page = await desktop(t);
+  await page.waitForFunction(() => !!window.requestBook);
   await page.evaluate(() => {
+    const book = app.newNovel('Original');
+    book.characters = [{ id: 'hero', name: 'Eric' }];
+    app.setCurrentNovel(book, '/draft.novel');
+    window.nextPath = '/copy.novel';
+    window.requestBook({});
+  });
+  await page.waitForFunction(() => !!window.finishRead);
+  await page.click('#navPeople');
+  await page.click('#charList .entity-head');
+  await page.click('#charList .entity-del');
+  assert.match(await page.textContent('#modalBody'), /Eric/);
+  await page.evaluate(() => {
+    const copy = app.newNovel('Copy');
+    copy.characters = [{ id: 'hero', name: 'New Eric' }];
+    window.finishRead({ content: JSON.stringify(copy), revision: 'copy' });
+  });
+  await page.waitForFunction(() => app.currentFilePath === '/copy.novel');
+  assert.equal(await page.isVisible('#modalOverlay'), false);
+  // Even a queued click must not run the old callback.
+  await page.evaluate(() => document.getElementById('modalOk').click());
+  assert.equal(await page.evaluate(() => app.novel.characters[0]?.name), 'New Eric');
+  assert.equal(await page.evaluate(() => app.dirty), false);
+});
+
+for (const [problem, chapter] of [
+  ['non-text content', { scenes: [{ content: false }] }],
+  ['missing scene text', { scenes: [{ markdownContent: 'Keep my draft' }] }],
+  ['missing chapter text', {}]
+]) test('backup cannot replace the current book with ' + problem, async t => {
+  const page = await desktop(t);
+  await page.evaluate(chapter => {
+    window.backup = { title: 'Invalid', chapters: [chapter] };
     app.setCurrentNovel(app.newNovel('Original'), '/draft.novel');
     return app.openBackups();
-  });
+  }, chapter);
   await page.click('#backupList button');
   await page.waitForSelector('#toastHost .toast');
   assert.equal(await page.evaluate(() => app.novel.title), 'Original');
@@ -69,8 +106,12 @@ test('a damaged backup is rejected before replacing the current book', async t =
   assert.equal(await page.evaluate(() => !!window.backedUp), false);
 });
 
-test('damaged recovery data never becomes a blank manuscript or gets overwritten', async t => {
-  const raw = JSON.stringify({ novel: { title: 'Book', chapters: [{ scenes: 'unreadable' }] }, path: '/draft.novel' });
+for (const [problem, chapter] of [
+  ['damaged scene list', { scenes: 'unreadable' }],
+  ['missing scene text', { scenes: [{ markdownContent: 'Keep my draft' }] }],
+  ['missing chapter text', {}]
+]) test('recovery protects a copy with ' + problem, async t => {
+  const raw = JSON.stringify({ novel: { title: 'Book', chapters: [chapter] }, path: '/draft.novel' });
   const page = await start(t, text => localStorage.setItem('novelcraft:autosave', text), raw);
   await page.click('#modalOk');
   assert.equal(await page.evaluate(() => app.novel), null);
@@ -80,6 +121,19 @@ test('damaged recovery data never becomes a blank manuscript or gets overwritten
     app.clearBackup();
   });
   assert.equal(await page.evaluate(() => localStorage.getItem('novelcraft:autosave')), raw);
+});
+
+test('opening a legacy outline works but missing HTML must never erase a Markdown draft', async t => {
+  const page = await start(t);
+  const open = chapter => page.evaluate(chapter => app.openBrowserFile(new File([
+    JSON.stringify({ title: chapter.title, chapters: [chapter] })
+  ], 'book.novel')), chapter);
+  await open({ title: 'Outline', scenes: [{ title: 'Empty scene' }] });
+  assert.equal(await page.evaluate(() => app.novel.title), 'Outline');
+  await open({ title: 'Broken', scenes: [{ markdownContent: 'Keep my draft' }] });
+  assert.equal(await page.evaluate(() => app.novel.title), 'Outline');
+  await open({ title: 'Legacy', content: 'Old prose' });
+  assert.equal(await page.textContent('#editor'), 'Old prose');
 });
 
 test('deleting a snapshot in a duplicate leaves both original and sibling history intact', async t => {
