@@ -206,3 +206,20 @@ flow('Markdown edits retain rich blocks and paragraph boundaries on disk', async
   await page.click('#btnMarkdownMode');
   assert.equal(await editorHTML(page), sceneIn(data, 'Scene').content);
 });
+
+flow('compile: a partial outline follows the selection without leaking other scenes or chapter spoilers', async page => {
+  const chapter = ch('c', 'Chapter', sc('a', 'First', '<p>Private prose</p>', { synopsis: 'Selected summary' }),
+    sc('b', 'Secret', '<p>Secret prose</p>', { synopsis: 'Omitted summary' }));
+  await openFixture(page, novelOf([{ ...chapter, synopsis: 'Spoiler' }]));
+  await page.click('#btnCompile');
+  await page.locator('#compOrder .co-scene .co-x').last().click();
+  await page.locator('#compOrder .co-title').dblclick();
+  await answerPrompt(page, 'Renamed', 'Rename in compilation');
+  for (const [kind, suffix] of [['outline', 'md'], ['outlineTxt', 'txt']]) {
+    await page.click('#compExportBtn');
+    const { name, text } = await downloadOf(page, () => page.click('#compExportMenu [data-comp-export="' + kind + '"]'));
+    assert.ok(name.endsWith('-outline.' + suffix));
+    assert.match(text, /Chapter[\s\S]*Renamed[\s\S]*Selected summary/);
+    assert.doesNotMatch(text, /First|Spoiler|Omitted|Private|Secret/);
+  }
+});

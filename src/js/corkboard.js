@@ -4,7 +4,7 @@ import { $, $$ } from './dom.js';
 import { currentSceneId, novel } from './state.js';
 import { markDirty } from './dirty.js';
 import {
-  addScene, applySceneDrop, deleteScene, fillSelect, renameScene, renderTree,
+  addScene, applySceneDrop, deleteScene, fillSelect, renameChapter, renameScene, renderTree,
   saveCurrentScene, sceneChoices, SCENE_STATUS, selectScene, statusMeta, TIME_OF_DAY, timeMeta,
   updateSceneMeta
 } from './tree.js';
@@ -76,6 +76,16 @@ function synopsis(item) {
   return box;
 }
 
+function renameButton(item, rename) {
+  const button = document.createElement('button');
+  button.className = 'icon-btn outline-rename';
+  button.title = t('common.rename') + ' · ' + item.title;
+  button.setAttribute('aria-label', button.title);
+  button.append(icon('pencil'));
+  button.onclick = () => rename(item.id);
+  return button;
+}
+
 function outlineRow(s) {
   const row = document.createElement('tr');
   row.classList.toggle('current', s.id === currentSceneId);
@@ -87,7 +97,11 @@ function outlineRow(s) {
   title.className = 'cc-title';
   title.textContent = s.title;
   title.onclick = () => { selectScene(s.id); closeCorkboard(); };
-  cell(title);
+  title.title = s.title;
+  const heading = document.createElement('div');
+  heading.className = 'outline-heading';
+  heading.append(title, renameButton(s, renameScene));
+  cell(heading);
   cell(synopsis(s));
   for (const [field, key] of [['povCharacter', 'Pov'], ['location', 'Loc'], ['status', 'Status']]) {
     const input = document.createElement('select');
@@ -131,6 +145,7 @@ export function renderCorkboard() {
     paint(group, ui`<div class="cork-chap"><span>${c.title}</span> <span class="cork-count">${t('cork.sceneCount', { n: scenes.length })} · ${t('cork.wordCount', { n: total })}</span></div>`);
     grid.append(group);
     if (outline) {
+      $('.cork-chap > span', group).after(renameButton(c, renameChapter));
       const table = document.createElement('table');
       const header = table.createTHead().insertRow();
       for (const key of ['studio.scene', 'studio.synopsis', 'studio.pov', 'ui.sceneMeta.location', 'ui.sceneMeta.status', 'studio.words']) {

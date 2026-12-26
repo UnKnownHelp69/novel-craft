@@ -51,3 +51,33 @@ export function compTocEntries(flow, settings) {
    back to English. */
 export const TOC_LABEL = { en: 'Contents', ru: 'Содержание' };
 export function tocLabel(lang) { return TOC_LABEL[lang] || TOC_LABEL.en; }
+
+// A chapter synopsis can give away scenes omitted from a partial compilation.
+// Keep it only if all its scenes are present, regardless of compilation order.
+export function compileOutline(items, settings, findScene, markdown) {
+  const included = new Set(items.filter(item => item.type === 'scene').map(item => item.sceneId));
+  const seen = new Set();
+  const lines = [];
+  let previous;
+  for (const item of items) {
+    if (item.type === 'part' && settings.includeParts) {
+      lines.push((markdown ? '# ' : '') + item.title);
+      previous = null;
+    }
+    if (item.type !== 'scene') continue;
+    const entry = findScene(item.sceneId);
+    if (!entry) continue;
+    const { chapter, scene } = entry;
+    if (previous !== chapter.id) {
+      lines.push((markdown ? '## ' : '') + chapter.title);
+      if (!seen.has(chapter.id) && chapter.synopsis && chapter.scenes.every(s => included.has(s.id))) {
+        lines.push(chapter.synopsis);
+      }
+      previous = chapter.id;
+      seen.add(chapter.id);
+    }
+    lines.push((markdown ? '### ' : '') + (item.title || scene.title));
+    if (scene.synopsis) lines.push(scene.synopsis);
+  }
+  return seen.size ? lines.join('\n\n') : '';
+}

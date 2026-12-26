@@ -2,7 +2,6 @@ import { purify } from '../vendor/ui.js';
 import { buildFb2 } from './lib/fb2.js';
 /* Building the compiled book: the preview, HTML and TXT, and the PDF, EPUB and DOCX
    exporters. Their format builders, which need no DOM, live in lib/. */
-import { doExport } from './export.js';
 import { hasTauri, invoke, pickPath } from './bridge.js';
 import { $ } from './dom.js';
 import { esc, escAttr, uuid } from './lib/text.js';
@@ -15,7 +14,7 @@ import { resolveLanguage } from './lib/language.js';
 import { t } from './i18n/index.js';
 import { downloadFile } from './export.js';
 import { comp } from './compile.js';
-import { buildFlow, compTocEntries, sepText, tocLabel } from './lib/compile-flow.js';
+import { buildFlow, compileOutline, compTocEntries, sepText, tocLabel } from './lib/compile-flow.js';
 import { makeZip } from './lib/zip.js';
 import { renderPdf } from './lib/pdf-render.js';
 import {
@@ -207,9 +206,15 @@ function compileHTML() {
 <body><div class="${compDocClasses()}" style="${compDocStyle()}">${docBodyHTML(false)}</div></body></html>`;
 }
 export async function doCompExport(kind) {
-  if (kind === 'outline') return doExport(kind);
   if (!comp || !comp.items.length) { toast(t('compile.nothingToCompile')); return; }
   saveCurrentScene();
+  if (kind === 'outline' || kind === 'outlineTxt') {
+    const markdown = kind === 'outline';
+    const plan = compileOutline(comp.items, comp.settings, findScene, markdown);
+    if (!plan) { toast(t('compile.nothingToCompile')); return; }
+    const filename = compFileName(markdown ? 'md' : 'txt').replace(/\.[^.]+$/, '-outline$&');
+    return saveTextFile(filename, plan);
+  }
   if (kind === 'txt') return await saveTextFile(compFileName('txt'), compileTXT());
   if (kind === 'html') return await saveTextFile(compFileName('html'), compileHTML());
   if (kind === 'pdf') return await exportCompPDF();
