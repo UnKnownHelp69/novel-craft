@@ -23,6 +23,8 @@ export function init() {
     listen('menu', e => {
       if (nativeDialogOpen || document.querySelector('dialog[open]')) return;
       const p = e.payload;
+      // Native accelerators are delivered independently of WebView keydown.
+      if (p !== 'undo' && p !== 'redo' && $('.modal-overlay:not(.hidden)')) return;
       if (typeof p === 'string' && p.startsWith('recent:')) {
         const path = p.slice(7);
         guardUnsaved(() => loadFromPath(path), t('file.discardAndOpenFile'));

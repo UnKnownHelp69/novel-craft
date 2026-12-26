@@ -58,8 +58,9 @@ export function toastAction(msg, label, onAction, ms = 8000) {
 export function init() {
   $('#modalOk').addEventListener('click', () => {
     $('#modalOverlay').classList.add('hidden');
-    if (modalCb) modalCb();
+    const callback = modalCb;
     modalCb = null;
+    callback?.();
   });
   $('#modalCancel').addEventListener('click', () => {
     $('#modalOverlay').classList.add('hidden');
@@ -67,6 +68,6 @@ export function init() {
   });
   $('#modalOverlay').addEventListener('mousedown', e => { if (e.target === e.currentTarget) e.preventDefault(); });   // keep focus in the field
   $('#modalInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#modalOk').click(); }
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('#modalOk').click(); }
   });
 }

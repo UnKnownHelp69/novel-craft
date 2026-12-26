@@ -1,7 +1,7 @@
 import { $, $$, editor, mdEditor } from './dom.js';
 import { currentSceneId, novel } from './state.js';
-import { mdMode } from './editor.js';
-import { selectScene } from './tree.js';
+import { composingInput, mdMode } from './editor.js';
+import { restoreTreeFocus, selectScene } from './tree.js';
 import { hasTauri } from './bridge.js';
 import { loadPrefs, savePrefs } from './settings.js';
 import { closeCorkboard, corkboardOpen } from './corkboard.js';
@@ -69,8 +69,11 @@ function modalKeys() {
     }
     new MutationObserver(() => {
       if (dialog.classList.contains('hidden')) {
-        if (document.activeElement === document.body || dialog.contains(document.activeElement))
-          previous.get(dialog)?.focus({ preventScroll: true });
+        if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
+          const trigger = previous.get(dialog);
+          if (trigger && !trigger.isConnected && trigger.matches('[role=treeitem]')) restoreTreeFocus(trigger);
+          else trigger?.focus({ preventScroll: true });
+        }
         previous.delete(dialog);
       } else if (!previous.has(dialog)) {
         previous.set(dialog, document.activeElement);
@@ -83,7 +86,7 @@ function modalKeys() {
     }).observe(dialog, { attributes: true, attributeFilter: ['class'] });
   }
   document.addEventListener('keydown', e => {
-    if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
+    if (composingInput(e) || (e.target instanceof Element && e.target.closest('dialog[open]'))) return;
     const dialog = dialogs.filter(d => !d.classList.contains('hidden'))
       .sort((a, b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex)).at(-1);
     if (!dialog) return;

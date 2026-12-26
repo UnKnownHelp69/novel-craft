@@ -60,8 +60,8 @@ export function init() {
         return;
       }
     }
-    if ($('#palette:not(.hidden), #preferences:not(.hidden), #statistics:not(.hidden), #pinEditor:not(.hidden)') && e.key !== 'Escape') {
-      if (mod && ['n','o','g','s','k'].includes(key)) e.preventDefault();
+    if (e.key !== 'Escape' && $('.modal-overlay:not(.hidden)')) {
+      if (mod && ['n','o','g','s','k','f','h'].includes(key)) e.preventDefault();
       return;
     }
     if (mod && !e.altKey && (key === 'z' || key === 'y') && handlesHistory()) {

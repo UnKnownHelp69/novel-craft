@@ -6,7 +6,8 @@
      410–420  note popup < note card < note tooltip (editor-level, below the overlays)
      500  full-window tools: graph, world map, compile
      620  context menus (also opened inside those tools)
-     640  modals (confirm/prompt, route, backups; opened from tools and context menus)
+     640  route, pins and backups
+     650  confirm/prompt above the tool that opened it; 655 close prompt
      660  toasts (an undo toast stays clickable above everything)
      max  body.native-dialog shield while a native file dialog is open
    Keep new layers inside this ladder. */
@@ -67,7 +68,7 @@ body { --bar-height:46px; --rail-width:52px; }
 .novel-title,.file-path { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .novel-title { padding:3px; border-radius:4px; min-width:40px; }
 .novel-title[contenteditable=true] { outline:1px solid var(--accent); user-select:text; }
-.file-path { font-size:12px; color:var(--muted); flex-shrink:4; }
+.file-path { font-size:12px; color:var(--muted); flex-shrink:4; min-width:min(10ch,30%); }
 #fileButton { color:var(--accent); width:25px; padding:0; }
 #fileButton .icon { width:19px; height:19px; }
 #fileButton[aria-expanded=true] { background:var(--tint); }
@@ -251,6 +252,7 @@ body.corkboard-mode:not(.board-Right) #rightPanel { display:none; }
 .tc-num,.tc-words,.ts-words { color:var(--muted); font-size:12px; }
 .tc-add { position:absolute; right:6px; opacity:0; padding:3px; font-size:13px; color:var(--accent); }
 .tc-row:is(:hover,:focus-within) .tc-add { opacity:1; }
+.tc-words { min-width:20px; text-align:right; }
 .tc-row:is(:hover,:focus-within) .tc-words { visibility:hidden; }
 .tc-scenes { list-style:none; margin:0; padding:0; }
 .tree-scene { color:var(--dim); padding-left:31px; }
@@ -262,6 +264,11 @@ body.corkboard-mode:not(.board-Right) #rightPanel { display:none; }
 #goalsButton:hover { border-color:var(--accent-dim); }
 #goalsButton .goal-head { font-size:12px; margin:0; gap:4px 8px; flex-wrap:wrap; }
 #goalsButton .goal-head b { color:var(--text); }
+#dailyProgress:not([hidden]) {
+  display:inline-block; width:1em; height:1em; margin-right:0.4em; vertical-align:-0.12em; border-radius:50%;
+  background:conic-gradient(var(--good) var(--progress), var(--line) 0);
+  mask:radial-gradient(circle,transparent 42%,black 47%);
+}
 #dailyWords { color:var(--good); font-weight:500; }
 #dailyWords.negative { color:var(--danger); }
 .progress,.progress-bar { display:block; height:4px; border-radius:4px; background:var(--hover); overflow:hidden; }
@@ -392,16 +399,18 @@ body.focus #statusBar { border:0; justify-content:center; height:54px; }
 .ctx-menu > :last-child,.ctx-menu > :last-child > .ctx-sub-head{border-bottom-left-radius:5px;border-bottom-right-radius:5px;}
 
 /* Modal */
+#modalOverlay { z-index:650; }
+#closeOverlay { z-index:655; }
 .modal-overlay{
   position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:640;
   display:flex;align-items:center;justify-content:center;
 }
 .modal{
   background:var(--panel);border:1px solid var(--border);border-radius:10px;
-  padding:22px;min-width:320px;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.6);
+  padding:22px;min-width:320px;max-width:420px;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.6);
 }
 .modal h3{margin:0 0 10px;color:var(--accent);font-size:15px;}
-.modal p{margin:0 0 14px;font-size:13px;color:var(--text);line-height:1.5;}
+.modal p{overflow-wrap:anywhere;margin:0 0 14px;font-size:13px;color:var(--text);line-height:1.5;}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
 
 /* ========= MARGIN NOTES ========= */
@@ -870,14 +879,30 @@ textarea.control { resize:vertical; line-height:1.55; padding:10px 12px; }
 #dailyChart span::before { content:''; display:block; background:var(--accent); border-radius:4px; height:var(--value); margin-bottom:8px; }
 #dailyChart .negative::before { background:var(--danger); }
 #palette { align-items:flex-start; padding-top:12vh; }
-#palette .studio-dialog { max-height:78vh; width:min(94vw,590px); }
-#results { display:grid; padding-top:10px; gap:3px; max-height:42vh; overflow:auto; }
+#palette .studio-dialog { display:flex; flex-direction:column; max-height:78vh; width:min(94vw,590px); }
+#palette .studio-dialog > :not(#results) { flex-shrink:0; }
+@media (max-height:640px) {
+  #palette { padding-top:5vh; }
+  #palette .studio-dialog { max-height:90vh; padding:14px 18px; }
+  #palette .studio-dialog header { margin-bottom:8px; }
+}
+#results { display:grid; min-height:0; grid-auto-rows:max-content; padding-top:10px; gap:3px; max-height:42vh; overflow:auto; }
 #results button { font-size:14px; padding:10px; display:flex; align-items:center; gap:10px; text-align:left; border-radius:7px; overflow:hidden; }
 #results button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #results button.active,#results button:hover { background:var(--tint); color:var(--accent); }
-#results kbd { color:var(--dim); flex:none; }
+#results kbd { color:var(--dim); flex:none; margin-left:auto; }
+#results button small { display:block; font-size:12px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; margin-bottom:3px; }
+#results mark { color:inherit; background:var(--tint); text-decoration:underline var(--accent); text-underline-offset:2px; }
+#resultPages { display:flex; align-items:center; justify-content:space-between; margin-top:10px; font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
+#resultPages button { padding:5px 10px; color:var(--accent); border-radius:6px; }
+#resultPages button:enabled:hover { background:var(--tint); }
 #findOptions { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; margin-top:8px; align-items:center; }
 #findOptions label { display:flex; align-items:center; }
+@media (min-width:660px) {
+  #findOptions { display:grid; grid-template-columns:max-content max-content minmax(0,1fr); }
+  #findOptions #replacement { grid-column:1/-1; }
+  #findOptions button { justify-content:center; }
+}
 #matchCount { color:var(--dim); margin-left:auto; }
 
 /* Board */
@@ -946,7 +971,11 @@ textarea.control { resize:vertical; line-height:1.55; padding:10px 12px; }
 .cork-group th { color:var(--dim); font-weight:500; }
 .cork-group th:nth-child(2) { width:26%; }
 .cork-group th:nth-child(6) { width:8%; }
-.cork-group td button { font-size:14px; width:100%; }
+.outline-heading { display:flex; align-items:center; gap:4px; }
+.outline-heading .cc-title { flex:1; min-width:0; font-size:14px; }
+.outline-rename { flex:none; width:24px; height:24px; vertical-align:middle; color:var(--dim); }
+.outline-rename .icon { width:14px; height:14px; }
+.cork-chap .outline-rename { margin-left:4px; }
 .cork-card[data-scene-id],.cork-card .cc-title,.cork-card .card-summary:read-only { cursor:grab; }
 .cork-card .card-summary:read-only { overflow:hidden; user-select:none; -webkit-user-select:none; }
 .cork-card .card-summary:read-only:focus:not(:focus-visible) { outline:none; }
