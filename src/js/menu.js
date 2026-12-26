@@ -3,7 +3,7 @@
    "recent:<path>". That submenu is built once at launch, and the backend grants those
    paths at the same time, so loading one passes check_path. Menu clicks are ignored while
    a native file dialog is pending. */
-import { handlesHistory, stepHistory } from './history.js';
+import { historyTarget, stepHistory } from './history.js';
 import { hasTauri, listen, nativeDialogOpen, getCurrentWindow } from './bridge.js';
 import { $ } from './dom.js';
 import { guardUnsaved, loadFromPath } from './novel-file.js';
@@ -23,6 +23,8 @@ export function init() {
     listen('menu', e => {
       if (nativeDialogOpen || document.querySelector('dialog[open]')) return;
       const p = e.payload;
+      // Native accelerators are delivered independently of WebView keydown.
+      if (p !== 'undo' && p !== 'redo' && $('.modal-overlay:not(.hidden)')) return;
       if (typeof p === 'string' && p.startsWith('recent:')) {
         const path = p.slice(7);
         guardUnsaved(() => loadFromPath(path), t('file.discardAndOpenFile'));
@@ -42,10 +44,12 @@ export function init() {
         case 'export_notes_txt': doExportNotes('txt'); break;
         case 'export_notes_md': doExportNotes('md'); break;
         case 'undo':
-        case 'redo':
-          if (handlesHistory()) stepHistory(p === 'redo');
-          else document.execCommand(p);
+        case 'redo': {
+          const target = historyTarget();
+          if (target === 'manuscript') stepHistory(p === 'redo');
+          else if (target === 'field') document.execCommand(p);
           break;
+        }
         case 'toggle_focus': setFocus(!focusMode); break;
         case 'toggle_panels': $('#toggleLeft').click(); $('#toggleRight').click(); break;
         case 'check_updates': checkForUpdates({ manual: true }); break;

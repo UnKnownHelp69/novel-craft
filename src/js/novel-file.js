@@ -143,6 +143,7 @@ function migrateNovel(d) {
   if (!['words', 'chars', 'sheets'].includes(prefs.goalUnit)) delete prefs.goalUnit;
   if (!Number.isSafeInteger(prefs.characterGoal) || prefs.characterGoal < 1) delete prefs.characterGoal;
   if (!Number.isSafeInteger(prefs.dailyTarget) || prefs.dailyTarget < 0) prefs.dailyTarget = 0;
+  if (!validDate(prefs.deadline)) delete prefs.deadline;
   prefs.daysOff = Array.from({ length: 7 }, (_, i) => i).filter(i => Array.isArray(prefs.daysOff) && prefs.daysOff.includes(i));
   prefs.history = Object.fromEntries(Object.entries(prefs.history || {}).filter(([day, count]) =>
     /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(count)));
@@ -320,6 +321,8 @@ function sanitizeNovelHTML(n) {
 export function setCurrentNovel(n, path, hasFile = !!path, sceneId = null, revision = null) {
   const loaded = sanitizeNovelHTML(migrateNovel(n));
   // An OS file-open event can arrive while a view still refers to the previous book.
+  // Cancel pending confirmations as well. Copies of a book can share entity IDs.
+  if ($('#modalOverlay:not(.hidden)')) $('#modalCancel').click();
   for (const dialog of document.querySelectorAll('dialog.book-dialog[open]')) if (dialog instanceof HTMLDialogElement) dialog.close();
   if (novel && dirty) clearBackup();
   hideCtx();
@@ -403,16 +406,29 @@ export function beginFileChange() {
   };
 }
 
-// A valid JSON scalar, empty object or damaged chapter list must never become
-// an editable blank manuscript attached to the original path.
+// Validate before migration. Otherwise a malformed scenes array can become
+// a blank chapter, then replace the original manuscript on the next autosave.
+export function hasManuscript(book, { allowSkeleton = false } = {}) {
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  // Recovery and backup restores can autosave over the original file. Even an
+  // intentionally blank scene has an explicit empty content string in a snapshot.
+  // Only an explicit open accepts legacy outlines, never a stranded Markdown draft.
+  const scene = value => record(value) && (typeof value.content === 'string' ||
+    (allowSkeleton && !('content' in value) && !value.markdownContent));
+  if (!record(book) || !Array.isArray(book.chapters) || !book.chapters.length) return false;
+  return book.chapters.every(chapter => {
+    if (!record(chapter)) return false;
+    if ('scenes' in chapter && !Array.isArray(chapter.scenes)) return false;
+    return chapter.scenes?.length ? chapter.scenes.every(scene) : scene(chapter);
+  });
+}
+
 function parseBook(content) {
   const data = JSON.parse(content);
   const books = Array.isArray(data?.novels) ? data.novels : [data];
-  if (!books.length || books.some(book => !book || typeof book !== 'object' ||
-      Array.isArray(book) || (!('title' in book) && !('chapters' in book)) ||
-      ('chapters' in book && !Array.isArray(book.chapters)) ||
-      book.chapters?.some(c => !c || typeof c !== 'object' || Array.isArray(c) ||
-        ('scenes' in c && !Array.isArray(c.scenes))))) throw new Error('Invalid manuscript');
+  // Retain support for legacy title-only novels when explicitly opened.
+  if (!books.length || books.some(book => !hasManuscript(book, { allowSkeleton: true }) &&
+      !(typeof book?.title === 'string' && !('chapters' in book)))) throw new Error('Invalid manuscript');
   return data;
 }
 

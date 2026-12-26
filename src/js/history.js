@@ -171,12 +171,22 @@ export function recordHistory(scene) {
   group = scene ? { scene, mode: mdMode, time: now } : null;
 }
 
-// Text fields and auxiliary dialogs own their native editing history.
-export function handlesHistory() {
+// A native menu accelerator can arrive while a dialog button has focus.
+// Never replay a manuscript edit behind a dialog, even through beforeinput.
+export function historyTarget() {
   const field = document.activeElement;
-  if (field !== editor && field !== mdEditor &&
-      ((field instanceof HTMLElement && field.isContentEditable) || field?.matches('input, textarea, select'))) return false;
-  return !!novel && !document.querySelector('#modalOverlay:not(.hidden), #closeOverlay:not(.hidden), #backupOverlay:not(.hidden), #routeOverlay:not(.hidden), #notePopup:not(.hidden)');
+  const overlay = '.modal-overlay:not(.hidden), dialog[open], #notePopup:not(.hidden)';
+  const modal = document.querySelector(overlay);
+  if (modal && !field?.closest(overlay)) return 'blocked';
+  if (field !== editor && field !== mdEditor) {
+    if (field instanceof HTMLElement && field.isContentEditable) return 'field';
+    if (field instanceof HTMLTextAreaElement) return 'field';
+    if (field instanceof HTMLInputElement) {
+      return field.selectionStart !== null || field.type === 'number' ? 'field' : 'blocked';
+    }
+    if (field instanceof HTMLSelectElement) return 'blocked';
+  }
+  return modal || !novel ? 'blocked' : 'manuscript';
 }
 
 export function stepHistory(redo) {

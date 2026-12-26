@@ -63,11 +63,19 @@ flow('studio: inspector, board, outline, downloads and word targets share a scen
   await expectText(page, '#dailyWords', '+3');
   await page.click('#goalsButton');
   await page.fill('#dailyTarget', '3');
+  await page.selectOption('#goalUnit', 'chars');
+  await page.fill('#wordTarget', '1');
+  await page.locator('#wordTarget').blur();
+  await page.selectOption('#goalUnit', 'sheets');
+  assert.equal(await page.inputValue('#wordTarget'), '0.000025');
+  await page.selectOption('#goalUnit', 'words');
   await page.click('#statisticsClose');
   const { data } = await save(page);
   const scene = data.chapters[0].scenes[0];
   assert.deepEqual([scene.target, scene.synopsis, scene.status], [1500, 'На закате', 'review']);
   assert.equal(data.settings.dailyTarget, 3);
+  assert.equal(data.settings.characterGoal, 1);
+  assert.equal(await page.locator('#dailyProgress').evaluate(el => el.style.getPropertyValue('--progress')), '1turn');
   assert.deepEqual(Object.values(data.settings.history), [3]);
 });
 

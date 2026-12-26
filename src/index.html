@@ -133,7 +133,7 @@
       <button id="goalsButton">
         <span class="goal-head"><span data-i18n="studio.goal"></span><span><b id="totalWords"></b> / <span id="goalWords"></span></span></span>
         <span class="progress"><span id="progressBar" class="progress-bar"></span></span>
-        <span><span data-i18n="studio.today"></span> <b id="dailyWords"></b> · <span id="streak"></span></span>
+        <span><span id="dailyProgress" hidden aria-hidden="true"></span><span data-i18n="studio.today"></span> <b id="dailyWords"></b> · <span id="streak"></span></span>
       </button>
     </aside>
     <main id="editorArea">
@@ -478,11 +478,11 @@
   <div id="noteCard" class="note-card hidden"></div>
 
   <!-- ============ MODAL ============ -->
-  <div id="modalOverlay" class="modal-overlay hidden">
+  <div id="modalOverlay" class="modal-overlay hidden" aria-describedby="modalBody">
     <div class="modal">
       <h3 id="modalTitle">Confirm</h3>
       <p id="modalBody"></p>
-      <input type="text" id="modalInput" class="control hidden" />
+      <input type="text" id="modalInput" class="control hidden" aria-labelledby="modalBody" />
       <div class="modal-actions">
         <button id="modalCancel" class="tbtn" data-i18n="common.cancel">Cancel</button>
         <button id="modalOk" class="tbtn accent" data-i18n="common.ok">OK</button>
@@ -659,7 +659,8 @@
             <button data-comp-export="epub" data-i18n="ui.compile.exportAsEpub">Export as EPUB</button>
             <button data-comp-export="html" data-i18n="ui.compile.exportAsHtml">Export as HTML</button>
             <button data-comp-export="txt" data-i18n="ui.compile.exportAsTxt">Export as TXT</button>
-            <button data-comp-export="outline" data-i18n="studio.download"></button>
+            <button data-comp-export="outline" data-i18n="compile.outlineMd"></button>
+            <button data-comp-export="outlineTxt" data-i18n="compile.outlineTxt"></button>
             <button data-comp-export="docx" data-i18n="ui.compile.exportAsDocx">Export as DOCX</button>
           </div>
         </div>

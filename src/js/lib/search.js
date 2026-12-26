@@ -3,8 +3,12 @@ import { TEXT_BLOCK_TAGS } from './html.js';
 export function literalPattern(query, matchCase, wholeWord) {
   const literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const letter = '[\\p{L}\\p{M}\\p{N}_]';
-  return new RegExp(wholeWord ? '(?<!' + letter + ')' + literal + '(?!' + letter + ')' : literal,
-    matchCase ? 'gu' : 'giu');
+  // Keep the editor's word boundaries. An apostrophe or hyphen only joins
+  // letters when it sits between them, so quoted words still match.
+  const joiner = "[’'-]";
+  const left = '(?<!' + letter + ')(?<!' + letter + joiner + ')';
+  const right = '(?!' + letter + ')(?!' + joiner + letter + ')';
+  return new RegExp(wholeWord ? left + literal + right : literal, matchCase ? 'gu' : 'giu');
 }
 
 // Inline formatting may split a word. Keep the text node offsets, but never

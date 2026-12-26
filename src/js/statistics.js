@@ -12,6 +12,9 @@ export function renderProgress({ count: total, goal, unit }) {
   const today = settings.history?.[dayKey()] || 0;
   const change = (today > 0 ? '+' : '') + fmtNumber(today);
   const daily = change + (settings.dailyTarget ? ' / ' + fmtNumber(settings.dailyTarget) : '');
+  const ring = $('#dailyProgress');
+  ring.hidden = !settings.dailyTarget;
+  if (!ring.hidden) ring.style.setProperty('--progress', Math.max(0, Math.min(1, today / settings.dailyTarget)) + 'turn');
   $('#dailyWords').textContent = daily;
   $('#dailyWords').classList.toggle('negative', today < 0);
   $('#totalWords').textContent = fmtNumber(inUnit(total, unit));
@@ -64,8 +67,8 @@ export function init() {
     const unit = settings.goalUnit || 'words';
     $('#goalUnit').value = unit;
     const input = $('#wordTarget');
-    input.step = input.min = unit === 'sheets' ? '0.001' : '1';
-    input.value = unit === 'words' ? settings.wordGoal : inUnit(settings.characterGoal || 400000, unit);
+    input.step = input.min = unit === 'sheets' ? String(1 / SHEET) : '1';
+    input.value = unit === 'words' ? settings.wordGoal : (settings.characterGoal || 400000) / (unit === 'sheets' ? SHEET : 1);
   }
   $('#goalUnit').onchange = e => {
     novel.settings.goalUnit = e.target.value;
@@ -107,7 +110,7 @@ export function init() {
       showGoal();
       return;
     }
-    if (!input.validity.valid || (key === 'wordGoal' && value < 1)) {
+    if (!input.validity.valid || (key === 'dailyTarget' && !Number.isSafeInteger(value))) {
       input.value = novel.settings[key] ?? '';
       return;
     }

@@ -118,7 +118,7 @@ jobs:
         run: npx tauri build --debug --no-bundle
 
       - name: Run desktop e2e tests
-        run: xvfb-run -a npm run test:desktop
+        run: dbus-run-session -- xvfb-run -a npm run test:desktop
 
   build-matrix:
     name: Build (${{ matrix.platform }})

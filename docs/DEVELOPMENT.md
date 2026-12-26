@@ -45,8 +45,8 @@ after the app identifier `com.novelcraft.desktop`:
 - **Crash recovery**: every 10 seconds while there are unsaved changes, a copy goes to
   `working.novel` in the config dir. Concurrent processes lock independent numbered copies. If one is left over at the next launch (after a crash, say),
   the app offers to restore it. If the file it came from can no longer be written (see *Security*
-  below), it is restored as an unsaved novel and Save asks where to put it. The copy is deleted
-  once the novel is saved, or when the user closes and chooses not to save.
+  below), it is restored as an unsaved novel and Save asks where to put it. Saving or discarding a draft releases its recovery slot. Declining recovery and opening
+  a clean book preserves the previous snapshot until new unsaved work needs that slot.
   Unchanged recovery snapshots skip repeat writes. A failed read protects the slot
   from writes and deletion for the session and shows a warning. A missing slot is normal.
 - **Scene history** keeps ten automatic checkpoints per scene within a shared 8 MiB
@@ -139,8 +139,11 @@ novel, and offers to split the library into one file per novel.
 
 **Security.** A `.novel` from someone else is treated as untrusted: scene HTML is sanitized against
 an allowlist on load, the webview runs under a strict CSP, and the backend only reads or writes
-paths the user picked in a file dialog (or opened in an earlier session, via the recent list / last
-file). The details, which contributors must preserve, are in
+paths chosen in a native dialog, opened by the OS or remembered via the recent list / last
+file. The single-instance plugin forwards a second launch to the original window. A native drop,
+launch argument or macOS open event queues one existing `.novel` file. The renderer receives an
+empty notification and consumes the canonical path via `take_requested_book`. Both the requested
+name and resolved target must be novels. A restored draft takes precedence over startup files. The details, which contributors must preserve, are in
 [CLAUDE.md](../CLAUDE.md#security-invariants-dont-regress-these).
 
 ### Embedded reference files
@@ -293,7 +296,7 @@ when the bug is fixed.
 sudo apt-get install -y webkit2gtk-driver xvfb xdotool   # WebKitWebDriver, a virtual display, dialog driving
 cargo install tauri-driver --locked
 npx tauri build --debug --no-bundle                      # the suite runs src-tauri/target/debug/novelcraft
-xvfb-run -a npm run test:desktop                          # or plain `npm run test:desktop` inside a desktop session
+dbus-run-session -- xvfb-run -a npm run test:desktop                          # or plain `npm run test:desktop` inside a desktop session
 ```
 
 If the binary, `tauri-driver` or a `DISPLAY` is missing, the whole suite is **skipped, not failed** —
@@ -309,6 +312,21 @@ The test-only entry point exercises partial selection, formatting, Markdown, PDF
 and IPC. It reports through a unique app identifier. The test binary replaces
 the bare release executable on the runner after previews are archived. Run this
 in disposable checkouts and rebuild normally before distributing executables.
+
+### Spellcheck and fictional names
+
+NovelCraft enables native spelling for the editor. The pinned Tauri and Wry APIs have no
+per-book dictionary. The WebView2 bindings expose no per-document word list. On macOS,
+AppKit’s NSSpellChecker can ignore a word for a spell document tag, but
+[WKWebView](https://docs.rs/objc2-web-kit/0.3.2/objc2_web_kit/struct.WKWebView.html)
+does not expose that tag. On Linux, [WebKitGTK’s WebContext](https://docs.rs/webkit2gtk/2.0.2/webkit2gtk/trait.WebContextExt.html)
+provides the spellcheck switch and language list, without a book-specific lexicon.
+
+Do not silently teach a shared OS dictionary every character, race and location name.
+Inserting spellcheck-disabled spans into live prose would require rewriting DOM ranges across
+formatting boundaries, preserving IME composition, caret and undo, and stripping the markers
+before every snapshot and export. It would also leave the Markdown textarea uncovered.
+For now, names remain subject to the normal system spellcheck.
 
 ### Checking writing behavior
 

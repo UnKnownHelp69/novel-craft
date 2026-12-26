@@ -54,3 +54,15 @@ test('whole word search treats Cyrillic letters as word characters and escapes r
   assert.deepEqual('Мир, мирный мир'.match(literalPattern('мир', true, true)), ['мир']);
   assert.deepEqual('[.*] abc'.match(literalPattern('[.*]', false, false)), ['[.*]']);
 });
+
+test('rest days bridge a streak, optional writing counts and a missed workday breaks it', () => {
+  const settings = { dailyTarget: 10, daysOff: [6, 0], history: { '2026-01-02': 10 } };
+  const monday = new Date(2026, 0, 5);
+  assert.equal(streak(settings, monday), 1);
+  settings.history['2026-01-04'] = 15;
+  assert.equal(streak(settings, monday), 2);
+  assert.equal(streak(settings, new Date(2026, 0, 6)), 0);
+  settings.daysOff = [0, 1, 2, 3, 4, 5, 6];
+  assert.equal(streak(settings, monday), 1);
+  assert.equal(pace({ deadline: '2026-02-31', wordGoal: 24 }, 1, monday), null);
+});

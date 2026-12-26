@@ -17,10 +17,10 @@ import { init as initIcons } from './icons.js';
 import { init as initStudio } from './studio.js';
 import { init as initScenePicker } from './scene-picker.js';
 import { init as initStatistics } from './statistics.js';
-import { init as initLibrary } from './library.js';
+import { init as initLibrary, watchRequestedBooks } from './library.js';
 import { setSaved } from './dirty.js';
 import { init as initTree } from './tree.js';
-import { loadFromPath, refreshUI, renderRecentMenu, init as initNovelFile } from './novel-file.js';
+import { beginFileChange, loadFromPath, refreshUI, renderRecentMenu, init as initNovelFile } from './novel-file.js';
 import { init as initEditor } from './editor.js';
 import { init as initEntities } from './entities.js';
 import { init as initPanels } from './panels.js';
@@ -56,17 +56,23 @@ async function startup() {
   applyNoteDisplay();
   ensureHighlightStyles();
   refreshMaxIcon();
+  // Startup reads may finish after a manual open or the first keystroke.
+  // Keep the entire sequence subordinate to the same file-change guard.
+  const stillStarting = beginFileChange();
   await renderRecentMenu();
-
-  const recovery = await checkRecovery();   // 'restored' | 'declined' | null
-  if (recovery === 'restored') return;      // recovered novel is already loaded
-  if (recovery === 'declined') return;      // leave the start menu; user opens what they want
+  const recovery = stillStarting() ? await checkRecovery(stillStarting) : 'declined';
+  if (hasTauri) {
+    try {
+      if (await watchRequestedBooks(() => recovery !== 'restored' && stillStarting())) return;
+    } catch (error) { console.error('Desktop open request', error); }
+  }
+  if (recovery || !stillStarting()) return;
 
   // The library is the default landing page. Recovery still takes priority.
   if (hasTauri && prefs.reopenLast) {
     try {
       const path = await invoke('get_last_file');
-      if (path) await loadFromPath(path);
+      if (path && stillStarting()) await loadFromPath(path);
     } catch (error) { console.warn(error); }
   }
 }

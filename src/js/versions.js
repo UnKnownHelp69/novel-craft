@@ -2,7 +2,7 @@ import { $ } from './dom.js';
 import { trimAutomaticHistory, checkpoint, hunks } from './lib/versions.js';
 import { mountScene, parseInert, sanitizeSceneHTML, textFromNode } from './lib/html.js';
 import { countWords, esc } from './lib/text.js';
-import { t, fmtDateTime } from './i18n/index.js';
+import { t, fmtDateTime, fmtNumber } from './i18n/index.js';
 import { currentScene, saveCurrentScene } from './tree.js';
 import { novel } from './state.js';
 import { markDirty } from './dirty.js';
@@ -12,8 +12,8 @@ import { refreshUI } from './novel-file.js';
 import { manuscript } from './studio.js';
 import { action, bookDialog, element } from './book-dialog.js';
 
-function blocks(html) {
-  return Array.from(parseInert(html).childNodes, node => node.nodeType === 1 ? /** @type {Element} */ (node).outerHTML : esc(node.textContent));
+function blocks(root) {
+  return Array.from(root.childNodes, node => node.nodeType === 1 ? /** @type {Element} */ (node).outerHTML : esc(node.textContent));
 }
 function openVersions() {
   const scene = currentScene();
@@ -66,12 +66,19 @@ function openVersions() {
     render();
   });
   footer.append(remove, restore);
+  const now = blocks(parseInert(scene.content));
   function compare() {
     list.replaceChildren();
+    list.scrollTop = 0;
     const version = scene.versions?.[picker.selectedIndex];
     if (!version) { list.textContent = t('versions.empty'); return; }
-    const now = blocks(scene.content);
-    const changes = hunks(blocks(version.content), now);
+    const previous = parseInert(version.content);
+    const words = countWords(textFromNode(previous));
+    const delta = scene.wordCount - words;
+    list.append(element('p', t('versions.delta', {
+      current: fmtNumber(scene.wordCount), saved: fmtNumber(words), delta: (delta > 0 ? '+' : '') + fmtNumber(delta)
+    }), 'prose-summary'));
+    const changes = hunks(blocks(previous), now);
     restore.disabled = !changes.length;
     function pane(label, parts) {
       const area = element('div');

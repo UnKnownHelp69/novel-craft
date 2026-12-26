@@ -7,6 +7,7 @@ import { syncSequence } from './sequence.js';
 import { $, $$, chapterList, editor, mdEditor } from './dom.js';
 import { countWords, uuid } from './lib/text.js';
 import { mountScene, stripHtml } from './lib/html.js';
+import { trimAutomaticHistory } from './lib/versions.js';
 import { blankChapter, blankScene } from './lib/model.js';
 import {
   currentChapterId, currentSceneId, dirty, isLoadingContent, novel, setCurrentChapterId,
@@ -89,16 +90,19 @@ export function renderTree() {
     const chLi = document.createElement('li');
     chLi.className = 'tree-chapter' + (c.collapsed ? ' collapsed' : '') + (c.id === currentChapterId ? ' active' : '');
     chLi.dataset.chapterId = c.id;
-    paint(chLi, ui`<div class="tc-row" role="treeitem" tabindex="0" aria-expanded="${!c.collapsed}">
-         <button class="tc-caret" title="${t('tree.expandCollapse')}">${icon('chevron-down')}</button>
+    chLi.setAttribute('role', 'none');
+    paint(chLi, ui`<div class="tc-row" role="treeitem" tabindex="-1" aria-level="1" aria-labelledby="chapterTitle-${ci}" aria-owns="chapterScenes-${ci}" aria-expanded="${!c.collapsed}">
+         <button class="tc-caret" tabindex="-1" aria-label="${t('tree.expandCollapse')}" title="${t('tree.expandCollapse')}">${icon('chevron-down')}</button>
          <span class="tc-num">${ci + 1}.</span>
-         <span class="tc-title"></span>
+         <span class="tc-title" id="chapterTitle-${ci}"></span>
          <span class="tc-words">${fmtNumber(c.wordCount)}</span>
-         <button class="tc-add" title="${t('tree.addSceneToChapter')}">${icon('plus')}</button>
+         <button class="tc-add" tabindex="-1" aria-label="${t('tree.addSceneToChapter')}" title="${t('tree.addSceneToChapter')}">${icon('plus')}</button>
        </div>
-       <ul role="group" class="tc-scenes"></ul>`);
+       <ul id="chapterScenes-${ci}" role="group" class="tc-scenes"></ul>`);
     $('.tc-row', chLi).dataset.chapterId = c.id;
-    $('.tc-title', chLi).textContent = c.title;
+    const title = $('.tc-title', chLi);
+    title.textContent = c.title;
+    title.title = c.title;
     const sceneUl = $('.tc-scenes', chLi);
     (c.scenes || []).forEach(s => {
       const st = statusMeta(s.status);   // the colour is a constant, never file data, so safe unescaped below
@@ -106,17 +110,23 @@ export function renderTree() {
       li.className = 'tree-scene' + (s.id === currentSceneId ? ' active' : '');
       li.dataset.sceneId = s.id;
       li.dataset.chapterId = c.id;
-      li.tabIndex = 0;
+      li.tabIndex = s.id === currentSceneId && !c.collapsed ? 0 : -1;
+      li.setAttribute('aria-level', '2');
+      li.setAttribute('aria-label', s.title + ' · ' + t(st[1]));
       li.setAttribute('role', 'treeitem');
       li.setAttribute('aria-selected', String(s.id === currentSceneId));
       paint(li, ui`<span class="ts-title"></span>
          <span class="ts-words">${fmtNumber(s.wordCount || 0)}</span>
          <span class="ts-status" style="--sc:${st[2]}" title="${t(st[1])}"></span>`);
-      li.querySelector('.ts-title').textContent = s.title;
+      const sceneTitle = $('.ts-title', li);
+      sceneTitle.textContent = s.title;
+      sceneTitle.title = s.title;
       sceneUl.appendChild(li);
     });
+    if (c.id === currentChapterId && c.collapsed) $('.tc-row', chLi).tabIndex = 0;
     chapterList.appendChild(chLi);
   });
+  if (!$('[role=treeitem][tabindex="0"]', chapterList)) $('.tc-row', chapterList)?.setAttribute('tabindex', '0');
   syncGrid();
 }
 
@@ -197,15 +207,22 @@ export function addScene(chapterId) {
   toast(t('tree.sceneAdded'));
   return s;
 }
+// Copies have independent notes and version lists. Version text is immutable,
+// but pruning the automatic history tracks each snapshot by object identity.
+function cloneScene(scene) {
+  const copy = { ...scene, id: uuid(), notes: scene.notes.map(n => ({ ...n, id: uuid() })) };
+  if (scene.versions) copy.versions = scene.versions.map(v => ({ ...v }));
+  return copy;
+}
 export function duplicateScene(sceneId) {
   saveCurrentScene();
   const f = findScene(sceneId);
   if (!f) return;
   const now = new Date().toISOString();
-  const copy = { ...f.scene, id: uuid(), title: t('tree.copyTitle', { title: f.scene.title }), createdAt: now, modifiedAt: now };
-  copy.notes = (f.scene.notes || []).map(n => ({ ...n, id: uuid() }));
+  const copy = { ...cloneScene(f.scene), title: t('tree.copyTitle', { title: f.scene.title }), createdAt: now, modifiedAt: now };
   const idx = f.chapter.scenes.findIndex(s => s.id === sceneId);
   f.chapter.scenes.splice(idx + 1, 0, copy);
+  if (copy.versions?.length) trimAutomaticHistory(novel);
   renderTree();
   markDirty();
   toast(t('tree.sceneDuplicated'));
@@ -299,11 +316,10 @@ export function duplicateChapter(id) {
   const src = findChapter(id);
   if (!src) return;
   const copy = { ...src, id: uuid(), title: t('tree.copyTitle', { title: src.title }) };
-  copy.scenes = (src.scenes || []).map(s => ({
-    ...s, id: uuid(), notes: (s.notes || []).map(n => ({ ...n, id: uuid() }))
-  }));
+  copy.scenes = src.scenes.map(cloneScene);
   const idx = novel.chapters.findIndex(c => c.id === id);
   novel.chapters.splice(idx + 1, 0, copy);
+  if (copy.scenes.some(s => s.versions?.length)) trimAutomaticHistory(novel);
   renderTree();
   markDirty();
   toast(t('tree.chapterDuplicated'));
@@ -494,7 +510,9 @@ function setChapterCollapsed(c, v) {
   const li = chapterList.querySelector(`.tree-chapter[data-chapter-id="${CSS.escape(String(c.id))}"]`);
   if (!li) return renderTree();
   li.classList.toggle('collapsed', v);
-  $('.tc-row', li).setAttribute('aria-expanded', !v);
+  const row = $('.tc-row', li);
+  row.setAttribute('aria-expanded', !v);
+  if (v && $('.tree-scene[tabindex="0"]', li)) setTreeStop(row);
 }
 function clearTreeDrop() { $$('.tree-scene,.tree-chapter').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into')); }
 // The tree and the board both move scenes in manuscript order, including
@@ -533,6 +551,23 @@ function applyChapterDrop(chapterId, target) {
   markDirty();
 }
 
+// The manuscript is one Tab stop regardless of book length. While a chapter
+// has focus, its add-scene button is also reachable with Tab.
+function setTreeStop(item) {
+  for (const old of $$('[tabindex="0"]', chapterList)) old.tabIndex = -1;
+  item.tabIndex = 0;
+  const add = $('.tc-add', item);
+  if (add) add.tabIndex = 0;
+}
+
+export function restoreTreeFocus(item) {
+  // Renaming, reordering and opening a scene rebuild the tree.
+  const { chapterId, sceneId } = item.dataset;
+  const row = $$('[role=treeitem]', chapterList).find(el =>
+    el.dataset.chapterId === chapterId && el.dataset.sceneId === sceneId);
+  (row || $('[role=treeitem][tabindex="0"]', chapterList))?.focus();
+}
+
 function treeKey(e) {
   const item = e.target.closest('[role=treeitem]');
   if (!item || e.target.closest('button')) return;
@@ -542,6 +577,8 @@ function treeKey(e) {
   const dir = e.key === 'ArrowUp' ? -1 : 1;
   let focus = item;
   switch (e.key) {
+    case 'Home': focus = rows[0]; break;
+    case 'End': focus = rows.at(-1); break;
     case 'ArrowUp':
     case 'ArrowDown':
       if (!e.altKey) { focus = rows[rows.indexOf(item) + dir]; break; }
@@ -555,7 +592,9 @@ function treeKey(e) {
       break;
     case 'ArrowLeft':
     case 'ArrowRight':
-      if (!sceneId) setChapterCollapsed(chapter, e.key === 'ArrowLeft');
+      if (!sceneId && e.key === 'ArrowRight' && !chapter.collapsed) {
+        focus = $('.tree-scene', item.closest('.tree-chapter'));
+      } else if (!sceneId) setChapterCollapsed(chapter, e.key === 'ArrowLeft');
       else if (e.key === 'ArrowLeft') focus = item.closest('.tree-chapter').querySelector('.tc-row');
       break;
     case 'Enter':
@@ -567,13 +606,19 @@ function treeKey(e) {
     default: return;
   }
   e.preventDefault();
-  if (!focus?.isConnected) focus = $$('[role=treeitem]', chapterList).find(el =>
-    el.dataset.chapterId === chapterId && el.dataset.sceneId === sceneId) || $('.tree-scene.active', chapterList);
-  focus?.focus();
+  if (!item.isConnected) restoreTreeFocus(item);
+  else focus?.focus();
 }
 
 export function init() {
   chapterList.addEventListener('keydown', treeKey);
+  chapterList.addEventListener('focusin', e => {
+    const row = e.target.closest('[role=treeitem]');
+    if (row) setTreeStop(row);
+  });
+  chapterList.addEventListener('focusout', e => {
+    if (!chapterList.contains(e.relatedTarget)) $('.tc-add[tabindex="0"]', chapterList)?.setAttribute('tabindex', '-1');
+  });
   /* ---- tree interaction: caret / add / select / pointer drag ---- */
   let lastAdd = null;
   chapterList.addEventListener('click', e => {
@@ -586,7 +631,10 @@ export function init() {
       // Rendering replaces the button, so some webviews restart the click count at one.
       const repeated = e.detail && lastAdd?.id === id && e.timeStamp - lastAdd.time < 450;
       lastAdd = { id, time: e.timeStamp };
-      if (!repeated) addScene(id);
+      if (!repeated) {
+        addScene(id);
+        if (!e.detail) $('.tree-scene.active', chapterList)?.focus();
+      }
     } else lastAdd = null;
   });
   chapterList.addEventListener('dblclick', e => {   // chapters are renamed on the second press (below)

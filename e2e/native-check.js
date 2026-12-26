@@ -10,6 +10,8 @@ function check(value, message) { if (!value) throw Error(message); }
 const report = { engine: navigator.userAgent, passed: false };
 try {
   check(!window.__TAURI__, 'Global Tauri API exposed');
+  check(currentScene()?.title === 'Opening' && document.querySelector('#editor').textContent === 'Launched with a novel',
+    'Opening a .novel supplied on the command line');
   const book = newNovel('CI');
   book.chapters[0].scenes[0].content = '<blockquote><p>Первый</p><p>Второй</p></blockquote>';
   setCurrentNovel(book, null);

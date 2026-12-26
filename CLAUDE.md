@@ -188,7 +188,8 @@ backend. Three layers keep a crafted file from running code:
   wiring in JS (`addEventListener`/`.onclick =`), never `on*=` attributes.
 - **The backend only touches paths the user chose**: `read_text`/`write_text`/`write_binary`/
   `set_last_file`/`add_recent_file` reject any path that did not come from `pick_open`/
-  `pick_save` in this session or from the recent list / last file (`GrantedPaths`). New
+  `pick_save`, an OS-selected .novel consumed via `take_requested_book`, or the recent list /
+  last file (`GrantedPaths`). Never accept OS-open paths from a renderer event. New
   file-taking commands must call `check_path` too.
 
 ## Commits and pull requests

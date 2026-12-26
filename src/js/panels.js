@@ -29,7 +29,7 @@ export function updateCounters() {
   $('#statCharsNs').textContent = Array.from(txt.replace(/\s/g, '')).length;
   const metrics = novel ? goalMetrics(novel, total) : { count: 0, goal: 80000, unit: 'words' };
   if (novel) renderProgress(metrics);
-  const pct = Math.min(100, Math.round((metrics.count / metrics.goal) * 100));
+  const pct = metrics.count >= metrics.goal ? 100 : Math.min(99, Math.round((metrics.count / metrics.goal) * 100));
   $('#progressBar').style.width = pct + '%';
   $('#goalLabel').textContent = t('panels.goalProgress', { pct, goal: fmtNumber(inUnit(metrics.goal, metrics.unit)) });
 }
@@ -132,8 +132,8 @@ export function init() {
     if (!novel) return;
     if (novel.settings.goalUnit && novel.settings.goalUnit !== 'words') { $('#statsButton').click(); return; }
     promptModal(t('panels.wordGoal'), t('panels.wordGoalPrompt'), String(novel.settings.wordGoal), v => {
-      const n = parseInt(v, 10);
-      if (n > 0 && n !== novel.settings.wordGoal) {
+      const n = Number(v);
+      if (Number.isSafeInteger(n) && n > 0 && n !== novel.settings.wordGoal) {
         novel.settings.wordGoal = n;
         updateCounters();
         markDirty();

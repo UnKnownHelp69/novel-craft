@@ -9,7 +9,7 @@ import { $ } from './dom.js';
 import { currentFilePath, fileRevision, dirty, novel } from './state.js';
 import { forgetSavedHistory } from './history.js';
 import { markDirty } from './dirty.js';
-import { baseName, beginFileChange, setCurrentNovel } from './novel-file.js';
+import { baseName, beginFileChange, hasManuscript, setCurrentNovel } from './novel-file.js';
 import { confirmModal, toast } from './dialogs.js';
 import { fmtNoteDate } from './notes.js';
 import { fmtDateTime, t } from './i18n/index.js';
@@ -66,7 +66,7 @@ async function restoreBackup(b) {
       let data = JSON.parse(await invoke('read_backup', { path, name: b.name }));
       // a copy of a file from before one-novel-per-file holds a library: take its open novel
       if (data && Array.isArray(data.novels)) data = data.novels.find(n => n && n.id === data.activeNovelId) || data.novels[0];
-      if (!data || typeof data !== 'object' || !Array.isArray(data.chapters)) { toast(t('backups.notANovel')); return; }
+      if (!hasManuscript(data)) { toast(t('backups.notANovel')); return; }
       if (!mayReplace()) return;
       await invoke('backup_now', { path });   // the version on disk survives the restore
       if (!mayReplace()) return;

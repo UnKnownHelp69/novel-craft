@@ -71,9 +71,9 @@ const invoke = (cmd, args) => execAsync(`const done = arguments[arguments.length
    app process: under Xvfb (no window manager) GTK file dialogs opened one after another in
    the same process are unreliable — the dialog plugin's own `open` command behaves the same
    way — so a dialog is only ever the first one its process shows. */
-async function startApp() {
+async function startApp(args = []) {
   if (session) { await wd('DELETE', `/session/${session}`).catch(() => {}); session = null; }
-  const created = await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: BIN } } } });
+  const created = await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: BIN, args } } } });
   session = created.sessionId;
   assert.equal(await exec('return typeof window.__TAURI__'), 'undefined');
   await sleep(2500);   // startup: recent menu, recovery check, last-file load
@@ -524,4 +524,34 @@ test('WebKit handles composition, corrections and typing in a 150k-word novel', 
     return (${writingProbe})(app);`);
   t.diagnostic(JSON.stringify(result));
   assert.equal(result.words, 150000);
+});
+
+test('opening another book from the OS asks before replacing unsaved edits', {
+  skip: skip || (!process.env.DBUS_SESSION_BUS_ADDRESS && 'run desktop tests under dbus-run-session')
+}, async () => {
+  const first = join(WORK, 'Роман один.novel');
+  const second = join(WORK, 'Роман два.novel');
+  writeFileSync(first, smallNovel('One'));
+  writeFileSync(second, smallNovel('Two'));
+  await invoke('clear_autosave');
+  await startApp([first]);
+  assert.equal(await exec('return app.currentFilePath'), first);
+  await exec("document.getElementById('editor').textContent='New words'; document.getElementById('editor').dispatchEvent(new Event('input',{bubbles:true}))");
+  const launch = async () => {
+    execFileSync(BIN, [second], { cwd: WORK, timeout: 10000, env: { ...process.env, XDG_CONFIG_HOME: CONFIG, XDG_DATA_HOME: DATA } });
+    for (let i = 0; i < 50; i++) {
+      if (await exec("return !document.getElementById('modalOverlay').classList.contains('hidden')")) return;
+      await sleep(100);
+    }
+    assert.fail('Second launch did not prompt');
+  };
+  await launch();
+  await exec("document.getElementById('modalCancel').click()");
+  assert.equal(await exec('return app.currentFilePath'), first);
+  assert.equal(await exec("return document.getElementById('editor').textContent"), 'New words');
+  await launch();
+  await exec("document.getElementById('modalOk').click()");
+  for (let i = 0; i < 50 && await exec('return app.currentFilePath') !== second; i++) await sleep(100);
+  assert.equal(await exec('return app.currentFilePath'), second);
+  assert.equal(readFileSync(first, 'utf8'), smallNovel('One'));
 });
