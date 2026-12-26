@@ -31,7 +31,7 @@ Windows или macOS могут предупредить, что издател�
 1. Нажмите **Новый роман**. Выберите имя и папку для файла `.novel`. Откроется пустая сцена.
 2. Дважды щёлкните по названию романа вверху, чтобы изменить его. Начните писать в центре страницы.
 3. Выделите фразу, чтобы изменить оформление или добавить заметку. Чтобы создать следующую сцену, нажмите **+** рядом с главой.
-4. Нажмите **Ctrl+S** или **Cmd+S** на Mac. В следующий раз откройте роман из списка недавних или перетащите файл в окно приложения.
+4. Нажмите **Ctrl+S** или **Cmd+S** на Mac. В следующий раз откройте `.novel` из файлового менеджера или перетащите файл в окно. Если NovelCraft уже запущен, книга откроется в том же окне. При несохранённых правках появится запрос на подтверждение.
 
 **Уже есть рукопись?** На стартовом экране выберите **Импорт рукописи**. Проверьте разбиение на главы. Можно создать новый роман или добавить главы в открытый. Исходный документ сохранится без изменений.
 
@@ -41,6 +41,9 @@ Windows или macOS могут предупредить, что издател�
 | Markdown или обычный текст | `# Название главы` | `## Название сцены` |
 
 Нажмите **Ctrl+K** или **Cmd+K** на Mac, чтобы открыть **Поиск и команды**. Введите название команды, имя героя, заголовок сцены или фразу из рукописи.
+
+- **Ctrl+F** ищет по тексту и названиям глав и сцен во всей книге. **Ctrl+H** начинает замену с текущей сцены. На Mac используйте **Cmd**. Названия остаются прежними. Массовую замену можно отменить одним действием.
+- В списке глав используйте стрелки для навигации, **Enter** для открытия сцены и **F2** для переименования.
 
 ### Работать с несколькими сценами
 
@@ -74,10 +77,10 @@ Windows или macOS могут предупредить, что издател�
 
 | Задача | Где искать |
 | --- | --- |
-| Переставить сцены | **Доска сцен**. Перетащите карточку. Дважды щёлкните по синопсису для правки или по названию для перехода к тексту. План можно смотреть в виде таблицы. |
+| Переставить сцены | **Доска сцен**. Перетащите карточку. Дважды щёлкните по синопсису для правки или по названию для перехода к тексту. В таблице можно править заголовки и синопсисы. В меню **Собрать книгу** можно выгрузить план выбранных сцен в Markdown или TXT. |
 | Сверить события по датам | **Хронология**. Укажите даты и время. Отфильтруйте сцены по герою или месту. Порядок глав останется прежним. |
 | Проследить связи и маршруты | **Граф персонажей** и **Карта мира**. Оба вида можно сохранить в PNG. |
-| Спланировать работу | Нажмите **Цель романа** под списком глав. Выберите слова, знаки или авторские листы, задайте срок и выходные. |
+| Спланировать работу | Нажмите **Цель романа** под списком глав. Выберите слова, знаки или авторские листы, задайте срок и выходные. Выходной не прерывает серию. Если выполнить дневную цель в выходной, он тоже засчитается. |
 | Проверить повторы, ритм, знаки и словарь | **Анализ текста**. Выберите сцену, главу или роман. Нажмите на фрагмент, чтобы выделить его в редакторе. Границы предложений определяются приблизительно. |
 | Перечитать черновик | **Режим чтения**. Стрелки влево и вправо переключают сцены. Нажмите **Esc** для выхода или **К редактированию** для возврата к тексту. |
 
@@ -100,6 +103,8 @@ Windows или macOS могут предупредить, что издател�
 ![Страница в режиме чтения](docs/screenshots/reader.png)
 
 </details>
+
+**Проверка орфографии** использует словари системы. Имена героев и вымышленные названия из карточек могут подчёркиваться. Если в контекстном меню есть команда добавления слова в словарь, она может действовать и за пределами этой книги.
 
 ### Сохранение и восстановление
 
@@ -182,7 +187,7 @@ Windows or macOS may warn that the publisher is unverified. Only install a file 
 1. Choose **New Novel** and pick a name and location for the `.novel` file. You’ll see one empty scene.
 2. Double-click the title in the top bar to name your book. Start writing in the centre of the page.
 3. Select a phrase to format it or attach a note. Click **+** beside a chapter to add another scene.
-4. Save with **Ctrl+S** (**Cmd+S** on Mac). Next time, pick the book from your recent files or drag it into NovelCraft.
+4. Save with **Ctrl+S** (**Cmd+S** on Mac). Next time, open the `.novel` file from your file manager or drag it into NovelCraft. The app reuses its window and asks before discarding unsaved changes.
 
 **Already writing in Word?** Choose **Import manuscript** on the start screen. Preview the chapter breaks, then create a book or append to an open one. Your original stays untouched.
 
@@ -192,6 +197,9 @@ Windows or macOS may warn that the publisher is unverified. Only install a file 
 | Markdown or plain text | `# Chapter title` | `## Scene title` |
 
 Press **Ctrl+K** (**Cmd+K** on Mac) to open **Search and commands**. Type a command, a scene title, a character’s name or a phrase from your manuscript.
+
+- **Ctrl+F** searches the book, including chapter and scene titles. **Ctrl+H** starts replacement in the current scene. On Mac, use **Cmd**. Replacement leaves titles alone. You can undo a batch in one step.
+- In the manuscript tree, use the arrows to navigate, **Enter** to open a scene and **F2** to rename it.
 
 ### Work with multiple scenes
 
@@ -225,10 +233,10 @@ To hide a side panel, drag its divider past the minimum width towards the neares
 
 | When you want to… | Open… |
 | --- | --- |
-| See the plot at a glance | **Scene board**. Drag cards to reorder scenes. Double-click a synopsis to edit it or a title to start writing. Switch to **Outline** for a table. |
+| See the plot at a glance | **Scene board**. Drag cards to reorder scenes. Double-click a synopsis to edit it or a title to start writing. Edit titles and summaries in **Outline**. In **Compile**, export a Markdown or TXT outline of just the selected scenes. |
 | Check when events happen | **Timeline**. Add dates and times, then compare story order with chapter order. Filtering by character or location leaves the manuscript in place. |
 | Keep track of people and places | **Character graph** for relationships or **World map** for locations and routes. Both can be saved as PNG images. |
-| Set a target | **Writing progress** below the chapter list. Pick words, characters or author’s sheets, add a deadline and choose days off. |
+| Set a target | **Writing progress** below the chapter list. Pick words, characters or author’s sheets, add a deadline and choose days off. Rest days preserve your streak. Meeting the daily goal on a rest day still earns you a day. |
 | Check repetition, rhythm, punctuation and vocabulary | **Text analysis**. Check a scene, chapter or book. Click a result to select the passage. Sentence counts are estimates. |
 | Read a draft without editing | **Reading mode**. Use the left and right arrow keys to move between scenes. Press **Esc** to return or **Edit scene** to work on the page you’re reading. |
 
@@ -256,6 +264,8 @@ To hide a side panel, drag its divider past the minimum width towards the neares
 ![A read-only scene with its own text size and navigation](docs/screenshots/reader.png)
 
 </details>
+
+**Spellchecking** uses the system dictionaries. Invented names may be underlined even if they appear in your character or location cards. If your system offers “Add to dictionary” in the context menu, that choice can affect other books too.
 
 ### Save and recover your work
 
