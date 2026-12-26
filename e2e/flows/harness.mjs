@@ -131,8 +131,12 @@ async function typeAtEnd(page, text) {
 }
 /* Select `text` in the editor with a mouse drag across its glyphs (single line). */
 async function selectInEditor(page, text) {
-  const r = await page.evaluate(t => {
+  const r = await page.evaluate(async t => {
     const ed = document.getElementById('editor');
+    // Lay out the newly opened scene and wait for its fonts before measuring
+    // glyphs. A font swap mid-drag changes which characters the mouse crosses.
+    ed.getBoundingClientRect();
+    await document.fonts.ready;
     const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {
       const i = n.data.indexOf(t);
